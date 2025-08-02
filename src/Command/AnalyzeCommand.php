@@ -17,19 +17,8 @@ use Symfony\Component\Process\Process;
 )]
 class AnalyzeCommand extends Command
 {
-    /**
-     * Maximum number of characters to display in error output for debugging.
-     * This provides enough context to identify JSON parsing issues without
-     * overwhelming the user with extremely long output.
-     */
     private const MAX_ERROR_OUTPUT_LENGTH = 500;
-
-    /**
-     * Exit codes returned by PHP_CodeSniffer when violations are found.
-     * These are normal behavior and should not be treated as errors.
-     */
     private const PHPCS_VIOLATIONS_FOUND_EXIT_CODES = [1, 2];
-
     private string $projectRoot;
 
     public function __construct()
@@ -42,8 +31,6 @@ class AnalyzeCommand extends Command
     {
         $this
             ->addArgument('path', InputArgument::REQUIRED, 'The path to the directory or file to analyze.')
-            // The timeout option allows users to limit how long the analysis process can run,
-            // preventing hangs or excessive resource usage.
             ->addOption(
                 name: 'timeout',
                 shortcut: 't',
@@ -85,7 +72,8 @@ class AnalyzeCommand extends Command
 
         if (!is_file($phpcsPath) || !is_executable($phpcsPath)) {
             $io->error(
-                "PHP_CodeSniffer binary not found or not executable at: " . $phpcsPath
+                "PHP_CodeSniffer binary not found or not executable at: " .
+                $phpcsPath
             );
             $io->text("Please ensure dependencies are installed: composer install");
             return Command::FAILURE;
@@ -98,57 +86,43 @@ class AnalyzeCommand extends Command
             $phpcsPath,
             $realpath,
             '--report=json',
-            '--standard=' . $standard,
-            '--no-colors'
+            '--no-colors',
+            '--standard=' . $standard
         ];
-
-        // Add ignore option if specified
-        if ($ignore !== '') {
+        if (!empty($ignore)) {
             $processArgs[] = '--ignore=' . $ignore;
         }
 
         $process = new Process($processArgs);
-
         $timeout = (int) $input->getOption('timeout');
         $process->setTimeout($timeout);
 
         $io->comment('Running PHP_CodeSniffer with ' . $standard . ' standard...');
         $process->run();
 
-        $jsonOutput = $process->getOutput();
-        $errorOutput = $process->getErrorOutput();
-
-        // Check if there were any errors during execution
-        // PHP_CodeSniffer returns exit code 1 or 2 when violations are found, which is normal
         $exitCode = $process->getExitCode();
         if (!$process->isSuccessful() && !in_array($exitCode, self::PHPCS_VIOLATIONS_FOUND_EXIT_CODES)) {
-            $io->error('PHP_CodeSniffer process failed with exit code: ' . $process->getExitCode());
+            $io->error('PHP_CodeSniffer process failed with exit code: ' . $exitCode);
+            $errorOutput = trim($process->getErrorOutput());
             if (!empty($errorOutput)) {
                 $io->text('Error output: ' . $errorOutput);
             }
             return Command::FAILURE;
         }
 
-        // Extract the first JSON object from the output
-        $cleanJsonOutput = $this->extractFirstJsonObject($jsonOutput);
+        $cleanJsonOutput = $this->extractFirstJsonObject($process->getOutput());
         if (empty(trim($cleanJsonOutput))) {
-            $io->note(
-                'PHP_CodeSniffer produced no output. This might mean no PHP files were found.'
-            );
+            $io->note('PHP_CodeSniffer produced no output. This might mean no PHP files were found.');
             $io->success('Analysis complete!');
             return Command::SUCCESS;
         }
 
         $data = json_decode($cleanJsonOutput, true);
-
         if (json_last_error() !== JSON_ERROR_NONE) {
             $io->error(
                 'PHP_CodeSniffer failed to run or produced invalid JSON output. Error: '
                 . json_last_error_msg()
             );
-            if (!empty($errorOutput)) {
-                $io->text('Error output: ' . $errorOutput);
-            }
             $io->text(
                 'Raw output (first ' . self::MAX_ERROR_OUTPUT_LENGTH . ' chars): '
                 . substr($cleanJsonOutput, 0, self::MAX_ERROR_OUTPUT_LENGTH)
@@ -161,59 +135,51 @@ class AnalyzeCommand extends Command
             return Command::FAILURE;
         }
 
-        $io->writeln('PHP_CodeSniffer Results:');
         $totals = $data['totals'];
-        $io->writeln(
-            sprintf(
-                'Found %d errors and %d warnings.',
-                $totals['errors'],
-                $totals['warnings']
-            )
-        );
+        $errorCount = $totals['errors'];
+        $warningCount = $totals['warnings'];
+
+        $io->writeln(sprintf('PHP_CodeSniffer Results: Found %d errors and %d warnings.', $errorCount, $warningCount));
+
+        // --- THIS IS THE NEW TABLE LOGIC ---
+        if ($errorCount > 0 || $warningCount > 0) {
+            $rows = [];
+            foreach ($data['files'] as $filename => $fileData) {
+                foreach ($fileData['messages'] as $message) {
+                    $relativePath = str_replace($this->projectRoot . '/', '', $filename);
+                    $type = $message['type'] === 'ERROR'
+                        ? "<error>{$message['type']}</error>"
+                        : "<fg=yellow>{$message['type']}</fg=yellow>";
+                    $rows[] = [$relativePath, $message['line'], $type, $message['message']];
+                }
+            }
+            $io->table(['File', 'Line', 'Type', 'Message'], $rows);
+        }
+        // --- END OF NEW TABLE LOGIC ---
 
         $io->success('Analysis complete!');
-
         return Command::SUCCESS;
     }
 
-    /**
-     * Validates that the PHP_CodeSniffer output contains the expected structure.
-     */
     private function isValidPhpcsOutput(array $data): bool
     {
-        if (
-            !isset($data['totals']) ||
-            !is_array($data['totals']) ||
-            !isset($data['totals']['errors']) ||
-            !isset($data['totals']['warnings'])
-        ) {
-            return false;
-        }
-        return true;
+        return isset($data['totals'], $data['totals']['errors'], $data['totals']['warnings']);
     }
 
-    /**
-     * Finds the project root directory by looking for composer.json.
-     * Falls back to the current working directory if composer.json is not found.
-     */
     private function findProjectRoot(): string
     {
-        $currentDir = getcwd();
-        if ($currentDir === false) {
-            throw new \RuntimeException('Unable to determine the current working directory.');
-        }
-        $searchDir = $currentDir;
-
-        // Search upwards for composer.json
-        while ($searchDir !== dirname($searchDir)) {
-            if (file_exists($searchDir . '/composer.json')) {
-                return $searchDir;
+        $currentDir = getcwd() ?: __DIR__;
+        while ($currentDir !== dirname($currentDir)) {
+            if (file_exists($currentDir . '/composer.json')) {
+                return $currentDir;
             }
-            $searchDir = dirname($searchDir);
+            $currentDir = dirname($currentDir);
         }
-
-        // Fallback to current working directory
-        return $currentDir;
+        $cwd = getcwd();
+        if ($cwd === false) {
+            throw new RuntimeException('Unable to determine the current working directory.');
+        }
+        return $cwd;
     }
 
     /**
@@ -229,7 +195,6 @@ class AnalyzeCommand extends Command
 
         foreach ($lines as $line) {
             // Skip deprecation warning lines
-            // Use regex to match warning lines (e.g., "WARNING:", "WARNING", "---", etc.)
             if (preg_match('/^(WARNING\b.*|---.*)$/i', $line)) {
                 continue;
             }
