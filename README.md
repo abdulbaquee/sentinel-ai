@@ -31,12 +31,11 @@ composer install
 
 Run Sentinel AI to analyze your PHP code:
 
+> **Note:** The `./bin/sentinel` command is the planned interface and may not exist yet. Please check future releases or project documentation for updates on how to run Sentinel AI.
+
 ```bash
 ./bin/sentinel analyze .
-```
-
-> **Note:** The `./bin/sentinel` command is the planned interface and may not exist yet. Please check future releases or project documentation for updates on how to run Sentinel AI.
-This will scan your current directory and provide a comprehensive analysis report.
+> When available, this command will scan your current directory and provide a comprehensive analysis report.
 
 ## Contributing
 
