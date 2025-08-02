@@ -55,8 +55,8 @@ Choose different coding standards for analysis:
 # Squiz standard (stricter)
 ./bin/sentinel analyze src -s Squiz
 
-# Custom standard
-./bin/sentinel analyze src --standard=MyCustomStandard
+# Available standards: PSR12, PSR2, Squiz, PEAR, Zend, MySource, PSR1
+./bin/sentinel analyze src --standard=PEAR
 ```
 
 ### Ignoring Directories
