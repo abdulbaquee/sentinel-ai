@@ -172,7 +172,11 @@ class AnalyzeCommand extends Command
             }
             $currentDir = dirname($currentDir);
         }
-        return getcwd() ?: '';
+        $cwd = getcwd();
+        if ($cwd === false) {
+            throw new RuntimeException('Unable to determine the current working directory.');
+        }
+        return $cwd;
     }
 
     /**
