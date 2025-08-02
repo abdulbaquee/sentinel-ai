@@ -29,7 +29,7 @@ class AnalyzeCommand extends Command
     {
         $this
             ->addArgument('path', InputArgument::REQUIRED, 'The path to the directory or file to analyze.')
-            // Re-formatted this section to fix the line length warning
+            // The timeout option allows users to limit how long the analysis process can run, preventing hangs or excessive resource usage.
             ->addOption(
                 name: 'timeout',
                 shortcut: 't',
