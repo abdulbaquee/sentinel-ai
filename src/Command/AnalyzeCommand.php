@@ -57,6 +57,13 @@ class AnalyzeCommand extends Command
                 mode: InputOption::VALUE_REQUIRED,
                 description: 'The coding standard to use (e.g., PSR12, PSR2, Squiz, etc.).',
                 default: 'PSR12'
+            )
+            ->addOption(
+                name: 'ignore',
+                shortcut: 'i',
+                mode: InputOption::VALUE_REQUIRED,
+                description: 'Comma-separated list of patterns to ignore (e.g., vendor,node_modules,tests).',
+                default: ''
             );
     }
 
@@ -85,13 +92,22 @@ class AnalyzeCommand extends Command
         }
 
         $standard = $input->getOption('standard');
-        $process = new Process([
+        $ignore = $input->getOption('ignore');
+        
+        $processArgs = [
             $phpcsPath,
             $realpath,
             '--report=json',
             '--standard=' . $standard,
             '--no-colors'
-        ]);
+        ];
+        
+        // Add ignore option if specified
+        if (!empty($ignore)) {
+            $processArgs[] = '--ignore=' . $ignore;
+        }
+        
+        $process = new Process($processArgs);
 
         $timeout = (int) $input->getOption('timeout');
         $process->setTimeout($timeout);
