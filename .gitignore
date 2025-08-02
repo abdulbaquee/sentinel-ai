@@ -1,0 +1,38 @@
+# Composer
+/vendor/
+composer.lock
+
+# Environment files
+.env
+.env.local
+.env.*.local
+
+# Log files
+*.log
+logs/
+
+# IDE folders
+.idea/
+.vscode/
+*.swp
+*.swo
+*~
+
+# PHPUnit cache
+.phpunit.result.cache
+
+# PHAR files
+*.phar
+
+# OS generated files
+.DS_Store
+.DS_Store?
+._*
+.Spotlight-V100
+.Trashes
+ehthumbs.db
+Thumbs.db
+
+# Temporary files
+*.tmp
+*.temp 
