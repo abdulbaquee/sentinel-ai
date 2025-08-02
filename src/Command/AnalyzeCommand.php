@@ -182,6 +182,9 @@ class AnalyzeCommand extends Command
     private function findProjectRoot(): string
     {
         $currentDir = getcwd();
+        if ($currentDir === false) {
+            throw new \RuntimeException('Unable to determine the current working directory.');
+        }
         $searchDir = $currentDir;
 
         // Search upwards for composer.json
