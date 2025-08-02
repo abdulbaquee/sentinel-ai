@@ -83,6 +83,7 @@ class AnalyzeCommand extends Command
             $phpcsPath,
             $realpath,
             '--report=json',
+            '--no-colors',
             '--standard=' . $standard
         ];
         if (!empty($ignore)) {
