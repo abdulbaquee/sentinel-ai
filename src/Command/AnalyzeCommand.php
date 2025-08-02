@@ -17,6 +17,8 @@ use Symfony\Component\Process\Process;
 )]
 class AnalyzeCommand extends Command
 {
+    private const RAW_OUTPUT_TRUNCATE_LENGTH = 500;
+
     private string $projectRoot;
 
     public function __construct()
@@ -122,7 +124,10 @@ class AnalyzeCommand extends Command
             if (!empty($errorOutput)) {
                 $io->text('Error output: ' . $errorOutput);
             }
-            $io->text('Raw output (first ' . self::RAW_OUTPUT_TRUNCATE_LENGTH . ' chars): ' . substr($cleanJsonOutput, 0, self::RAW_OUTPUT_TRUNCATE_LENGTH));
+            $io->text(
+                'Raw output (first ' . self::RAW_OUTPUT_TRUNCATE_LENGTH . ' chars): '
+                . substr($cleanJsonOutput, 0, self::RAW_OUTPUT_TRUNCATE_LENGTH)
+            );
             return Command::FAILURE;
         }
 
