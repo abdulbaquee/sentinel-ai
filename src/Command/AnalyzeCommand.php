@@ -168,7 +168,7 @@ class AnalyzeCommand extends Command
             }
             $currentDir = dirname($currentDir);
         }
-        return getcwd() ?: dirname(__DIR__, 2);
+        return getcwd() ?: '';
     }
 
     /**
