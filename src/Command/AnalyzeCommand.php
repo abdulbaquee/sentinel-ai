@@ -177,7 +177,7 @@ class AnalyzeCommand extends Command
         }
         $cwd = getcwd();
         if ($cwd === false) {
-            throw new RuntimeException('Unable to determine the current working directory.');
+            throw new \RuntimeException('Unable to determine the current working directory.');
         }
         return $cwd;
     }
