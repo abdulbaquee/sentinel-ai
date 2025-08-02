@@ -25,10 +25,10 @@ class AnalyzeCommand extends Command
     private const MAX_ERROR_OUTPUT_LENGTH = 500;
 
     /**
-     * Exit code returned by PHP_CodeSniffer when violations are found.
-     * This is normal behavior and should not be treated as an error.
+     * Exit codes returned by PHP_CodeSniffer when violations are found.
+     * These are normal behavior and should not be treated as errors.
      */
-    private const PHPCS_VIOLATIONS_FOUND_EXIT_CODE = 2;
+    private const PHPCS_VIOLATIONS_FOUND_EXIT_CODES = [1, 2];
 
     private string $projectRoot;
 
@@ -119,8 +119,9 @@ class AnalyzeCommand extends Command
         $errorOutput = $process->getErrorOutput();
 
         // Check if there were any errors during execution
-        // PHP_CodeSniffer returns exit code 2 when violations are found, which is normal
-        if (!$process->isSuccessful() && $process->getExitCode() !== self::PHPCS_VIOLATIONS_FOUND_EXIT_CODE) {
+        // PHP_CodeSniffer returns exit code 1 or 2 when violations are found, which is normal
+        $exitCode = $process->getExitCode();
+        if (!$process->isSuccessful() && !in_array($exitCode, self::PHPCS_VIOLATIONS_FOUND_EXIT_CODES)) {
             $io->error('PHP_CodeSniffer process failed with exit code: ' . $process->getExitCode());
             if (!empty($errorOutput)) {
                 $io->text('Error output: ' . $errorOutput);
