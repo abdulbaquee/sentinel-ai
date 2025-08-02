@@ -63,7 +63,7 @@ class AnalyzeCommand extends Command
                 shortcut: 'i',
                 mode: InputOption::VALUE_REQUIRED,
                 description: 'Comma-separated list of patterns to ignore (e.g., vendor,node_modules,tests).',
-                default: ''
+                default: null
             );
     }
 
