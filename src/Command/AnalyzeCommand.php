@@ -50,7 +50,7 @@ class AnalyzeCommand extends Command
                 shortcut: 'i',
                 mode: InputOption::VALUE_REQUIRED,
                 description: 'Comma-separated list of patterns to ignore (e.g., vendor,node_modules,tests).',
-                default: ''
+                default: null
             );
     }
 
@@ -171,16 +171,41 @@ class AnalyzeCommand extends Command
         return getcwd() ?: dirname(__DIR__, 2);
     }
 
+    /**
+     * Extracts the first valid JSON object from the output, handling nested braces correctly.
+     * This method is more robust than simple regex matching.
+     */
     private function extractFirstJsonObject(string $output): string
     {
-        $startPos = strpos($output, '{');
-        if ($startPos === false) {
-            return '';
+        $lines = explode("\n", $output);
+        $jsonLines = [];
+        $braceCount = 0;
+        $inJson = false;
+
+        foreach ($lines as $line) {
+            // Skip deprecation warning lines
+            if (preg_match('/^(WARNING\b.*|---.*)$/i', $line)) {
+                continue;
+            }
+
+            // Count braces to handle nested structures correctly
+            $braceCount += substr_count($line, '{') - substr_count($line, '}');
+
+            // Start collecting JSON when we find the opening brace
+            if (strpos($line, '{') !== false && !$inJson) {
+                $inJson = true;
+            }
+
+            if ($inJson) {
+                $jsonLines[] = $line;
+            }
+
+            // Stop when we've found a complete JSON object
+            if ($inJson && $braceCount === 0) {
+                break;
+            }
         }
-        $endPos = strrpos($output, '}');
-        if ($endPos === false) {
-            return '';
-        }
-        return substr($output, $startPos, $endPos - $startPos + 1);
+
+        return implode("\n", $jsonLines);
     }
 }
