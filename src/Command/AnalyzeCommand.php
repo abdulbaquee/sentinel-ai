@@ -123,20 +123,14 @@ class AnalyzeCommand extends Command
      */
     private function isValidPhpcsOutput(array $data): bool
     {
-        $requiredKeys = ['totals', 'totals.errors', 'totals.warnings'];
-
-        foreach ($requiredKeys as $key) {
-            $keys = explode('.', $key);
-            $current = $data;
-
-            foreach ($keys as $nestedKey) {
-                if (!isset($current[$nestedKey])) {
-                    return false;
-                }
-                $current = $current[$nestedKey];
-            }
+        if (
+            !isset($data['totals']) ||
+            !is_array($data['totals']) ||
+            !isset($data['totals']['errors']) ||
+            !isset($data['totals']['warnings'])
+        ) {
+            return false;
         }
-
         return true;
     }
 }
