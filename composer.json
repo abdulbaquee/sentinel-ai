@@ -1,0 +1,22 @@
+{
+    "name": "abdulbaquee/sentinel-ai",
+    "description": "An intelligent AI code review system for PHP, acting as your project's guardian.",
+    "type": "project",
+    "require": {
+        "php": "^8.2",
+        "symfony/console": "^6.4",
+        "symfony/process": "^6.4",
+        "monolog/monolog": "^3.0"
+    },
+    "require-dev": {
+        "phpunit/phpunit": "^10.0"
+    },
+    "autoload": {
+        "psr-4": {
+            "Sentinel\\": "src/"
+        }
+    },
+    "config": {
+        "sort-packages": true
+    }
+}
