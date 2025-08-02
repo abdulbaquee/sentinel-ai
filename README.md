@@ -29,13 +29,86 @@ composer install
 
 ## Usage
 
+### Basic Analysis
+
 Run Sentinel AI to analyze your PHP code:
 
-> **Note:** The `./bin/sentinel` command is the planned interface and may not exist yet. Please check future releases or project documentation for updates on how to run Sentinel AI.
+```bash
+# Analyze current directory
+./bin/sentinel analyze .
+
+# Analyze specific directory
+./bin/sentinel analyze src
+```
+
+### Coding Standards
+
+Choose different coding standards for analysis:
 
 ```bash
-./bin/sentinel analyze .
-> When available, this command will scan your current directory and provide a comprehensive analysis report.
+# Default PSR12 standard
+./bin/sentinel analyze src
+
+# PSR2 standard
+./bin/sentinel analyze src --standard=PSR2
+
+# Squiz standard (stricter)
+./bin/sentinel analyze src -s Squiz
+
+# Custom standard
+./bin/sentinel analyze src --standard=MyCustomStandard
+```
+
+### Ignoring Directories
+
+Exclude specific directories from analysis:
+
+```bash
+# Ignore vendor directory
+./bin/sentinel analyze . --ignore=vendor
+
+# Ignore multiple directories
+./bin/sentinel analyze . --ignore=vendor,node_modules,tests
+
+# Short form
+./bin/sentinel analyze . -i vendor
+```
+
+### Timeout Settings
+
+Control analysis duration:
+
+```bash
+# Default timeout (300 seconds)
+./bin/sentinel analyze src
+
+# Custom timeout
+./bin/sentinel analyze src --timeout=500
+```
+
+### Advanced Usage
+
+Combine multiple options:
+
+```bash
+# Multiple options together
+./bin/sentinel analyze . --ignore=vendor --standard=Squiz --timeout=600
+
+# Short form combinations
+./bin/sentinel analyze . -s Squiz -i vendor -t 500
+```
+
+### PHP Code Style Fixer
+
+For direct PHP_CodeSniffer usage:
+
+```bash
+# Check code style with PSR12
+./vendor/bin/phpcs src --standard=PSR12
+
+# Auto-fix code style issues
+./vendor/bin/phpcbf src --standard=PSR12
+```
 
 ## Contributing
 
