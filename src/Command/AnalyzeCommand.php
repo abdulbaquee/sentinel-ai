@@ -17,7 +17,12 @@ use Symfony\Component\Process\Process;
 )]
 class AnalyzeCommand extends Command
 {
-    private const RAW_OUTPUT_TRUNCATE_LENGTH = 500;
+    /**
+     * Maximum number of characters to display in error output for debugging.
+     * This provides enough context to identify JSON parsing issues without
+     * overwhelming the user with extremely long output.
+     */
+    private const MAX_ERROR_OUTPUT_LENGTH = 500;
 
     private string $projectRoot;
 
@@ -125,8 +130,8 @@ class AnalyzeCommand extends Command
                 $io->text('Error output: ' . $errorOutput);
             }
             $io->text(
-                'Raw output (first ' . self::RAW_OUTPUT_TRUNCATE_LENGTH . ' chars): '
-                . substr($cleanJsonOutput, 0, self::RAW_OUTPUT_TRUNCATE_LENGTH)
+                'Raw output (first ' . self::MAX_ERROR_OUTPUT_LENGTH . ' chars): '
+                . substr($cleanJsonOutput, 0, self::MAX_ERROR_OUTPUT_LENGTH)
             );
             return Command::FAILURE;
         }
