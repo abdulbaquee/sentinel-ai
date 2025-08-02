@@ -37,6 +37,13 @@ class AnalyzeCommand extends Command
                 mode: InputOption::VALUE_REQUIRED,
                 description: 'The timeout for the process in seconds.',
                 default: 300
+            )
+            ->addOption(
+                name: 'standard',
+                shortcut: 's',
+                mode: InputOption::VALUE_REQUIRED,
+                description: 'The coding standard to use (e.g., PSR12, PSR2, Squiz, etc.).',
+                default: 'PSR12'
             );
     }
 
@@ -64,22 +71,58 @@ class AnalyzeCommand extends Command
             return Command::FAILURE;
         }
 
+        $standard = $input->getOption('standard');
         $process = new Process([
             $phpcsPath,
             $realpath,
             '--report=json',
-            '--standard=PSR12'
+            '--standard=' . $standard,
+            '--no-colors'
         ]);
 
         $timeout = (int) $input->getOption('timeout');
         $process->setTimeout($timeout);
 
-        $io->comment('Running PHP_CodeSniffer...');
+        $io->comment('Running PHP_CodeSniffer with ' . $standard . ' standard...');
         $process->run();
 
         $jsonOutput = $process->getOutput();
+        $errorOutput = $process->getErrorOutput();
 
-        if (empty(trim($jsonOutput))) {
+        // Check if there were any errors during execution
+        // PHP_CodeSniffer returns exit code 2 when violations are found, which is normal
+        if (!$process->isSuccessful() && $process->getExitCode() !== 2) {
+            $io->error('PHP_CodeSniffer process failed with exit code: ' . $process->getExitCode());
+            if (!empty($errorOutput)) {
+                $io->text('Error output: ' . $errorOutput);
+            }
+            return Command::FAILURE;
+        }
+
+        // Filter out deprecation warnings from the output to get clean JSON
+        $lines = explode("\n", $jsonOutput);
+        $jsonLines = [];
+        $inJson = false;
+
+        foreach ($lines as $line) {
+            // Skip deprecation warning lines
+            if (strpos($line, 'WARNING:') === 0 || strpos($line, '---') === 0) {
+                continue;
+            }
+
+            // Start collecting JSON when we find the opening brace
+            if (strpos($line, '{') !== false) {
+                $inJson = true;
+            }
+
+            if ($inJson) {
+                $jsonLines[] = $line;
+            }
+        }
+
+        $cleanJsonOutput = implode("\n", $jsonLines);
+
+        if (empty(trim($cleanJsonOutput))) {
             $io->note(
                 'PHP_CodeSniffer produced no output. This might mean no PHP files were found.'
             );
@@ -87,14 +130,17 @@ class AnalyzeCommand extends Command
             return Command::SUCCESS;
         }
 
-        $data = json_decode($jsonOutput, true);
+        $data = json_decode($cleanJsonOutput, true);
 
         if (json_last_error() !== JSON_ERROR_NONE) {
             $io->error(
                 'PHP_CodeSniffer failed to run or produced invalid JSON output. Error: '
                 . json_last_error_msg()
             );
-            $io->text($process->getErrorOutput());
+            if (!empty($errorOutput)) {
+                $io->text('Error output: ' . $errorOutput);
+            }
+            $io->text('Raw output (first 500 chars): ' . substr($cleanJsonOutput, 0, 500));
             return Command::FAILURE;
         }
 
