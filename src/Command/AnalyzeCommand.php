@@ -165,7 +165,7 @@ class AnalyzeCommand extends Command
 
     private function findProjectRoot(): string
     {
-        $currentDir = __DIR__;
+        $currentDir = getcwd() ?: __DIR__;
         while ($currentDir !== dirname($currentDir)) {
             if (file_exists($currentDir . '/composer.json')) {
                 return $currentDir;
