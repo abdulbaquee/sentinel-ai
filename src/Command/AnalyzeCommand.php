@@ -29,7 +29,8 @@ class AnalyzeCommand extends Command
     {
         $this
             ->addArgument('path', InputArgument::REQUIRED, 'The path to the directory or file to analyze.')
-            // The timeout option allows users to limit how long the analysis process can run, preventing hangs or excessive resource usage.
+            // The timeout option allows users to limit how long the analysis process can run,
+            // preventing hangs or excessive resource usage.
             ->addOption(
                 name: 'timeout',
                 shortcut: 't',
@@ -97,10 +98,7 @@ class AnalyzeCommand extends Command
             return Command::FAILURE;
         }
 
-        if (!isset($data['totals']) 
-            || !isset($data['totals']['errors']) 
-            || !isset($data['totals']['warnings'])
-        ) {
+        if (!$this->isValidPhpcsOutput($data)) {
             $io->error('The JSON output from PHP_CodeSniffer was not in the expected format.');
             return Command::FAILURE;
         }
@@ -118,5 +116,27 @@ class AnalyzeCommand extends Command
         $io->success('Analysis complete!');
 
         return Command::SUCCESS;
+    }
+
+    /**
+     * Validates that the PHP_CodeSniffer output contains the expected structure.
+     */
+    private function isValidPhpcsOutput(array $data): bool
+    {
+        $requiredKeys = ['totals', 'totals.errors', 'totals.warnings'];
+
+        foreach ($requiredKeys as $key) {
+            $keys = explode('.', $key);
+            $current = $data;
+
+            foreach ($keys as $nestedKey) {
+                if (!isset($current[$nestedKey])) {
+                    return false;
+                }
+                $current = $current[$nestedKey];
+            }
+        }
+
+        return true;
     }
 }
