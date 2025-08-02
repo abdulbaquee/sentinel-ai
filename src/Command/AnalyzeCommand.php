@@ -6,6 +6,7 @@ use Symfony\Component\Console\Attribute\AsCommand;
 use Symfony\Component\Console\Command\Command;
 use Symfony\Component\Console\Input\InputArgument;
 use Symfony\Component\Console\Input\InputInterface;
+use Symfony\Component\Console\Input\InputOption;
 use Symfony\Component\Console\Output\OutputInterface;
 use Symfony\Component\Console\Style\SymfonyStyle;
 use Symfony\Component\Process\Process;
@@ -27,7 +28,15 @@ class AnalyzeCommand extends Command
     protected function configure(): void
     {
         $this
-            ->addArgument('path', InputArgument::REQUIRED, 'The path to the directory or file to analyze.');
+            ->addArgument('path', InputArgument::REQUIRED, 'The path to the directory or file to analyze.')
+            // Re-formatted this section to fix the line length warning
+            ->addOption(
+                name: 'timeout',
+                shortcut: 't',
+                mode: InputOption::VALUE_REQUIRED,
+                description: 'The timeout for the process in seconds.',
+                default: 300
+            );
     }
 
     protected function execute(InputInterface $input, OutputInterface $output): int
@@ -46,6 +55,14 @@ class AnalyzeCommand extends Command
 
         $phpcsPath = $this->projectRoot . '/vendor/bin/phpcs';
 
+        if (!is_file($phpcsPath) || !is_executable($phpcsPath)) {
+            $io->error(
+                "PHP_CodeSniffer binary not found or not executable at: " . $phpcsPath
+            );
+            $io->text("Please ensure dependencies are installed: composer install");
+            return Command::FAILURE;
+        }
+
         $process = new Process([
             $phpcsPath,
             $realpath,
@@ -53,13 +70,18 @@ class AnalyzeCommand extends Command
             '--standard=PSR12'
         ]);
 
+        $timeout = (int) $input->getOption('timeout');
+        $process->setTimeout($timeout);
+
         $io->comment('Running PHP_CodeSniffer...');
         $process->run();
 
         $jsonOutput = $process->getOutput();
 
         if (empty(trim($jsonOutput))) {
-            $io->note('PHP_CodeSniffer produced no output. This might mean no PHP files were found.');
+            $io->note(
+                'PHP_CodeSniffer produced no output. This might mean no PHP files were found.'
+            );
             $io->success('Analysis complete!');
             return Command::SUCCESS;
         }
@@ -67,19 +89,31 @@ class AnalyzeCommand extends Command
         $data = json_decode($jsonOutput, true);
 
         if (json_last_error() !== JSON_ERROR_NONE) {
-            $io->error('PHP_CodeSniffer failed to run or produced invalid JSON output.');
+            $io->error(
+                'PHP_CodeSniffer failed to run or produced invalid JSON output. Error: ' 
+                . json_last_error_msg()
+            );
             $io->text($process->getErrorOutput());
             return Command::FAILURE;
         }
 
-        if (!isset($data['totals']) || !isset($data['totals']['errors']) || !isset($data['totals']['warnings'])) {
+        if (!isset($data['totals']) 
+            || !isset($data['totals']['errors']) 
+            || !isset($data['totals']['warnings'])
+        ) {
             $io->error('The JSON output from PHP_CodeSniffer was not in the expected format.');
             return Command::FAILURE;
         }
 
         $io->writeln('PHP_CodeSniffer Results:');
         $totals = $data['totals'];
-        $io->writeln(sprintf('Found %d errors and %d warnings.', $totals['errors'], $totals['warnings']));
+        $io->writeln(
+            sprintf(
+                'Found %d errors and %d warnings.',
+                $totals['errors'],
+                $totals['warnings']
+            )
+        );
 
         $io->success('Analysis complete!');
 
