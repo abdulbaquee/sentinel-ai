@@ -71,7 +71,10 @@ class AnalyzeCommand extends Command
         $phpcsPath = $this->projectRoot . '/vendor/bin/phpcs';
 
         if (!is_file($phpcsPath) || !is_executable($phpcsPath)) {
-            $io->error("PHP_CodeSniffer binary not found or not executable at: " . $phpcsPath);
+            $io->error(
+                "PHP_CodeSniffer binary not found or not executable at: " .
+                $phpcsPath
+            );
             $io->text("Please ensure dependencies are installed: composer install");
             return Command::FAILURE;
         }
