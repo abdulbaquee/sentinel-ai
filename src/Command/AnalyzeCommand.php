@@ -103,7 +103,7 @@ class AnalyzeCommand extends Command
         ];
 
         // Add ignore option if specified
-        if (!empty($ignore)) {
+        if ($ignore !== '') {
             $processArgs[] = '--ignore=' . $ignore;
         }
 
