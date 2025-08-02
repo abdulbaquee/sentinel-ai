@@ -100,7 +100,10 @@ class AnalyzeCommand extends Command
         $exitCode = $process->getExitCode();
         if (!$process->isSuccessful() && !in_array($exitCode, self::PHPCS_VIOLATIONS_FOUND_EXIT_CODES)) {
             $io->error('PHP_CodeSniffer process failed with exit code: ' . $exitCode);
-            $io->text('Error output: ' . $process->getErrorOutput());
+            $errorOutput = trim($process->getErrorOutput());
+            if (!empty($errorOutput)) {
+                $io->text('Error output: ' . $errorOutput);
+            }
             return Command::FAILURE;
         }
 
