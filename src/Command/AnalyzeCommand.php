@@ -2,6 +2,7 @@
 
 namespace Sentinel\Command;
 
+use RuntimeException;
 use Symfony\Component\Console\Attribute\AsCommand;
 use Symfony\Component\Console\Command\Command;
 use Symfony\Component\Console\Input\InputArgument;
@@ -177,7 +178,7 @@ class AnalyzeCommand extends Command
         }
         $cwd = getcwd();
         if ($cwd === false) {
-            throw new \RuntimeException('Unable to determine the current working directory.');
+            throw new RuntimeException('Unable to determine the current working directory.');
         }
         return $cwd;
     }
