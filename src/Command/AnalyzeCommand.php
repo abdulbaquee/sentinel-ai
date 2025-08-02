@@ -99,29 +99,11 @@ class AnalyzeCommand extends Command
             return Command::FAILURE;
         }
 
-        // Filter out deprecation warnings from the output to get clean JSON
-        $lines = explode("\n", $jsonOutput);
-        $jsonLines = [];
-        $inJson = false;
-
-        foreach ($lines as $line) {
-            // Skip deprecation warning lines
-            if (strpos($line, 'WARNING:') === 0 || strpos($line, '---') === 0) {
-                continue;
-            }
-
-            // Start collecting JSON when we find the opening brace
-            if (strpos($line, '{') !== false) {
-                $inJson = true;
-            }
-
-            if ($inJson) {
-                $jsonLines[] = $line;
-            }
+        // Extract the first JSON object from the output using regex
+        $cleanJsonOutput = '';
+        if (preg_match('/({.*})/s', $jsonOutput, $matches)) {
+            $cleanJsonOutput = $matches[1];
         }
-
-        $cleanJsonOutput = implode("\n", $jsonLines);
-
         if (empty(trim($cleanJsonOutput))) {
             $io->note(
                 'PHP_CodeSniffer produced no output. This might mean no PHP files were found.'
