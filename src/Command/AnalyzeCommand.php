@@ -212,7 +212,8 @@ class AnalyzeCommand extends Command
 
         foreach ($lines as $line) {
             // Skip deprecation warning lines
-            if (strpos($line, 'WARNING:') === 0 || strpos($line, '---') === 0) {
+            // Use regex to match warning lines (e.g., "WARNING:", "WARNING", "---", etc.)
+            if (preg_match('/^(WARNING\b.*|---.*)$/i', $line)) {
                 continue;
             }
 
