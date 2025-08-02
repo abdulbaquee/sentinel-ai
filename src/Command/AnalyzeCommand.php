@@ -90,7 +90,7 @@ class AnalyzeCommand extends Command
 
         if (json_last_error() !== JSON_ERROR_NONE) {
             $io->error(
-                'PHP_CodeSniffer failed to run or produced invalid JSON output. Error: ' 
+                'PHP_CodeSniffer failed to run or produced invalid JSON output. Error: '
                 . json_last_error_msg()
             );
             $io->text($process->getErrorOutput());
