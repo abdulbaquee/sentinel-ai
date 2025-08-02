@@ -16,6 +16,14 @@ use Symfony\Component\Process\Process;
 )]
 class AnalyzeCommand extends Command
 {
+    private string $projectRoot;
+
+    public function __construct()
+    {
+        parent::__construct();
+        $this->projectRoot = dirname(__DIR__, 2);
+    }
+
     protected function configure(): void
     {
         $this
@@ -36,8 +44,10 @@ class AnalyzeCommand extends Command
         $io->title('Sentinel AI');
         $io->section('Analyzing: ' . $realpath);
 
+        $phpcsPath = $this->projectRoot . '/vendor/bin/phpcs';
+
         $process = new Process([
-            './vendor/bin/phpcs',
+            $phpcsPath,
             $realpath,
             '--report=json',
             '--standard=PSR12'
@@ -46,26 +56,30 @@ class AnalyzeCommand extends Command
         $io->comment('Running PHP_CodeSniffer...');
         $process->run();
 
-        // --- START OF IMPROVED LOGIC ---
-        // We get the output regardless of whether the process was "successful".
-        // This is because phpcs returns a non-zero exit code when it finds errors,
-        // which the Process component sees as a failure.
         $jsonOutput = $process->getOutput();
+
+        if (empty(trim($jsonOutput))) {
+            $io->note('PHP_CodeSniffer produced no output. This might mean no PHP files were found.');
+            $io->success('Analysis complete!');
+            return Command::SUCCESS;
+        }
+
         $data = json_decode($jsonOutput, true);
 
-        // Check if we got valid JSON. If not, then the process truly failed.
         if (json_last_error() !== JSON_ERROR_NONE) {
-            $io->error('PHP_CodeSniffer failed to run or produced invalid output.');
+            $io->error('PHP_CodeSniffer failed to run or produced invalid JSON output.');
             $io->text($process->getErrorOutput());
             return Command::FAILURE;
         }
-        // --- END OF IMPROVED LOGIC ---
+
+        if (!isset($data['totals']) || !isset($data['totals']['errors']) || !isset($data['totals']['warnings'])) {
+            $io->error('The JSON output from PHP_CodeSniffer was not in the expected format.');
+            return Command::FAILURE;
+        }
 
         $io->writeln('PHP_CodeSniffer Results:');
         $totals = $data['totals'];
         $io->writeln(sprintf('Found %d errors and %d warnings.', $totals['errors'], $totals['warnings']));
-
-        // We will add a detailed table of issues here in the next step.
 
         $io->success('Analysis complete!');
 
