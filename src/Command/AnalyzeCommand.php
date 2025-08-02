@@ -24,12 +24,18 @@ class AnalyzeCommand extends Command
      */
     private const MAX_ERROR_OUTPUT_LENGTH = 500;
 
+    /**
+     * Exit code returned by PHP_CodeSniffer when violations are found.
+     * This is normal behavior and should not be treated as an error.
+     */
+    private const PHPCS_VIOLATIONS_FOUND_EXIT_CODE = 2;
+
     private string $projectRoot;
 
     public function __construct()
     {
         parent::__construct();
-        $this->projectRoot = dirname(__DIR__, 2);
+        $this->projectRoot = $this->findProjectRoot();
     }
 
     protected function configure(): void
@@ -98,7 +104,7 @@ class AnalyzeCommand extends Command
 
         // Check if there were any errors during execution
         // PHP_CodeSniffer returns exit code 2 when violations are found, which is normal
-        if (!$process->isSuccessful() && $process->getExitCode() !== 2) {
+        if (!$process->isSuccessful() && $process->getExitCode() !== self::PHPCS_VIOLATIONS_FOUND_EXIT_CODE) {
             $io->error('PHP_CodeSniffer process failed with exit code: ' . $process->getExitCode());
             if (!empty($errorOutput)) {
                 $io->text('Error output: ' . $errorOutput);
@@ -106,11 +112,8 @@ class AnalyzeCommand extends Command
             return Command::FAILURE;
         }
 
-        // Extract the first JSON object from the output using regex
-        $cleanJsonOutput = '';
-        if (preg_match('/({.*})/s', $jsonOutput, $matches)) {
-            $cleanJsonOutput = $matches[1];
-        }
+        // Extract the first JSON object from the output
+        $cleanJsonOutput = $this->extractFirstJsonObject($jsonOutput);
         if (empty(trim($cleanJsonOutput))) {
             $io->note(
                 'PHP_CodeSniffer produced no output. This might mean no PHP files were found.'
@@ -170,5 +173,64 @@ class AnalyzeCommand extends Command
             return false;
         }
         return true;
+    }
+
+    /**
+     * Finds the project root directory by looking for composer.json.
+     * Falls back to the current working directory if composer.json is not found.
+     */
+    private function findProjectRoot(): string
+    {
+        $currentDir = getcwd();
+        $searchDir = $currentDir;
+
+        // Search upwards for composer.json
+        while ($searchDir !== dirname($searchDir)) {
+            if (file_exists($searchDir . '/composer.json')) {
+                return $searchDir;
+            }
+            $searchDir = dirname($searchDir);
+        }
+
+        // Fallback to current working directory
+        return $currentDir;
+    }
+
+    /**
+     * Extracts the first valid JSON object from the output, handling nested braces correctly.
+     * This method is more robust than simple regex matching.
+     */
+    private function extractFirstJsonObject(string $output): string
+    {
+        $lines = explode("\n", $output);
+        $jsonLines = [];
+        $braceCount = 0;
+        $inJson = false;
+
+        foreach ($lines as $line) {
+            // Skip deprecation warning lines
+            if (strpos($line, 'WARNING:') === 0 || strpos($line, '---') === 0) {
+                continue;
+            }
+
+            // Count braces to handle nested structures correctly
+            $braceCount += substr_count($line, '{') - substr_count($line, '}');
+
+            // Start collecting JSON when we find the opening brace
+            if (strpos($line, '{') !== false && !$inJson) {
+                $inJson = true;
+            }
+
+            if ($inJson) {
+                $jsonLines[] = $line;
+            }
+
+            // Stop when we've found a complete JSON object
+            if ($inJson && $braceCount === 0) {
+                break;
+            }
+        }
+
+        return implode("\n", $jsonLines);
     }
 }
