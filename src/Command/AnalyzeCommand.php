@@ -93,7 +93,7 @@ class AnalyzeCommand extends Command
 
         $standard = $input->getOption('standard');
         $ignore = $input->getOption('ignore');
-        
+
         $processArgs = [
             $phpcsPath,
             $realpath,
@@ -101,12 +101,12 @@ class AnalyzeCommand extends Command
             '--standard=' . $standard,
             '--no-colors'
         ];
-        
+
         // Add ignore option if specified
         if (!empty($ignore)) {
             $processArgs[] = '--ignore=' . $ignore;
         }
-        
+
         $process = new Process($processArgs);
 
         $timeout = (int) $input->getOption('timeout');
