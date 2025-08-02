@@ -122,7 +122,7 @@ class AnalyzeCommand extends Command
             if (!empty($errorOutput)) {
                 $io->text('Error output: ' . $errorOutput);
             }
-            $io->text('Raw output (first 500 chars): ' . substr($cleanJsonOutput, 0, 500));
+            $io->text('Raw output (first ' . self::RAW_OUTPUT_TRUNCATE_LENGTH . ' chars): ' . substr($cleanJsonOutput, 0, self::RAW_OUTPUT_TRUNCATE_LENGTH));
             return Command::FAILURE;
         }
 
