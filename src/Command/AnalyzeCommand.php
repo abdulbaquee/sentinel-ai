@@ -159,7 +159,7 @@ class AnalyzeCommand extends Command
         $errorOutput = $process->getErrorOutput();
 
         // Check if it's a PHP version issue
-        if (strpos($errorOutput, 'Psalm requires a PHP version') !== false) {
+        if (str_contains($errorOutput, 'Psalm requires a PHP version')) {
             $io->warning(
                 'Psalm skipped: PHP version requirement not met. '
                 . 'Psalm requires PHP >= 8.4.3, but you are running PHP 8.4.1. '
