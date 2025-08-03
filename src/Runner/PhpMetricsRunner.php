@@ -39,8 +39,14 @@ class PhpMetricsRunner
             $phpMetricsPath,
             '--report-json=' . $reportPath,
             '--no-ansi', // Ensure clean output for easier debugging if needed
-            $path,
         ];
+
+        // For project-wide analysis, analyze only source directories
+        if ($path === '.' || $path === $this->projectRoot) {
+            $processArgs[] = 'src';
+        } else {
+            $processArgs[] = $path;
+        }
 
         $process = new Process($processArgs);
         $process->setTimeout($timeout);

@@ -38,9 +38,18 @@ class PsalmRunner
             '--output-format=json',
             '--no-progress',
             '--no-cache',
-            '--config=' . $configPath,
-            $path
+            '--config=' . $configPath
         ];
+
+        // For project-wide analysis, use specific directories instead of root
+        if ($path === '.' || $path === $this->projectRoot) {
+            $processArgs[] = 'src';
+            if (is_dir($this->projectRoot . '/bin')) {
+                $processArgs[] = 'bin';
+            }
+        } else {
+            $processArgs[] = $path;
+        }
 
         $process = new Process($processArgs);
         $process->setTimeout($timeout);
