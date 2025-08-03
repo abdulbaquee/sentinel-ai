@@ -110,6 +110,29 @@ For direct PHP_CodeSniffer usage:
 ./vendor/bin/phpcbf src --standard=PSR12
 ```
 
+## PHAR Distribution
+
+Sentinel AI can be distributed as a standalone PHAR file for easy deployment:
+
+```bash
+# Build the PHAR file
+composer build
+
+# Use the PHAR file directly
+./sentinel.phar analyze src
+```
+
+### PHAR Requirements
+
+For building and executing PHAR files, ensure your PHP environment is properly configured. See our [PHAR Configuration Guide](docs/PHP_SETTINGS_PHAR.md) for detailed setup instructions.
+
+**Quick Reference:** [PHAR Quick Reference](docs/PHAR_QUICK_REFERENCE.md)
+
+## Documentation
+
+- [PHAR Configuration Guide](docs/PHP_SETTINGS_PHAR.md) - Comprehensive PHP settings for PHAR execution
+- [PHAR Quick Reference](docs/PHAR_QUICK_REFERENCE.md) - Quick troubleshooting and configuration guide
+
 ## Contributing
 
 We welcome contributions! Please see our [Contributing Guide](CONTRIBUTING.md) for details on how to submit pull requests, report issues, and contribute to the project.

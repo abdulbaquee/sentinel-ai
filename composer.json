@@ -22,5 +22,8 @@
     },
     "config": {
         "sort-packages": true
+    },
+    "scripts": {
+        "build": "box compile"
     }
 }

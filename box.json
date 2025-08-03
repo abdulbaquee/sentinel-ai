@@ -1,5 +1,4 @@
 {
-    "chmod": "0755",
     "directories": [
         "src",
         "vendor"
@@ -20,6 +19,5 @@
         }
     ],
     "main": "bin/sentinel",
-    "output": "sentinel.phar",
-    "stub": true
+    "output": "sentinel.phar"
 }
