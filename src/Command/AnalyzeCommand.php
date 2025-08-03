@@ -5,6 +5,7 @@ namespace Sentinel\Command;
 use RuntimeException;
 use Sentinel\Runner\PhpcsRunner; // <-- Import the new runner
 use Symfony\Component\Console\Attribute\AsCommand;
+use Symfony\Component\Process\Process;
 use Symfony\Component\Console\Command\Command;
 use Symfony\Component\Console\Input\InputArgument;
 use Symfony\Component\Console\Input\InputInterface;
@@ -75,7 +76,7 @@ class AnalyzeCommand extends Command
         return Command::SUCCESS;
     }
 
-    private function displayPhpcsResults(SymfonyStyle $io, \Symfony\Component\Process\Process $process): void
+    private function displayPhpcsResults(SymfonyStyle $io, Process $process): void
     {
         $exitCode = $process->getExitCode();
         if (
@@ -151,14 +152,35 @@ class AnalyzeCommand extends Command
 
     private function extractFirstJsonObject(string $output): string
     {
-        $startPos = strpos($output, '{');
-        if ($startPos === false) {
-            return '';
+        $lines = explode("\n", $output);
+        $jsonLines = [];
+        $braceCount = 0;
+        $inJson = false;
+
+        foreach ($lines as $line) {
+            // Skip deprecation warning lines
+            if (preg_match('/^(WARNING\b.*|---.*)$/i', $line)) {
+                continue;
+            }
+
+            // Count braces to handle nested structures correctly
+            $braceCount += substr_count($line, '{') - substr_count($line, '}');
+
+            // Start collecting JSON when we find the opening brace
+            if (strpos($line, '{') !== false && !$inJson) {
+                $inJson = true;
+            }
+
+            if ($inJson) {
+                $jsonLines[] = $line;
+            }
+
+            // Stop when we've found a complete JSON object
+            if ($inJson && $braceCount === 0) {
+                break;
+            }
         }
-        $endPos = strrpos($output, '}');
-        if ($endPos === false) {
-            return '';
-        }
-        return substr($output, $startPos, $endPos - $startPos + 1);
+
+        return implode("\n", $jsonLines);
     }
 }
