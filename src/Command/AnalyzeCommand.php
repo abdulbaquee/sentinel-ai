@@ -522,7 +522,7 @@ class AnalyzeCommand extends BaseCommand
                 $process = new Process(['open', $fileUrl]);
             } elseif (PHP_OS_FAMILY === 'Windows') {
                 // Windows
-                $process = new Process(['start', $fileUrl]);
+                $process = new Process(['cmd', '/c', 'start', '', $fileUrl]);
             } else {
                 // Linux and other Unix-like systems
                 $process = new Process(['xdg-open', $fileUrl]);
