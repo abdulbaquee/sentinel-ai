@@ -33,7 +33,7 @@ class PhpcsRunner
             '--standard=' . $standard
         ];
 
-        if (!empty($ignore)) {
+        if ($ignore !== null && $ignore !== '') {
             $processArgs[] = '--ignore=' . $ignore;
         }
 

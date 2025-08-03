@@ -4,14 +4,15 @@ namespace Sentinel\Command;
 
 use RuntimeException;
 use Sentinel\Runner\PhpcsRunner;
+use Sentinel\Runner\PsalmRunner;
 use Symfony\Component\Console\Attribute\AsCommand;
-use Symfony\Component\Process\Process;
 use Symfony\Component\Console\Command\Command;
 use Symfony\Component\Console\Input\InputArgument;
 use Symfony\Component\Console\Input\InputInterface;
 use Symfony\Component\Console\Input\InputOption;
 use Symfony\Component\Console\Output\OutputInterface;
 use Symfony\Component\Console\Style\SymfonyStyle;
+use Symfony\Component\Process\Process;
 
 #[AsCommand(
     name: 'analyze',
@@ -19,9 +20,10 @@ use Symfony\Component\Console\Style\SymfonyStyle;
 )]
 class AnalyzeCommand extends Command
 {
-    private const PHPCS_VIOLATIONS_FOUND_EXIT_CODES = [1, 2];
-    private const CONTROL_CHARS_EXCEPT_NEWLINE_TAB_REGEX = '/[^\P{C}\n\t]+/u';
-    private const MAX_ERROR_OUTPUT_LENGTH = 1000;
+    private const array PHPCS_VIOLATIONS_FOUND_EXIT_CODES = [1, 2];
+    private const int PSALM_ISSUES_FOUND_EXIT_CODE = 2;
+    private const string CONTROL_CHARS_EXCEPT_NEWLINE_TAB_REGEX = '/[^\P{C}\n\t]+/u';
+    private const int MAX_ERROR_OUTPUT_LENGTH = 1000;
     private string $projectRoot;
 
     public function __construct()
@@ -48,6 +50,7 @@ class AnalyzeCommand extends Command
     protected function execute(InputInterface $input, OutputInterface $output): int
     {
         $io = new SymfonyStyle($input, $output);
+        /** @var string $path */
         $path = $input->getArgument('path');
         $realpath = realpath($path);
 
@@ -59,16 +62,29 @@ class AnalyzeCommand extends Command
         $io->title('Sentinel AI');
         $io->section('Analyzing: ' . $realpath);
 
+        // --- Run PHPCS ---
         $io->comment('Running PHP_CodeSniffer...');
         $phpcsRunner = new PhpcsRunner($this->projectRoot);
+        /** @var string $standard */
+        $standard = $input->getOption('standard');
+        /** @var string|null $ignore */
+        $ignore = $input->getOption('ignore');
+        $timeout = (int) $input->getOption('timeout');
         $phpcsProcess = $phpcsRunner->run(
             $realpath,
-            $input->getOption('standard'),
-            $input->getOption('ignore'),
-            (int) $input->getOption('timeout')
+            $standard,
+            $ignore,
+            $timeout
         );
-
         $this->displayPhpcsResults($io, $phpcsProcess);
+        $io->newLine();
+
+        // --- 2. Run Psalm ---
+        $io->comment('Running Psalm for static analysis...');
+        $psalmRunner = new PsalmRunner($this->projectRoot);
+        $psalmProcess = $psalmRunner->run($realpath, $timeout);
+        $this->displayPsalmResults($io, $psalmProcess);
+        // --- End of Psalm Logic ---
 
         $io->success('Analysis complete!');
         return Command::SUCCESS;
@@ -77,41 +93,19 @@ class AnalyzeCommand extends Command
     private function displayPhpcsResults(SymfonyStyle $io, Process $process): void
     {
         $exitCode = $process->getExitCode();
-        if (
-            !$process->isSuccessful()
-            && !in_array($exitCode, self::PHPCS_VIOLATIONS_FOUND_EXIT_CODES)
-        ) {
-            $io->error('PHP_CodeSniffer process failed with exit code: ' . $exitCode);
-            $errorOutput = $process->getErrorOutput();
-            // Sanitize: remove control characters except newline and tab
-            $sanitizedErrorOutput = preg_replace(self::CONTROL_CHARS_EXCEPT_NEWLINE_TAB_REGEX, '', $errorOutput);
-            if ($sanitizedErrorOutput === null) {
-                $io->warning(
-                    'Failed to sanitize error output (removal of control characters except newline and tab) '
-                    . 'due to a regular expression error.' .
-                    "\nOriginal error output: " . $errorOutput .
-                    "\nRegex pattern used: " . self::CONTROL_CHARS_EXCEPT_NEWLINE_TAB_REGEX
-                );
-                $sanitizedErrorOutput = '';
-            }
-
-            if (mb_strlen($sanitizedErrorOutput) > self::MAX_ERROR_OUTPUT_LENGTH) {
-                $sanitizedErrorOutput = mb_substr($sanitizedErrorOutput, 0, self::MAX_ERROR_OUTPUT_LENGTH)
-                    . "\n[...truncated...]";
-            }
-            $io->text('Error output: ' . $sanitizedErrorOutput);
+        if (!$process->isSuccessful() && !in_array($exitCode, self::PHPCS_VIOLATIONS_FOUND_EXIT_CODES)) {
+            $io->error('PHP_CodeSniffer process failed with exit code: ' . (string) $exitCode);
+            $this->displayErrorOutput($io, $process->getErrorOutput());
             return;
         }
 
         $cleanJsonOutput = $this->extractFirstJsonObject($process->getOutput());
         if (empty(trim($cleanJsonOutput))) {
-            $io->note(
-                'PHP_CodeSniffer produced no output. This might mean that no PHP files were found in the analyzed '
-                . 'directory.'
-            );
+            $io->note('PHP_CodeSniffer produced no output.');
             return;
         }
 
+        /** @var array<string, mixed>|null $data */
         $data = json_decode($cleanJsonOutput, true);
         if (json_last_error() !== JSON_ERROR_NONE) {
             $io->error(
@@ -121,29 +115,122 @@ class AnalyzeCommand extends Command
             return;
         }
 
-        if (!$this->isValidPhpcsOutput($data)) {
+        if ($data === null || !$this->isValidPhpcsOutput($data)) {
             $io->error('The JSON output from PHP_CodeSniffer was not in the expected format.');
             return;
         }
 
+        /** @var array<string, mixed> $data */
+        /** @var array<string, mixed> $totals */
         $totals = $data['totals'];
-        $errorCount = $totals['errors'];
-        $warningCount = $totals['warnings'];
-
+        $errorCount = (int) $totals['errors'];
+        $warningCount = (int) $totals['warnings'];
         $io->writeln(sprintf('PHP_CodeSniffer Results: Found %d errors and %d warnings.', $errorCount, $warningCount));
 
         if ($errorCount > 0 || $warningCount > 0) {
             $rows = [];
-            foreach ($data['files'] as $filename => $fileData) {
-                foreach ($fileData['messages'] as $message) {
+            /** @var array<string, array<string, mixed>> $files */
+            $files = $data['files'];
+            foreach ($files as $filename => $fileData) {
+                /** @var array<string, mixed> $fileData */
+                /** @var array<int, array<string, mixed>> $messages */
+                $messages = $fileData['messages'];
+                foreach ($messages as $message) {
                     $relativePath = str_replace($this->projectRoot . '/', '', $filename);
-                    $type = $message['type'] === 'ERROR'
-                        ? "<error>{$message['type']}</error>"
-                        : "<fg=yellow>{$message['type']}</fg=yellow>";
-                    $rows[] = [$relativePath, $message['line'], $type, $message['message']];
+                    /** @var string $messageType */
+                    $messageType = $message['type'];
+                    $type = $messageType === 'ERROR'
+                        ? "<error>{$messageType}</error>"
+                        : "<fg=yellow>{$messageType}</fg=yellow>";
+                    /** @var int $line */
+                    $line = $message['line'];
+                    /** @var string $messageText */
+                    $messageText = $message['message'];
+                    $rows[] = [$relativePath, $line, $type, $messageText];
                 }
             }
             $io->table(['File', 'Line', 'Type', 'Message'], $rows);
+        }
+    }
+
+    private function displayPsalmResults(SymfonyStyle $io, Process $process): void
+    {
+        $exitCode = $process->getExitCode();
+        $errorOutput = $process->getErrorOutput();
+
+        // Check if it's a PHP version issue using exit code or robust error message matching
+        // Psalm does not provide a dedicated exit code for PHP version incompatibility as of 2024-06,
+        // so we use a regex to match possible error message variants.
+        if (
+            preg_match(
+                '/Psalm requires PHP >= ([0-9\.]+), but you are running PHP ([0-9\.]+)/i',
+                $errorOutput,
+                $matches
+            )
+        ) {
+            // Try to extract required and current PHP versions from the error output
+            $requiredVersion = $matches[1] ?? null;
+            $currentVersion = $matches[2] ?? null;
+            $io->warning(
+                'Psalm skipped: PHP version requirement not met. '
+                . 'Psalm requires PHP >= ' . ($requiredVersion ?? '[unknown]') . ', but you are running PHP '
+                . ($currentVersion ?? '[unknown]') . '. '
+                . 'Consider upgrading PHP or using a compatible Psalm version.'
+            );
+            return;
+        }
+
+        if (!$process->isSuccessful() && $exitCode !== self::PSALM_ISSUES_FOUND_EXIT_CODE) {
+            $io->error('Psalm process failed with exit code: ' . (string) $exitCode);
+            $this->displayErrorOutput($io, $errorOutput);
+            return;
+        }
+
+        $output = $process->getOutput();
+        if (empty(trim($output))) {
+            $io->note('Psalm produced no output.');
+            return;
+        }
+
+        /** @var array<int, array<string, mixed>>|null $issues */
+        $issues = json_decode($output, true);
+        if (json_last_error() !== JSON_ERROR_NONE) {
+            $io->error(
+                'Psalm failed to run or produced invalid JSON output. Error: '
+                . json_last_error_msg()
+            );
+            return;
+        }
+
+        if ($issues === null) {
+            $io->note('Psalm produced no issues.');
+            return;
+        }
+
+        $issueCount = count($issues);
+        $io->writeln(sprintf('Psalm Results: Found %d issues.', $issueCount));
+
+        if ($issueCount > 0) {
+            $rows = [];
+            foreach ($issues as $issue) {
+                /** @var array<string, mixed> $issue */
+                /** @var string $filePath */
+                $filePath = $issue['file_path'];
+                $relativePath = str_replace($this->projectRoot . '/', '', $filePath);
+                /** @var int $lineFrom */
+                $lineFrom = $issue['line_from'];
+                /** @var string $severity */
+                $severity = $issue['severity'];
+                /** @var string $message */
+                $message = $issue['message'];
+                $rows[] = [
+                    $relativePath,
+                    $lineFrom,
+                    "<error>{$severity}</error>",
+                    $message
+                ];
+            }
+            $io->table(['File', 'Line', 'Severity', 'Message'], $rows);
         }
     }
 
@@ -174,31 +261,35 @@ class AnalyzeCommand extends Command
         $jsonLines = [];
         $braceCount = 0;
         $inJson = false;
-
         foreach ($lines as $line) {
-            // Skip deprecation warning lines
             if (preg_match('/^(WARNING\b.*|---.*)$/i', $line)) {
                 continue;
             }
-
-            // Count braces to handle nested structures correctly
             $braceCount += substr_count($line, '{') - substr_count($line, '}');
-
-            // Start collecting JSON when we find the opening brace
-            if (strpos($line, '{') !== false && !$inJson) {
+            if (str_contains($line, '{') && !$inJson) {
                 $inJson = true;
             }
-
             if ($inJson) {
                 $jsonLines[] = $line;
             }
-
-            // Stop when we've found a complete JSON object
             if ($inJson && $braceCount === 0) {
                 break;
             }
         }
-
         return implode("\n", $jsonLines);
+    }
+
+    private function displayErrorOutput(SymfonyStyle $io, string $errorOutput): void
+    {
+        $sanitizedErrorOutput = preg_replace(self::CONTROL_CHARS_EXCEPT_NEWLINE_TAB_REGEX, '', $errorOutput);
+        if ($sanitizedErrorOutput === null) {
+            $io->warning('Failed to sanitize error output');
+            $sanitizedErrorOutput = '';
+        }
+        if (mb_strlen($sanitizedErrorOutput) > self::MAX_ERROR_OUTPUT_LENGTH) {
+            $sanitizedErrorOutput = mb_substr($sanitizedErrorOutput, 0, self::MAX_ERROR_OUTPUT_LENGTH)
+                . "\n[...truncated...]";
+        }
+        $io->text('Error output: ' . $sanitizedErrorOutput);
     }
 }
