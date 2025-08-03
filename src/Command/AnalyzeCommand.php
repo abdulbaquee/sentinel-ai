@@ -87,7 +87,8 @@ class AnalyzeCommand extends Command
             $sanitizedErrorOutput = preg_replace(self::CONTROL_CHARS_EXCEPT_NEWLINE_TAB_REGEX, '', $errorOutput);
             if ($sanitizedErrorOutput === null) {
                 $io->warning(
-                    'Failed to sanitize error output (removal of control characters except newline and tab) due to a regular expression error.' .
+                    'Failed to sanitize error output (removal of control characters except newline and tab) '
+                    . 'due to a regular expression error.' .
                     "\nOriginal error output: " . $errorOutput .
                     "\nRegex pattern used: " . self::CONTROL_CHARS_EXCEPT_NEWLINE_TAB_REGEX
                 );
