@@ -1,0 +1,27 @@
+<?xml version="1.0"?>
+<ruleset name="Sentinel AI">
+    <description>PHP_CodeSniffer ruleset for Sentinel AI project</description>
+
+    <!-- Include PSR-12 standard -->
+    <rule ref="PSR12"/>
+
+    <!-- Scan only source files -->
+    <file>src</file>
+    <file>bin</file>
+
+    <!-- Exclude vendor and other directories -->
+    <exclude-pattern>vendor/*</exclude-pattern>
+    <exclude-pattern>node_modules/*</exclude-pattern>
+    <exclude-pattern>tests/*</exclude-pattern>
+    <exclude-pattern>*.log</exclude-pattern>
+    <exclude-pattern>*.cache</exclude-pattern>
+
+    <!-- Show progress -->
+    <arg value="p"/>
+    
+    <!-- Show source codes in all reports -->
+    <arg value="s"/>
+    
+    <!-- Show sniff codes in all reports -->
+    <arg value="n"/>
+</ruleset> 

@@ -5,6 +5,8 @@ namespace Sentinel\Command;
 use RuntimeException;
 use Sentinel\Runner\PhpcsRunner;
 use Sentinel\Runner\PsalmRunner;
+use Sentinel\Runner\PhpMetricsRunner;
+use Sentinel\Utils\TempFileCleanupTrait;
 use Symfony\Component\Console\Attribute\AsCommand;
 use Symfony\Component\Console\Command\Command;
 use Symfony\Component\Console\Input\InputArgument;
@@ -20,10 +22,13 @@ use Symfony\Component\Process\Process;
 )]
 class AnalyzeCommand extends Command
 {
+    use TempFileCleanupTrait;
+
     private const array PHPCS_VIOLATIONS_FOUND_EXIT_CODES = [1, 2];
     private const int PSALM_ISSUES_FOUND_EXIT_CODE = 2;
     private const string CONTROL_CHARS_EXCEPT_NEWLINE_TAB_REGEX = '/[^\P{C}\n\t]+/u';
     private const int MAX_ERROR_OUTPUT_LENGTH = 1000;
+    private const string PHPMETRICS_CLASS_TYPE = 'Hal\\Metric\\ClassMetric';
     private string $projectRoot;
 
     public function __construct()
@@ -85,6 +90,16 @@ class AnalyzeCommand extends Command
         $psalmProcess = $psalmRunner->run($realpath, $timeout);
         $this->displayPsalmResults($io, $psalmProcess);
         // --- End of Psalm Logic ---
+
+        // --- 3. Run PhpMetrics ---
+        $io->comment('Running PhpMetrics for complexity analysis...');
+        $phpMetricsRunner = new PhpMetricsRunner($this->projectRoot);
+        $phpMetricsResult = $phpMetricsRunner->run($realpath, $timeout);
+        $process = $phpMetricsResult['process'];
+        $reportPath = $phpMetricsResult['reportPath'];
+        $tempDir = $phpMetricsResult['tempDir'];
+        $this->displayPhpMetricsResults($io, $process, $reportPath, $tempDir);
+        // --- End of PhpMetrics Logic ---
 
         $io->success('Analysis complete!');
         return Command::SUCCESS;
@@ -253,6 +268,108 @@ class AnalyzeCommand extends Command
             throw new RuntimeException('Unable to determine the current working directory.');
         }
         return $cwd;
+    }
+
+    private function displayPhpMetricsResults(
+        SymfonyStyle $io,
+        Process $process,
+        string $reportPath,
+        string $tempDir
+    ): void {
+        try {
+            if (!$process->isSuccessful()) {
+                $io->error('PhpMetrics process failed with exit code: ' . (string) $process->getExitCode());
+                $this->displayErrorOutput($io, $process->getErrorOutput());
+                return;
+            }
+
+            if (!file_exists($reportPath)) {
+                $io->error('PhpMetrics report file was not created.');
+                return;
+            }
+
+            $jsonContent = file_get_contents($reportPath);
+            if ($jsonContent === false) {
+                $io->error('Could not read PhpMetrics report file.');
+                return;
+            }
+
+            /** @var array<string, mixed>|null $data */
+            $data = json_decode($jsonContent, true);
+
+            if ($data === null) {
+                $io->error('Failed to decode JSON from PhpMetrics report: ' . json_last_error_msg());
+                return;
+            }
+
+            // Extract complexity information from JSON data for more reliable parsing
+            $averageComplexity = $this->extractAverageComplexityFromJson($data);
+            $functionCount = $this->extractFunctionCountFromJson($data);
+
+            $io->writeln('PhpMetrics Results:');
+            $io->writeln('Average Cyclomatic Complexity: ' . number_format($averageComplexity, 2));
+
+            if ($functionCount > 0) {
+                $io->writeln('Total Functions Analyzed: ' . $functionCount);
+            }
+        } finally {
+            // Clean up the temporary directory and all its contents in all cases
+            $this->cleanupTempDirectory($tempDir, $io);
+        }
+    }
+
+    /**
+     * Extract the overall average cyclomatic complexity across all classes from PhpMetrics JSON data.
+     */
+    private function extractAverageComplexityFromJson(array $data): float
+    {
+        $sum = 0.0;
+        $count = 0;
+
+        // Iterate through all entries to find class objects with 'ccn' (cyclomatic complexity)
+        /** @var mixed $item */
+        foreach ($data as $item) {
+            if (is_array($item) && isset($item['_type']) && $item['_type'] === self::PHPMETRICS_CLASS_TYPE) {
+                if (isset($item['ccn'])) {
+                    /** @var mixed $complexityValue */
+                    $complexityValue = $item['ccn'];
+                    if (is_numeric($complexityValue)) {
+                        $sum += (float) $complexityValue;
+                        $count++;
+                    }
+                }
+            }
+        }
+
+        if ($count > 0) {
+            return $sum / $count;
+        }
+
+        return 0.0;
+    }
+
+    /**
+     * Extract total function/method count from PhpMetrics JSON data.
+     */
+    private function extractFunctionCountFromJson(array $data): int
+    {
+        $totalMethods = 0;
+
+        // Iterate through all entries to find class objects and count their methods
+        /** @var mixed $item */
+        foreach ($data as $item) {
+            if (is_array($item) && isset($item['_type']) && $item['_type'] === self::PHPMETRICS_CLASS_TYPE) {
+                if (isset($item['nbMethods'])) {
+                    /** @var mixed $methodsValue */
+                    $methodsValue = $item['nbMethods'];
+                    if (is_numeric($methodsValue)) {
+                        $totalMethods += (int) $methodsValue;
+                    }
+                }
+            }
+        }
+
+        return $totalMethods;
     }
 
     private function extractFirstJsonObject(string $output): string

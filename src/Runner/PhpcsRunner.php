@@ -27,11 +27,23 @@ class PhpcsRunner
 
         $processArgs = [
             $phpcsPath,
-            $path,
             '--report=json',
-            '--no-colors',
-            '--standard=' . $standard
+            '--no-colors'
         ];
+
+        // Use configuration file for project-wide analysis, otherwise use standard
+        if ($path === '.' || $path === $this->projectRoot) {
+            $configFile = $this->projectRoot . '/phpcs.xml';
+            if (is_file($configFile)) {
+                $processArgs[] = '--standard=' . $configFile;
+            } else {
+                $processArgs[] = '--standard=' . $standard;
+            }
+        } else {
+            $processArgs[] = '--standard=' . $standard;
+        }
+
+        $processArgs[] = $path;
 
         if ($ignore !== null && $ignore !== '') {
             $processArgs[] = '--ignore=' . $ignore;
