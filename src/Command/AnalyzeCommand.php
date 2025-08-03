@@ -371,17 +371,17 @@ class AnalyzeCommand extends Command
         $sum = 0.0;
         $count = 0;
 
-        // Iterate through all entries to find class objects with 'ccn' (cyclomatic complexity)
-        /** @var mixed $item */
-        foreach ($data as $item) {
-            if (is_array($item) && isset($item['_type']) && $item['_type'] === self::PHPMETRICS_CLASS_TYPE) {
-                if (isset($item['ccn'])) {
-                    /** @var mixed $complexityValue */
-                    $complexityValue = $item['ccn'];
-                    if (is_numeric($complexityValue)) {
-                        $sum += (float) $complexityValue;
-                        $count++;
-                    }
+        // PhpMetrics JSON structure: class names as keys, class data as values
+        /** @var array<string, mixed> $data */
+        foreach ($data as $_className => $_classData) {
+            /** @var array<string, mixed> $classDataArray */
+            $classDataArray = (array) $_classData;
+            if (isset($classDataArray['ccn'])) {
+                /** @var mixed $complexityValue */
+                $complexityValue = $classDataArray['ccn'];
+                if (is_numeric($complexityValue)) {
+                    $sum += (float) $complexityValue;
+                    $count++;
                 }
             }
         }
@@ -400,16 +400,16 @@ class AnalyzeCommand extends Command
     {
         $totalMethods = 0;
 
-        // Iterate through all entries to find class objects and count their methods
-        /** @var mixed $item */
-        foreach ($data as $item) {
-            if (is_array($item) && isset($item['_type']) && $item['_type'] === self::PHPMETRICS_CLASS_TYPE) {
-                if (isset($item['nbMethods'])) {
-                    /** @var mixed $methodsValue */
-                    $methodsValue = $item['nbMethods'];
-                    if (is_numeric($methodsValue)) {
-                        $totalMethods += (int) $methodsValue;
-                    }
+        // PhpMetrics JSON structure: class names as keys, class data as values
+        /** @var array<string, mixed> $data */
+        foreach ($data as $_className => $_classData) {
+            /** @var array<string, mixed> $classDataArray */
+            $classDataArray = (array) $_classData;
+            if (isset($classDataArray['nbMethods'])) {
+                /** @var mixed $methodsValue */
+                $methodsValue = $classDataArray['nbMethods'];
+                if (is_numeric($methodsValue)) {
+                    $totalMethods += (int) $methodsValue;
                 }
             }
         }

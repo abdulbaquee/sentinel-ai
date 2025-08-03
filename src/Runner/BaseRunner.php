@@ -59,7 +59,9 @@ abstract class BaseRunner
     {
         if ($path === '.' || $path === $this->projectRoot) {
             $paths = ['src'];
-            if (is_dir($this->projectRoot . '/bin')) {
+            // Only include bin directory if it contains PHP files
+            $phpFiles = glob($this->projectRoot . '/bin/*.php');
+            if (is_dir($this->projectRoot . '/bin') && $phpFiles !== false && !empty($phpFiles)) {
                 $paths[] = 'bin';
             }
             return $paths;

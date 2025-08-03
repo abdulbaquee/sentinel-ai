@@ -35,6 +35,7 @@ class PhpMetricsRunner extends BaseRunner
         }
 
         $process = $this->createProcess($processArgs, $timeout);
+        $process->setWorkingDirectory($this->projectRoot);
 
         try {
             $process->run();

@@ -65,45 +65,24 @@ class SimpleDuplicateDetector
         $duplicates = [];
         $lines1 = explode("\n", $content1);
         $lines2 = explode("\n", $content2);
-        $window = $this->minLines;
 
-        // Build hashes for all windows in file1
-        $hashes1 = [];
-        for ($i = 0; $i <= count($lines1) - $window; $i++) {
-            $hash = $this->hashLinesWindow($lines1, $i, $window);
-            $hashes1[$hash][] = $i;
-        }
+        // Find common sequences of lines
+        for ($i = 0; $i < count($lines1) - $this->minLines + 1; $i++) {
+            for ($j = 0; $j < count($lines2) - $this->minLines + 1; $j++) {
+                $matchLength = $this->findMatchLength($lines1, $lines2, $i, $j);
 
-        // Scan file2 for matching windows
-        $used1 = [];
-        $used2 = [];
-        for ($j = 0; $j <= count($lines2) - $window; $j++) {
-            $hash = $this->hashLinesWindow($lines2, $j, $window);
-            if (isset($hashes1[$hash])) {
-                foreach ($hashes1[$hash] as $i) {
-                    // Check if this region was already matched
-                    if (isset($used1[$i]) || isset($used2[$j])) {
-                        continue;
-                    }
-                    // Verify actual lines to avoid hash collision
-                    $matchLength = $this->findMatchLength($lines1, $lines2, $i, $j);
-                    if ($matchLength >= $window && $this->isSignificantDuplicate($lines1, $i, $matchLength)) {
-                        $duplicates[] = [
-                            'file1' => $file1,
-                            'file2' => $file2,
-                            'lines' => $matchLength,
-                            'startLine1' => $i + 1,
-                            'startLine2' => $j + 1
-                        ];
-                        // Mark these regions as used to avoid overlapping matches
-                        for ($k = 0; $k < $matchLength; $k++) {
-                            $used1[$i + $k] = true;
-                            $used2[$j + $k] = true;
-                        }
-                        // Move j forward to skip overlapping
-                        $j += $matchLength - 1;
-                        break;
-                    }
+                if ($matchLength >= $this->minLines && $this->isSignificantDuplicate($lines1, $i, $matchLength)) {
+                    $duplicates[] = [
+                        'file1' => $file1,
+                        'file2' => $file2,
+                        'lines' => $matchLength,
+                        'startLine1' => $i + 1,
+                        'startLine2' => $j + 1
+                    ];
+
+                    // Skip the matched lines to avoid overlapping matches
+                    $i += $matchLength - 1;
+                    break;
                 }
             }
         }
@@ -166,11 +145,17 @@ class SimpleDuplicateDetector
             'protected function getAnalysisPath'
         ];
 
-        // Count how many boilerplate patterns are present
-        // Build a single regex pattern to match any boilerplate pattern
-        $escapedPatterns = array_map(function($p) { return preg_quote($p, '/'); }, $commonPatterns);
+        // Count how many boilerplate patterns are present using optimized regex
+        $escapedPatterns = array_map(
+            function ($p) {
+                return preg_quote($p, '/');
+            },
+            $commonPatterns
+        );
         $regex = '/(' . implode('|', $escapedPatterns) . ')/';
-        if (preg_match_all($regex, $duplicateContent, $matches)) {
+        $matches = [];
+        $result = preg_match_all($regex, $duplicateContent, $matches);
+        if ($result !== false) {
             $boilerplateCount = count($matches[0]);
         } else {
             $boilerplateCount = 0;
@@ -181,8 +166,7 @@ class SimpleDuplicateDetector
             return false;
         }
 
-        // Check if the content is mostly boilerplate
-        // Remove lines that are boilerplate patterns
+        // Check if the content is mostly boilerplate using improved filtering
         $lines = explode("\n", $duplicateContent);
         $filteredLines = [];
         foreach ($lines as $line) {
