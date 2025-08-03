@@ -17,7 +17,8 @@ SENTINEL_VERSION="1.0.0"
 INSTALL_DIR="/usr/local/bin"
 SENTINEL_BINARY="sentinel"
 GITHUB_REPO="abdulbaquee/sentinel-ai"
-RELEASE_URL="https://github.com/${GITHUB_REPO}/releases/latest/download/sentinel.phar"
+PHAR_FILENAME="sentinel.phar"
+RELEASE_URL="https://github.com/${GITHUB_REPO}/releases/latest/download/${PHAR_FILENAME}"
 
 # Function to print colored output
 print_status() {
@@ -86,9 +87,36 @@ check_existing_installation() {
     fi
 }
 
+# Function to validate release URL
+validate_release_url() {
+    print_status "Validating release URL..."
+    
+    # Check if the release URL is accessible
+    if command_exists curl; then
+        HTTP_CODE=$(curl -s -o /dev/null -w "%{http_code}" "$RELEASE_URL")
+    elif command_exists wget; then
+        HTTP_CODE=$(wget --spider -S "$RELEASE_URL" 2>&1 | grep "HTTP/" | tail -1 | awk '{print $2}')
+    else
+        print_warning "Cannot validate URL without curl or wget. Proceeding with download..."
+        return 0
+    fi
+    
+    if [ "$HTTP_CODE" = "200" ]; then
+        print_success "Release URL is accessible"
+    else
+        print_error "Release URL is not accessible (HTTP $HTTP_CODE)"
+        print_error "URL: $RELEASE_URL"
+        print_error "Please check if the release exists and try again."
+        exit 1
+    fi
+}
+
 # Function to download Sentinel AI
 download_sentinel() {
     print_status "Downloading Sentinel AI..."
+    
+    # Validate release URL first
+    validate_release_url
     
     # Create temporary directory
     TEMP_DIR=$(mktemp -d)
@@ -96,17 +124,18 @@ download_sentinel() {
     
     # Download the PHAR file
     if command_exists curl; then
-        curl -L -o sentinel.phar "$RELEASE_URL"
+        curl -L -o "$PHAR_FILENAME" "$RELEASE_URL"
     elif command_exists wget; then
-        wget -O sentinel.phar "$RELEASE_URL"
+        wget -O "$PHAR_FILENAME" "$RELEASE_URL"
     else
         print_error "Neither curl nor wget is available. Please install one of them."
         exit 1
     fi
     
     # Check if download was successful
-    if [ ! -f sentinel.phar ]; then
+    if [ ! -f "$PHAR_FILENAME" ]; then
         print_error "Failed to download Sentinel AI"
+        print_error "Expected file: $PHAR_FILENAME"
         exit 1
     fi
     
@@ -118,11 +147,11 @@ install_sentinel() {
     print_status "Installing Sentinel AI..."
     
     # Make the PHAR file executable
-    chmod +x sentinel.phar
+    chmod +x "$PHAR_FILENAME"
     
     # Test the PHAR file
     print_status "Testing Sentinel AI..."
-    if ! php sentinel.phar --version >/dev/null 2>&1; then
+    if ! php "$PHAR_FILENAME" --version >/dev/null 2>&1; then
         print_error "Failed to test Sentinel AI. The PHAR file might be corrupted."
         exit 1
     fi
@@ -135,7 +164,7 @@ install_sentinel() {
     
     # Move to installation directory
     print_status "Installing to: $INSTALL_DIR"
-    sudo mv sentinel.phar "$INSTALL_DIR/$SENTINEL_BINARY"
+    sudo mv "$PHAR_FILENAME" "$INSTALL_DIR/$SENTINEL_BINARY"
     
     # Verify installation
     if [ -f "$INSTALL_DIR/$SENTINEL_BINARY" ]; then

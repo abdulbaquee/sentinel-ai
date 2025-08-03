@@ -11,7 +11,8 @@ param(
 $SENTINEL_VERSION = "1.0.0"
 $SENTINEL_BINARY = "sentinel"
 $GITHUB_REPO = "abdulbaquee/sentinel-ai"
-$RELEASE_URL = "https://github.com/$GITHUB_REPO/releases/latest/download/sentinel.phar"
+$PHAR_FILENAME = "sentinel.phar"
+$RELEASE_URL = "https://github.com/$GITHUB_REPO/releases/latest/download/$PHAR_FILENAME"
 
 # Function to write colored output
 function Write-Status {
@@ -97,9 +98,36 @@ function Test-ExistingInstallation {
     }
 }
 
+# Function to validate release URL
+function Test-ReleaseUrl {
+    Write-Status "Validating release URL..."
+    
+    try {
+        $response = Invoke-WebRequest -Uri $RELEASE_URL -Method Head -UseBasicParsing
+        if ($response.StatusCode -eq 200) {
+            Write-Success "Release URL is accessible"
+        }
+        else {
+            Write-Error "Release URL is not accessible (HTTP $($response.StatusCode))"
+            Write-Error "URL: $RELEASE_URL"
+            Write-Error "Please check if the release exists and try again."
+            exit 1
+        }
+    }
+    catch {
+        Write-Error "Release URL is not accessible"
+        Write-Error "URL: $RELEASE_URL"
+        Write-Error "Please check if the release exists and try again."
+        exit 1
+    }
+}
+
 # Function to download Sentinel AI
 function Download-Sentinel {
     Write-Status "Downloading Sentinel AI..."
+    
+    # Validate release URL first
+    Test-ReleaseUrl
     
     # Create temporary directory
     $tempDir = New-TemporaryFile | ForEach-Object { Remove-Item $_; New-Item -ItemType Directory -Path $_ }
@@ -108,11 +136,12 @@ function Download-Sentinel {
     try {
         # Download the PHAR file
         Write-Status "Downloading from: $RELEASE_URL"
-        Invoke-WebRequest -Uri $RELEASE_URL -OutFile "sentinel.phar" -UseBasicParsing
+        Invoke-WebRequest -Uri $RELEASE_URL -OutFile $PHAR_FILENAME -UseBasicParsing
         
         # Check if download was successful
-        if (-not (Test-Path "sentinel.phar")) {
+        if (-not (Test-Path $PHAR_FILENAME)) {
             Write-Error "Failed to download Sentinel AI"
+            Write-Error "Expected file: $PHAR_FILENAME"
             exit 1
         }
         
@@ -130,7 +159,7 @@ function Install-Sentinel {
     
     # Test the PHAR file
     Write-Status "Testing Sentinel AI..."
-    $testResult = php sentinel.phar --version 2>$null
+    $testResult = php $PHAR_FILENAME --version 2>$null
     if ($LASTEXITCODE -ne 0) {
         Write-Error "Failed to test Sentinel AI. The PHAR file might be corrupted."
         exit 1
@@ -144,7 +173,7 @@ function Install-Sentinel {
     
     # Copy PHAR file to installation directory
     Write-Status "Installing to: $InstallPath"
-    Copy-Item "sentinel.phar" "$InstallPath\$SENTINEL_BINARY.phar" -Force
+    Copy-Item $PHAR_FILENAME "$InstallPath\$SENTINEL_BINARY.phar" -Force
     
     # Create batch file wrapper
     $batchContent = @"

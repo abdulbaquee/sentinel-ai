@@ -2,6 +2,7 @@
 
 namespace Sentinel\Command;
 
+use RuntimeException;
 use Symfony\Component\Console\Attribute\AsCommand;
 use Symfony\Component\Console\Command\Command;
 use Symfony\Component\Console\Input\InputInterface;
@@ -111,7 +112,7 @@ class AutofixCommand extends BaseCommand
 
         try {
             $process->run();
-        } catch (\RuntimeException $e) {
+        } catch (RuntimeException $e) {
             $io->error('PHPCBF process failed: ' . $e->getMessage());
             return Command::FAILURE;
         }
