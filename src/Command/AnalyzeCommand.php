@@ -158,21 +158,19 @@ class AnalyzeCommand extends Command
         $exitCode = $process->getExitCode();
         $errorOutput = $process->getErrorOutput();
 
-        // Check if it's a PHP version issue
-        if (str_contains($errorOutput, 'Psalm requires a PHP version')) {
+        // Check if it's a PHP version issue using exit code or robust error message matching
+        // Psalm does not provide a dedicated exit code for PHP version incompatibility as of 2024-06,
+        // so we use a regex to match possible error message variants.
+        if (
+            preg_match(
+                '/Psalm requires (?:a )?PHP version|Psalm requires PHP >= ([0-9\.]+), but you are running PHP ([0-9\.]+)/i',
+                $errorOutput,
+                $matches
+            )
+        ) {
             // Try to extract required and current PHP versions from the error output
-            $requiredVersion = null;
-            $currentVersion = null;
-            if (
-                preg_match(
-                    '/Psalm requires PHP >= ([0-9\.]+), but you are running PHP ([0-9\.]+)/',
-                    $errorOutput,
-                    $matches
-                )
-            ) {
-                $requiredVersion = $matches[1];
-                $currentVersion = $matches[2];
-            }
+            $requiredVersion = $matches[1] ?? null;
+            $currentVersion = $matches[2] ?? null;
             $io->warning(
                 'Psalm skipped: PHP version requirement not met. '
                 . 'Psalm requires PHP >= ' . ($requiredVersion ?? '[unknown]') . ', but you are running PHP '
