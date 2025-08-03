@@ -9,6 +9,9 @@ class SimpleDuplicateDetector
 {
     private int $minLines;
 
+    private const int BOILERPLATE_PATTERN_THRESHOLD = 2;
+    private const int MIN_NON_BOILERPLATE_LENGTH = 30;
+
     public function __construct(int $minLines = 5)
     {
         $this->minLines = $minLines;
@@ -107,7 +110,7 @@ class SimpleDuplicateDetector
         return $length;
     }
 
-        /**
+    /**
      * Check if the duplicate is significant (not just common boilerplate)
      */
     private function isSignificantDuplicate(array $lines, int $startLine, int $length): bool
@@ -150,8 +153,8 @@ class SimpleDuplicateDetector
             }
         }
 
-        // If more than 2 boilerplate patterns are present, it's likely just common code
-        if ($boilerplateCount >= 2) {
+        // If more than the threshold boilerplate patterns are present, it's likely just common code
+        if ($boilerplateCount >= self::BOILERPLATE_PATTERN_THRESHOLD) {
             return false;
         }
 
@@ -163,7 +166,7 @@ class SimpleDuplicateDetector
         $linesWithoutBoilerplate = trim($linesWithoutBoilerplate);
 
         // If removing boilerplate leaves very little content, it's likely just boilerplate
-        if (strlen($linesWithoutBoilerplate) < 30) {
+        if (strlen($linesWithoutBoilerplate) < self::MIN_NON_BOILERPLATE_LENGTH) {
             return false;
         }
 

@@ -3,7 +3,6 @@
 namespace Sentinel\Command;
 
 use RuntimeException;
-use SebastianBergmann\PHPCPD\CodeClone;
 use Sentinel\Runner\PhpcsRunner;
 use Sentinel\Runner\PsalmRunner;
 use Sentinel\Runner\PhpMetricsRunner;
