@@ -17,9 +17,20 @@ class PsalmRunner
     public function run(string $path, int $timeout): Process
     {
         $psalmPath = $this->projectRoot . '/vendor/bin/psalm';
+        $configPath = $this->projectRoot . '/psalm.xml';
 
         if (!is_file($psalmPath) || !is_executable($psalmPath)) {
-            throw new RuntimeException("Psalm binary not found or not executable at path: {$psalmPath}.");
+            throw new RuntimeException(
+                "Psalm binary not found or not executable at path: {$psalmPath}. "
+                . 'Please ensure dependencies are installed: composer install'
+            );
+        }
+
+        if (!is_file($configPath)) {
+            throw new RuntimeException(
+                "Psalm configuration file not found at path: {$configPath}. "
+                . 'Please ensure psalm.xml exists in the project root.'
+            );
         }
 
         $processArgs = [
@@ -27,7 +38,7 @@ class PsalmRunner
             '--output-format=json',
             '--no-progress',
             '--no-cache',
-            '--config=' . $this->projectRoot . '/psalm.xml',
+            '--config=' . $configPath,
             $path
         ];
 
