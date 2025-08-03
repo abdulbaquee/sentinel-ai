@@ -254,7 +254,7 @@ class AnalyzeCommand extends Command
                 continue;
             }
             $braceCount += substr_count($line, '{') - substr_count($line, '}');
-            if (strpos($line, '{') !== false && !$inJson) {
+            if (str_contains($line, '{') && !$inJson) {
                 $inJson = true;
             }
             if ($inJson) {
