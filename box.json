@@ -1,0 +1,25 @@
+{
+    "chmod": "0755",
+    "directories": [
+        "src",
+        "vendor"
+    ],
+    "files": [
+        "LICENSE"
+    ],
+    "finder": [
+        {
+            "name": "*.php",
+            "exclude": [
+                "Tests",
+                "tests",
+                "test",
+                "Test"
+            ],
+            "in": "vendor"
+        }
+    ],
+    "main": "bin/sentinel",
+    "output": "sentinel.phar",
+    "stub": true
+}
