@@ -24,8 +24,11 @@ class PhpMetricsRunner
     {
         $phpMetricsPath = $this->projectRoot . '/vendor/bin/phpmetrics';
 
-        if (!is_file($phpMetricsPath) || !is_executable($phpMetricsPath)) {
-            throw new RuntimeException("phpmetrics binary not found or not executable at path: {$phpMetricsPath}.");
+        if (!is_file($phpMetricsPath)) {
+            throw new RuntimeException("phpmetrics binary not found at path: {$phpMetricsPath}.");
+        }
+        if (!is_executable($phpMetricsPath)) {
+            throw new RuntimeException("phpmetrics binary is not executable at path: {$phpMetricsPath}.");
         }
 
         // phpmetrics writes its JSON report to a file. We create a secure temporary directory for this.
