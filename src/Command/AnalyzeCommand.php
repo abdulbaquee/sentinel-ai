@@ -333,8 +333,10 @@ class AnalyzeCommand extends Command
                 if (isset($item['ccn'])) {
                     /** @var mixed $complexityValue */
                     $complexityValue = $item['ccn'];
-                    $sum += (float) $complexityValue;
-                    $count++;
+                    if (is_numeric($complexityValue)) {
+                        $sum += (float) $complexityValue;
+                        $count++;
+                    }
                 }
             }
         }
