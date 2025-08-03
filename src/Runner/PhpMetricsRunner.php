@@ -15,7 +15,7 @@ class PhpMetricsRunner
     }
 
     /**
-     * @return array{process: Process, reportPath: string}
+     * @return array{process: Process, reportPath: string, tempDir: string}
      */
     public function run(string $path, int $timeout): array
     {
@@ -28,9 +28,7 @@ class PhpMetricsRunner
         // phpmetrics writes its JSON report to a file. We create a secure temporary directory for this.
         $tempDir = sys_get_temp_dir() . DIRECTORY_SEPARATOR . 'phpmetrics-report-' . bin2hex(random_bytes(8));
         if (!mkdir($tempDir, 0700)) {
-            $error = error_get_last();
-            $errorMsg = $error ? $error['message'] : 'Unknown error';
-            throw new RuntimeException("Unable to create temporary directory: {$errorMsg}");
+            throw new RuntimeException('Unable to create temporary directory.');
         }
         $reportPath = $tempDir . DIRECTORY_SEPARATOR . 'report.json';
 
@@ -46,16 +44,34 @@ class PhpMetricsRunner
 
         try {
             $process->run();
-            return ['process' => $process, 'reportPath' => $reportPath];
+            return ['process' => $process, 'reportPath' => $reportPath, 'tempDir' => $tempDir];
         } catch (RuntimeException $e) {
-            // Clean up temporary file and directory on exception
-            if (file_exists($reportPath)) {
-                unlink($reportPath);
-            }
-            if (is_dir($tempDir)) {
-                rmdir($tempDir);
-            }
+            // Clean up temporary directory on exception
+            $this->cleanupTempDirectory($tempDir);
             throw $e;
         }
+    }
+
+    /**
+     * Clean up temporary directory and all its contents.
+     */
+    private function cleanupTempDirectory(string $tempDir): void
+    {
+        if (!is_dir($tempDir)) {
+            return;
+        }
+
+        // Remove all files in the directory
+        $files = glob($tempDir . DIRECTORY_SEPARATOR . '*');
+        if ($files !== false) {
+            foreach ($files as $file) {
+                if (is_file($file)) {
+                    unlink($file);
+                }
+            }
+        }
+
+        // Remove the directory itself
+        rmdir($tempDir);
     }
 }

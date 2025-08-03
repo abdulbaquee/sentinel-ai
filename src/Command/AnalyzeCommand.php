@@ -94,7 +94,8 @@ class AnalyzeCommand extends Command
         $phpMetricsResult = $phpMetricsRunner->run($realpath, $timeout);
         $process = $phpMetricsResult['process'];
         $reportPath = $phpMetricsResult['reportPath'];
-        $this->displayPhpMetricsResults($io, $process, $reportPath);
+        $tempDir = $phpMetricsResult['tempDir'];
+        $this->displayPhpMetricsResults($io, $process, $reportPath, $tempDir);
         // --- End of PhpMetrics Logic ---
 
         $io->success('Analysis complete!');
@@ -266,8 +267,12 @@ class AnalyzeCommand extends Command
         return $cwd;
     }
 
-    private function displayPhpMetricsResults(SymfonyStyle $io, Process $process, string $reportPath): void
-    {
+    private function displayPhpMetricsResults(
+        SymfonyStyle $io,
+        Process $process,
+        string $reportPath,
+        string $tempDir
+    ): void {
         if (!$process->isSuccessful()) {
             $io->error('PhpMetrics process failed with exit code: ' . (string) $process->getExitCode());
             $this->displayErrorOutput($io, $process->getErrorOutput());
@@ -293,10 +298,8 @@ class AnalyzeCommand extends Command
             return;
         }
 
-        // Clean up the temporary file after successful JSON parsing
-        if (!unlink($reportPath)) {
-            $io->warning('Failed to delete PhpMetrics report file: ' . $reportPath);
-        }
+        // Clean up the temporary directory and all its contents after successful JSON parsing
+        $this->cleanupTempDirectory($tempDir, $io);
 
         // Extract complexity information from JSON data for more reliable parsing
         $averageComplexity = $this->extractAverageComplexityFromJson($data);
@@ -325,10 +328,8 @@ class AnalyzeCommand extends Command
                 if (isset($item['ccn'])) {
                     /** @var mixed $complexityValue */
                     $complexityValue = $item['ccn'];
-                    if (is_numeric($complexityValue)) {
-                        $sum += (float) $complexityValue;
-                        $count++;
-                    }
+                    $sum += (float) $complexityValue;
+                    $count++;
                 }
             }
         }
@@ -354,14 +355,39 @@ class AnalyzeCommand extends Command
                 if (isset($item['nbMethods'])) {
                     /** @var mixed $methodsValue */
                     $methodsValue = $item['nbMethods'];
-                    if (is_numeric($methodsValue)) {
-                        $totalMethods += (int) $methodsValue;
-                    }
+                    $totalMethods += (int) $methodsValue;
                 }
             }
         }
 
         return $totalMethods;
+    }
+
+    /**
+     * Clean up temporary directory and all its contents.
+     */
+    private function cleanupTempDirectory(string $tempDir, SymfonyStyle $io): void
+    {
+        if (!is_dir($tempDir)) {
+            return;
+        }
+
+        // Remove all files in the directory
+        $files = glob($tempDir . DIRECTORY_SEPARATOR . '*');
+        if ($files !== false) {
+            foreach ($files as $file) {
+                if (is_file($file)) {
+                    if (!unlink($file)) {
+                        $io->warning('Failed to delete temporary file: ' . $file);
+                    }
+                }
+            }
+        }
+
+        // Remove the directory itself
+        if (!rmdir($tempDir)) {
+            $io->warning('Failed to delete temporary directory: ' . $tempDir);
+        }
     }
 
     private function extractFirstJsonObject(string $output): string
