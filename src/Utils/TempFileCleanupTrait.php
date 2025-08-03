@@ -15,18 +15,23 @@ trait TempFileCleanupTrait
             return;
         }
 
-        // Remove all files in the directory
-        $files = glob($tempDir . DIRECTORY_SEPARATOR . '*');
-        if ($files === false) {
-            // Could not read directory contents; nothing to clean up
-            return;
-        }
+        // Remove all files and subdirectories recursively
+        $iterator = new \RecursiveIteratorIterator(
+            new \RecursiveDirectoryIterator($tempDir, \FilesystemIterator::SKIP_DOTS),
+            \RecursiveIteratorIterator::CHILD_FIRST
+        );
 
-        foreach ($files as $file) {
-            if (is_file($file)) {
-                if (!unlink($file)) {
+        foreach ($iterator as $file) {
+            if ($file->isFile() || $file->isLink()) {
+                if (!@unlink($file->getPathname())) {
                     if ($io !== null) {
-                        $io->warning('Failed to delete temporary file: ' . $file);
+                        $io->warning('Failed to delete temporary file: ' . $file->getPathname());
+                    }
+                }
+            } elseif ($file->isDir()) {
+                if (!@rmdir($file->getPathname())) {
+                    if ($io !== null) {
+                        $io->warning('Failed to delete temporary directory: ' . $file->getPathname());
                     }
                 }
             }
