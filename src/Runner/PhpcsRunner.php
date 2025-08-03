@@ -2,6 +2,7 @@
 
 namespace Sentinel\Runner;
 
+use RuntimeException;
 use Symfony\Component\Process\Process;
 
 class PhpcsRunner
@@ -18,10 +19,10 @@ class PhpcsRunner
         $phpcsPath = $this->projectRoot . '/vendor/bin/phpcs';
 
         if (!is_file($phpcsPath) || !is_executable($phpcsPath)) {
-            // In a real application, you might throw a custom exception here.
-            // For now, we can let the command handle the error message.
-            // This check is more for robustness.
-            throw new \RuntimeException("PHP_CodeSniffer binary not found or not executable at path: {$phpcsPath}. Please ensure dependencies are installed: composer install");
+            throw new RuntimeException(
+                "PHP_CodeSniffer binary not found or not executable at path: {$phpcsPath}. "
+                . 'Please ensure dependencies are installed: composer install'
+            );
         }
 
         $processArgs = [

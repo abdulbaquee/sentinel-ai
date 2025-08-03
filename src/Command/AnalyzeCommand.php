@@ -91,7 +91,8 @@ class AnalyzeCommand extends Command
             }
 
             if (mb_strlen($sanitizedErrorOutput) > self::MAX_ERROR_OUTPUT_LENGTH) {
-                $sanitizedErrorOutput = mb_substr($sanitizedErrorOutput, 0, self::MAX_ERROR_OUTPUT_LENGTH) . "\n[...truncated...]";
+                $sanitizedErrorOutput = mb_substr($sanitizedErrorOutput, 0, self::MAX_ERROR_OUTPUT_LENGTH)
+                    . "\n[...truncated...]";
             }
             $io->text('Error output: ' . $sanitizedErrorOutput);
             return;
