@@ -319,7 +319,7 @@ class AnalyzeCommand extends Command
     }
 
     /**
-     * Extract average cyclomatic complexity by class from PhpMetrics JSON data.
+     * Extract the overall average cyclomatic complexity across all classes from PhpMetrics JSON data.
      */
     private function extractAverageComplexityFromJson(array $data): float
     {
