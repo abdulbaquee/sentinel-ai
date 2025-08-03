@@ -26,7 +26,7 @@ class PhpMetricsRunner
         }
 
         // phpmetrics writes its JSON report to a file. We create a secure temporary directory for this.
-        $tempDir = sys_get_temp_dir() . DIRECTORY_SEPARATOR . 'phpmetrics-report-' . bin2hex(random_bytes(8));
+        $tempDir = sys_get_temp_dir() . DIRECTORY_SEPARATOR . 'phpmetrics-report-' . bin2hex(random_bytes(16));
         if (!mkdir($tempDir, 0700)) {
             throw new RuntimeException('Unable to create temporary directory.');
         }
