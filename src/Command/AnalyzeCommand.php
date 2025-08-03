@@ -307,7 +307,7 @@ class AnalyzeCommand extends Command
             $functionCount = $this->extractFunctionCountFromJson($data);
 
             $io->writeln('PhpMetrics Results:');
-            $io->writeln('Average Cyclomatic Complexity: ' . $averageComplexity);
+            $io->writeln('Average Cyclomatic Complexity: ' . number_format($averageComplexity, 2));
 
             if ($functionCount > 0) {
                 $io->writeln('Total Functions Analyzed: ' . $functionCount);
