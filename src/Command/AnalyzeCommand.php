@@ -273,43 +273,45 @@ class AnalyzeCommand extends Command
         string $reportPath,
         string $tempDir
     ): void {
-        if (!$process->isSuccessful()) {
-            $io->error('PhpMetrics process failed with exit code: ' . (string) $process->getExitCode());
-            $this->displayErrorOutput($io, $process->getErrorOutput());
-            return;
-        }
+        try {
+            if (!$process->isSuccessful()) {
+                $io->error('PhpMetrics process failed with exit code: ' . (string) $process->getExitCode());
+                $this->displayErrorOutput($io, $process->getErrorOutput());
+                return;
+            }
 
-        if (!file_exists($reportPath)) {
-            $io->error('PhpMetrics report file was not created.');
-            return;
-        }
+            if (!file_exists($reportPath)) {
+                $io->error('PhpMetrics report file was not created.');
+                return;
+            }
 
-        $jsonContent = file_get_contents($reportPath);
-        if ($jsonContent === false) {
-            $io->error('Could not read PhpMetrics report file.');
-            return;
-        }
+            $jsonContent = file_get_contents($reportPath);
+            if ($jsonContent === false) {
+                $io->error('Could not read PhpMetrics report file.');
+                return;
+            }
 
-        /** @var array<string, mixed>|null $data */
-        $data = json_decode($jsonContent, true);
+            /** @var array<string, mixed>|null $data */
+            $data = json_decode($jsonContent, true);
 
-        if ($data === null) {
-            $io->error('Failed to decode JSON from PhpMetrics report.');
-            return;
-        }
+            if ($data === null) {
+                $io->error('Failed to decode JSON from PhpMetrics report.');
+                return;
+            }
 
-        // Clean up the temporary directory and all its contents after successful JSON parsing
-        $this->cleanupTempDirectory($tempDir, $io);
+            // Extract complexity information from JSON data for more reliable parsing
+            $averageComplexity = $this->extractAverageComplexityFromJson($data);
+            $functionCount = $this->extractFunctionCountFromJson($data);
 
-        // Extract complexity information from JSON data for more reliable parsing
-        $averageComplexity = $this->extractAverageComplexityFromJson($data);
-        $functionCount = $this->extractFunctionCountFromJson($data);
+            $io->writeln('PhpMetrics Results:');
+            $io->writeln('Average Cyclomatic Complexity: ' . $averageComplexity);
 
-        $io->writeln('PhpMetrics Results:');
-        $io->writeln('Average Cyclomatic Complexity: ' . $averageComplexity);
-
-        if ($functionCount > 0) {
-            $io->writeln('Total Functions Analyzed: ' . $functionCount);
+            if ($functionCount > 0) {
+                $io->writeln('Total Functions Analyzed: ' . $functionCount);
+            }
+        } finally {
+            // Clean up the temporary directory and all its contents in all cases
+            $this->cleanupTempDirectory($tempDir, $io);
         }
     }
 
