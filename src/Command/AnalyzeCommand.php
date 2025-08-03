@@ -20,7 +20,7 @@ use Symfony\Component\Process\Process;
 )]
 class AnalyzeCommand extends Command
 {
-    private const PHPCS_VIOLATIONS_FOUND_EXIT_CODES = [1, 2];
+    private const array PHPCS_VIOLATIONS_FOUND_EXIT_CODES = [1, 2];
     private const int PSALM_ISSUES_FOUND_EXIT_CODE = 2;
     private const string CONTROL_CHARS_EXCEPT_NEWLINE_TAB_REGEX = '/[^\P{C}\n\t]+/u';
     private const int MAX_ERROR_OUTPUT_LENGTH = 1000;
