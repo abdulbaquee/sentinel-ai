@@ -160,9 +160,23 @@ class AnalyzeCommand extends Command
 
         // Check if it's a PHP version issue
         if (str_contains($errorOutput, 'Psalm requires a PHP version')) {
+            // Try to extract required and current PHP versions from the error output
+            $requiredVersion = null;
+            $currentVersion = null;
+            if (
+                preg_match(
+                    '/Psalm requires PHP >= ([0-9\.]+), but you are running PHP ([0-9\.]+)/',
+                    $errorOutput,
+                    $matches
+                )
+            ) {
+                $requiredVersion = $matches[1];
+                $currentVersion = $matches[2];
+            }
             $io->warning(
                 'Psalm skipped: PHP version requirement not met. '
-                . 'Psalm requires PHP >= 8.4.3, but you are running PHP 8.4.1. '
+                . 'Psalm requires PHP >= ' . ($requiredVersion ?? '[unknown]') . ', but you are running PHP '
+                . ($currentVersion ?? '[unknown]') . '. '
                 . 'Consider upgrading PHP or using a compatible Psalm version.'
             );
             return;
