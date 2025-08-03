@@ -2,7 +2,6 @@
 
 namespace Sentinel\Command;
 
-use RuntimeException;
 use Sentinel\Runner\PhpcsRunner;
 use Sentinel\Runner\PsalmRunner;
 use Sentinel\Runner\PhpMetricsRunner;
@@ -21,7 +20,7 @@ use Symfony\Component\Process\Process;
     name: 'analyze',
     description: 'Analyzes a given directory for code quality issues.',
 )]
-class AnalyzeCommand extends Command
+class AnalyzeCommand extends BaseCommand
 {
     use TempFileCleanupTrait;
 
@@ -30,45 +29,25 @@ class AnalyzeCommand extends Command
     private const string CONTROL_CHARS_EXCEPT_NEWLINE_TAB_REGEX = '/[^\P{C}\n\t]+/u';
     private const int MAX_ERROR_OUTPUT_LENGTH = 1000;
     private const string PHPMETRICS_CLASS_TYPE = 'Hal\\Metric\\ClassMetric';
-    private string $projectRoot;
-
-    public function __construct()
-    {
-        parent::__construct();
-        $this->projectRoot = $this->findProjectRoot();
-    }
 
     protected function configure(): void
     {
-        $this
-            ->addArgument('path', InputArgument::REQUIRED, 'The path to the directory or file to analyze.')
-            ->addOption('timeout', 't', InputOption::VALUE_REQUIRED, 'The timeout for the process in seconds.', 300)
-            ->addOption('standard', 's', InputOption::VALUE_REQUIRED, 'The PHPCS coding standard to use.', 'PSR12')
-            ->addOption(
-                'ignore',
-                'i',
-                InputOption::VALUE_REQUIRED,
-                'PHPCS: Comma-separated list of patterns to ignore.',
-                null
-            )
-            ->addOption(
-                'min-lines',
-                'l',
-                InputOption::VALUE_REQUIRED,
-                'PHPCpd: Minimum number of identical lines to consider a clone.',
-                5
-            );
+        $this->configureCommonOptions();
+        $this->addOption(
+            'min-lines',
+            'l',
+            InputOption::VALUE_REQUIRED,
+            'PHPCpd: Minimum number of identical lines to consider a clone.',
+            5
+        );
     }
 
     protected function execute(InputInterface $input, OutputInterface $output): int
     {
         $io = new SymfonyStyle($input, $output);
-        /** @var string $path */
-        $path = $input->getArgument('path');
-        $realpath = realpath($path);
+        $realpath = $this->validatePath($input, $io);
 
         if ($realpath === false) {
-            $io->error("The specified path does not exist: " . $path);
             return Command::FAILURE;
         }
 
@@ -272,21 +251,7 @@ class AnalyzeCommand extends Command
         return isset($data['totals'], $data['totals']['errors'], $data['totals']['warnings']);
     }
 
-    private function findProjectRoot(): string
-    {
-        $currentDir = getcwd() ?: __DIR__;
-        while ($currentDir !== dirname($currentDir)) {
-            if (file_exists($currentDir . '/composer.json')) {
-                return $currentDir;
-            }
-            $currentDir = dirname($currentDir);
-        }
-        $cwd = getcwd();
-        if ($cwd === false) {
-            throw new RuntimeException('Unable to determine the current working directory.');
-        }
-        return $cwd;
-    }
+
 
     private function displayPhpMetricsResults(
         SymfonyStyle $io,
@@ -415,43 +380,5 @@ class AnalyzeCommand extends Command
         }
 
         return $totalMethods;
-    }
-
-    private function extractFirstJsonObject(string $output): string
-    {
-        $lines = explode("\n", $output);
-        $jsonLines = [];
-        $braceCount = 0;
-        $inJson = false;
-        foreach ($lines as $line) {
-            if (preg_match('/^(WARNING\b.*|---.*)$/i', $line)) {
-                continue;
-            }
-            $braceCount += substr_count($line, '{') - substr_count($line, '}');
-            if (str_contains($line, '{') && !$inJson) {
-                $inJson = true;
-            }
-            if ($inJson) {
-                $jsonLines[] = $line;
-            }
-            if ($inJson && $braceCount === 0) {
-                break;
-            }
-        }
-        return implode("\n", $jsonLines);
-    }
-
-    private function displayErrorOutput(SymfonyStyle $io, string $errorOutput): void
-    {
-        $sanitizedErrorOutput = preg_replace(self::CONTROL_CHARS_EXCEPT_NEWLINE_TAB_REGEX, '', $errorOutput);
-        if ($sanitizedErrorOutput === null) {
-            $io->warning('Failed to sanitize error output');
-            $sanitizedErrorOutput = '';
-        }
-        if (mb_strlen($sanitizedErrorOutput) > self::MAX_ERROR_OUTPUT_LENGTH) {
-            $sanitizedErrorOutput = mb_substr($sanitizedErrorOutput, 0, self::MAX_ERROR_OUTPUT_LENGTH)
-                . "\n[...truncated...]";
-        }
-        $io->text('Error output: ' . $sanitizedErrorOutput);
     }
 }

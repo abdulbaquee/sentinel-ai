@@ -4,10 +4,12 @@
 require __DIR__.'/../vendor/autoload.php';
 
 use Sentinel\Command\AnalyzeCommand;
+use Sentinel\Command\AutofixCommand;
 use Symfony\Component\Console\Application;
 
 $application = new Application('Sentinel AI', '1.0.0');
 
 $application->add(new AnalyzeCommand());
+$application->add(new AutofixCommand());
 
 $application->run();
