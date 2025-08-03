@@ -41,7 +41,7 @@ trait TempFileCleanupTrait
         }
 
         // Remove the directory itself
-        if (!rmdir($tempDir)) {
+        if (!@rmdir($tempDir)) {
             if ($io !== null) {
                 $io->warning('Failed to delete temporary directory: ' . $tempDir);
             }
