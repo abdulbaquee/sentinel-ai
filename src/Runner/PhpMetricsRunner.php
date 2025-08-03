@@ -48,9 +48,12 @@ class PhpMetricsRunner
             $process->run();
             return ['process' => $process, 'reportPath' => $reportPath];
         } catch (RuntimeException $e) {
-            // Clean up temporary file on exception
+            // Clean up temporary file and directory on exception
             if (file_exists($reportPath)) {
                 unlink($reportPath);
+            }
+            if (is_dir($tempDir)) {
+                rmdir($tempDir);
             }
             throw $e;
         }
