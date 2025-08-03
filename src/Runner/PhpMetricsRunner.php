@@ -1,0 +1,48 @@
+<?php
+
+namespace Sentinel\Runner;
+
+use RuntimeException;
+use Symfony\Component\Process\Process;
+
+class PhpMetricsRunner
+{
+    private string $projectRoot;
+
+    public function __construct(string $projectRoot)
+    {
+        $this->projectRoot = $projectRoot;
+    }
+
+    /**
+     * @return array{process: Process, reportPath: string|false}
+     */
+    public function run(string $path, int $timeout): array
+    {
+        $phpMetricsPath = $this->projectRoot . '/vendor/bin/phpmetrics';
+
+        if (!is_file($phpMetricsPath) || !is_executable($phpMetricsPath)) {
+            throw new RuntimeException("phpmetrics binary not found or not executable at path: {$phpMetricsPath}.");
+        }
+
+        // phpmetrics writes its JSON report to a file. We create a temporary file for this.
+        $tempFile = tempnam(sys_get_temp_dir(), 'phpmetrics-report');
+        if ($tempFile === false) {
+            throw new RuntimeException('Unable to create temporary file.');
+        }
+        $reportPath = $tempFile . '.json';
+
+        $processArgs = [
+            $phpMetricsPath,
+            '--report-json=' . $reportPath,
+            '--no-ansi', // Ensure clean output for easier debugging if needed
+            $path,
+        ];
+
+        $process = new Process($processArgs);
+        $process->setTimeout($timeout);
+        $process->run();
+
+        return ['process' => $process, 'reportPath' => $reportPath];
+    }
+}

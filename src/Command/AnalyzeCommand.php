@@ -5,6 +5,7 @@ namespace Sentinel\Command;
 use RuntimeException;
 use Sentinel\Runner\PhpcsRunner;
 use Sentinel\Runner\PsalmRunner;
+use Sentinel\Runner\PhpMetricsRunner; // <-- 1. Import the new runner
 use Symfony\Component\Console\Attribute\AsCommand;
 use Symfony\Component\Console\Command\Command;
 use Symfony\Component\Console\Input\InputArgument;
@@ -85,6 +86,16 @@ class AnalyzeCommand extends Command
         $psalmProcess = $psalmRunner->run($realpath, $timeout);
         $this->displayPsalmResults($io, $psalmProcess);
         // --- End of Psalm Logic ---
+
+        // --- 3. Run PhpMetrics ---
+        $io->comment('Running PhpMetrics for complexity analysis...');
+        $phpMetricsRunner = new PhpMetricsRunner($this->projectRoot);
+        $phpMetricsResult = $phpMetricsRunner->run($realpath, $timeout);
+        $process = $phpMetricsResult['process'];
+        /** @var string $reportPath */
+        $reportPath = $phpMetricsResult['reportPath'];
+        $this->displayPhpMetricsResults($io, $process, $reportPath);
+        // --- End of PhpMetrics Logic ---
 
         $io->success('Analysis complete!');
         return Command::SUCCESS;
@@ -253,6 +264,75 @@ class AnalyzeCommand extends Command
             throw new RuntimeException('Unable to determine the current working directory.');
         }
         return $cwd;
+    }
+
+    private function displayPhpMetricsResults(SymfonyStyle $io, Process $process, string $reportPath): void
+    {
+        if (!$process->isSuccessful()) {
+            $io->error('PhpMetrics process failed with exit code: ' . (string) $process->getExitCode());
+            $this->displayErrorOutput($io, $process->getErrorOutput());
+            return;
+        }
+
+        if (!file_exists($reportPath)) {
+            $io->error('PhpMetrics report file was not created.');
+            return;
+        }
+
+        $jsonContent = file_get_contents($reportPath);
+        // Clean up the temporary file immediately after reading it
+        @unlink($reportPath);
+
+        if ($jsonContent === false) {
+            $io->error('Could not read PhpMetrics report file.');
+            return;
+        }
+
+        /** @var array<int, array<string, mixed>>|null $data */
+        $data = json_decode($jsonContent, true);
+
+        if ($data === null) {
+            $io->error('Failed to decode JSON from PhpMetrics report.');
+            return;
+        }
+
+        // Extract complexity information from the console output since JSON doesn't contain detailed metrics
+        $output = $process->getOutput();
+        $averageComplexity = $this->extractAverageComplexity($output);
+
+        $io->writeln('PhpMetrics Results:');
+        $io->writeln('Average Cyclomatic Complexity: ' . $averageComplexity);
+
+        // Extract function count for additional context
+        $functionCount = $this->extractFunctionCount($output);
+        if ($functionCount > 0) {
+            $io->writeln('Total Functions Analyzed: ' . $functionCount);
+        }
+    }
+
+    private function extractAverageComplexity(string $output): float
+    {
+        // Look for "Average Cyclomatic complexity by class" in the output
+        if (preg_match('/Average Cyclomatic complexity by class\s+(\d+(?:\.\d+)?)/', $output, $matches)) {
+            return (float) $matches[1];
+        }
+
+        // Fallback: look for any complexity metric
+        if (preg_match('/Average.*complexity.*?(\d+(?:\.\d+)?)/i', $output, $matches)) {
+            return (float) $matches[1];
+        }
+
+        return 0.0;
+    }
+
+    private function extractFunctionCount(string $output): int
+    {
+        // Look for "Methods" count in the output
+        if (preg_match('/Methods\s+(\d+)/', $output, $matches)) {
+            return (int) $matches[1];
+        }
+
+        return 0;
     }
 
     private function extractFirstJsonObject(string $output): string
