@@ -37,26 +37,26 @@ open_basedir = /var/www/html:/tmp
 
 ## Common Issues
 
-### ❌ "PHAR is disabled"
+### "PHAR is disabled"
 ```bash
 # Check if PHAR extension is loaded
 php -r "var_dump(extension_loaded('phar'));"
 ```
 
-### ❌ "Cannot create PHAR"
+### "Cannot create PHAR"
 ```ini
 # Set in php.ini
 phar.readonly = Off
 ```
 
-### ❌ "Function disabled"
+### "Function disabled"
 ```ini
 # Ensure these functions are NOT in disable_functions
 disable_functions = exec,system  # OK
 disable_functions = phar_open,phar_file_exists  # BAD
 ```
 
-### ❌ "PHAR file not found"
+### "PHAR file not found"
 ```bash
 # Check file permissions
 chmod +x your-app.phar
