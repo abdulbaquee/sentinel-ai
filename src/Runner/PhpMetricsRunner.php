@@ -47,7 +47,7 @@ class PhpMetricsRunner
             return ['process' => $process, 'reportPath' => $reportPath, 'tempDir' => $tempDir];
         } catch (RuntimeException $e) {
             // Clean up temporary directory on exception
-            $this->cleanupTempDirectory($tempDir);
+            $this->cleanupTempDirectory($tempDir, null);
             throw $e;
         }
     }
