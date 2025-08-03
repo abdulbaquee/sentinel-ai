@@ -82,7 +82,7 @@ class AnalyzeCommand extends Command
         // --- 2. Run Psalm ---
         $io->comment('Running Psalm for static analysis...');
         $psalmRunner = new PsalmRunner($this->projectRoot);
-        $psalmProcess = $psalmRunner->run($realpath, (int) $input->getOption('timeout'));
+        $psalmProcess = $psalmRunner->run($realpath, $timeout);
         $this->displayPsalmResults($io, $psalmProcess);
         // --- End of Psalm Logic ---
 
