@@ -6,6 +6,7 @@ use RuntimeException;
 use Sentinel\Runner\PhpcsRunner;
 use Sentinel\Runner\PsalmRunner;
 use Sentinel\Runner\PhpMetricsRunner;
+use Sentinel\Runner\PhpcpdRunner;
 use Sentinel\Utils\TempFileCleanupTrait;
 use Symfony\Component\Console\Attribute\AsCommand;
 use Symfony\Component\Console\Command\Command;
@@ -49,6 +50,13 @@ class AnalyzeCommand extends Command
                 InputOption::VALUE_REQUIRED,
                 'PHPCS: Comma-separated list of patterns to ignore.',
                 null
+            )
+            ->addOption(
+                'min-lines',
+                'l',
+                InputOption::VALUE_REQUIRED,
+                'PHPCpd: Minimum number of identical lines to consider a clone.',
+                5
             );
     }
 
@@ -100,6 +108,16 @@ class AnalyzeCommand extends Command
         $tempDir = $phpMetricsResult['tempDir'];
         $this->displayPhpMetricsResults($io, $process, $reportPath, $tempDir);
         // --- End of PhpMetrics Logic ---
+
+        // --- 4. Run PHPCpd ---
+        $io->comment('Running PHPCpd for duplicated code detection...');
+        $phpcpdRunner = new PhpcpdRunner();
+        // For now, we will exclude the vendor directory by default.
+        // In the future, this could be made configurable.
+        $minLines = (int) $input->getOption('min-lines');
+        $clones = $phpcpdRunner->run($realpath, ['vendor'], $minLines);
+        $this->displayPhpcpdResults($io, $clones);
+        // --- End of PHPCpd Logic ---
 
         $io->success('Analysis complete!');
         return Command::SUCCESS;
@@ -319,6 +337,33 @@ class AnalyzeCommand extends Command
     }
 
     /**
+     * @param array<array-key, array{file1: string, file2: string, lines: int, startLine1: int, startLine2: int}>
+     * $clones
+     */
+    private function displayPhpcpdResults(SymfonyStyle $io, array $clones): void
+    {
+        $cloneCount = count($clones);
+        $io->writeln(sprintf('PHPCpd Results: Found %d duplicated code blocks.', $cloneCount));
+
+        if ($cloneCount > 0) {
+            $rows = [];
+            foreach ($clones as $clone) {
+                $fileA = str_replace($this->projectRoot . '/', '', $clone['file1']);
+                $startLineA = $clone['startLine1'];
+                $fileB = str_replace($this->projectRoot . '/', '', $clone['file2']);
+                $startLineB = $clone['startLine2'];
+
+                $rows[] = [
+                    "<error>{$clone['lines']} lines duplicated</error>",
+                    "{$fileA}:{$startLineA}",
+                    "{$fileB}:{$startLineB}",
+                ];
+            }
+            $io->table(['Duplication', 'File A', 'File B'], $rows);
+        }
+    }
+
+    /**
      * Extract the overall average cyclomatic complexity across all classes from PhpMetrics JSON data.
      */
     private function extractAverageComplexityFromJson(array $data): float
@@ -326,17 +371,17 @@ class AnalyzeCommand extends Command
         $sum = 0.0;
         $count = 0;
 
-        // Iterate through all entries to find class objects with 'ccn' (cyclomatic complexity)
-        /** @var mixed $item */
-        foreach ($data as $item) {
-            if (is_array($item) && isset($item['_type']) && $item['_type'] === self::PHPMETRICS_CLASS_TYPE) {
-                if (isset($item['ccn'])) {
-                    /** @var mixed $complexityValue */
-                    $complexityValue = $item['ccn'];
-                    if (is_numeric($complexityValue)) {
-                        $sum += (float) $complexityValue;
-                        $count++;
-                    }
+        // PhpMetrics JSON structure: class names as keys, class data as values
+        /** @var array<string, mixed> $data */
+        foreach ($data as $_className => $_classData) {
+            /** @var array<string, mixed> $classDataArray */
+            $classDataArray = (array) $_classData;
+            if (isset($classDataArray['ccn'])) {
+                /** @var mixed $complexityValue */
+                $complexityValue = $classDataArray['ccn'];
+                if (is_numeric($complexityValue)) {
+                    $sum += (float) $complexityValue;
+                    $count++;
                 }
             }
         }
@@ -355,16 +400,16 @@ class AnalyzeCommand extends Command
     {
         $totalMethods = 0;
 
-        // Iterate through all entries to find class objects and count their methods
-        /** @var mixed $item */
-        foreach ($data as $item) {
-            if (is_array($item) && isset($item['_type']) && $item['_type'] === self::PHPMETRICS_CLASS_TYPE) {
-                if (isset($item['nbMethods'])) {
-                    /** @var mixed $methodsValue */
-                    $methodsValue = $item['nbMethods'];
-                    if (is_numeric($methodsValue)) {
-                        $totalMethods += (int) $methodsValue;
-                    }
+        // PhpMetrics JSON structure: class names as keys, class data as values
+        /** @var array<string, mixed> $data */
+        foreach ($data as $_className => $_classData) {
+            /** @var array<string, mixed> $classDataArray */
+            $classDataArray = (array) $_classData;
+            if (isset($classDataArray['nbMethods'])) {
+                /** @var mixed $methodsValue */
+                $methodsValue = $classDataArray['nbMethods'];
+                if (is_numeric($methodsValue)) {
+                    $totalMethods += (int) $methodsValue;
                 }
             }
         }
