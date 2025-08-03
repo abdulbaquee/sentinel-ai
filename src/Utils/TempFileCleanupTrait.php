@@ -21,17 +21,20 @@ trait TempFileCleanupTrait
             \RecursiveIteratorIterator::CHILD_FIRST
         );
 
+        /** @var \SplFileInfo $file */
         foreach ($iterator as $file) {
             if ($file->isFile() || $file->isLink()) {
-                if (!@unlink($file->getPathname())) {
+                $pathname = $file->getPathname();
+                if (!@unlink($pathname)) {
                     if ($io !== null) {
-                        $io->warning('Failed to delete temporary file: ' . $file->getPathname());
+                        $io->warning('Failed to delete temporary file: ' . $pathname);
                     }
                 }
             } elseif ($file->isDir()) {
-                if (!@rmdir($file->getPathname())) {
+                $pathname = $file->getPathname();
+                if (!@rmdir($pathname)) {
                     if ($io !== null) {
-                        $io->warning('Failed to delete temporary directory: ' . $file->getPathname());
+                        $io->warning('Failed to delete temporary directory: ' . $pathname);
                     }
                 }
             }

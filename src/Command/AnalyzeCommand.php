@@ -297,7 +297,7 @@ class AnalyzeCommand extends Command
             /** @var array<string, mixed>|null $data */
             $data = json_decode($jsonContent, true);
 
-            if ($data === null && json_last_error() !== JSON_ERROR_NONE) {
+            if ($data === null) {
                 $io->error('Failed to decode JSON from PhpMetrics report: ' . json_last_error_msg());
                 return;
             }
