@@ -34,4 +34,15 @@ Thumbs.db
 
 # Temporary files
 *.tmp
-*.temp 
+*.temp
+
+# Analysis reports and outputs
+sentinel-ai-reports/
+reports/
+analysis-*.html
+*.report.html
+
+# Test coverage reports
+coverage/
+htmlcov/
+.coverage 
