@@ -5,7 +5,7 @@ namespace Sentinel\Command;
 use RuntimeException;
 use Sentinel\Runner\PhpcsRunner;
 use Sentinel\Runner\PsalmRunner;
-use Sentinel\Runner\PhpMetricsRunner; // <-- 1. Import the new runner
+use Sentinel\Runner\PhpMetricsRunner;
 use Symfony\Component\Console\Attribute\AsCommand;
 use Symfony\Component\Console\Command\Command;
 use Symfony\Component\Console\Input\InputArgument;
@@ -280,15 +280,12 @@ class AnalyzeCommand extends Command
         }
 
         $jsonContent = file_get_contents($reportPath);
-        // Clean up the temporary file immediately after reading it
-        @unlink($reportPath);
-
         if ($jsonContent === false) {
             $io->error('Could not read PhpMetrics report file.');
             return;
         }
 
-        /** @var array<int, array<string, mixed>>|null $data */
+        /** @var array<string, mixed>|null $data */
         $data = json_decode($jsonContent, true);
 
         if ($data === null) {
@@ -296,43 +293,71 @@ class AnalyzeCommand extends Command
             return;
         }
 
-        // Extract complexity information from the console output since JSON doesn't contain detailed metrics
-        $output = $process->getOutput();
-        $averageComplexity = $this->extractAverageComplexity($output);
+        // Clean up the temporary file after successful JSON parsing
+        if (!unlink($reportPath)) {
+            $io->warning('Failed to delete PhpMetrics report file: ' . $reportPath);
+        }
+
+        // Extract complexity information from JSON data for more reliable parsing
+        $averageComplexity = $this->extractAverageComplexityFromJson($data);
+        $functionCount = $this->extractFunctionCountFromJson($data);
 
         $io->writeln('PhpMetrics Results:');
         $io->writeln('Average Cyclomatic Complexity: ' . $averageComplexity);
 
-        // Extract function count for additional context
-        $functionCount = $this->extractFunctionCount($output);
         if ($functionCount > 0) {
             $io->writeln('Total Functions Analyzed: ' . $functionCount);
         }
     }
 
-    private function extractAverageComplexity(string $output): float
+    /**
+     * Extract average cyclomatic complexity by class from PhpMetrics JSON data.
+     */
+    private function extractAverageComplexityFromJson(array $data): float
     {
-        // Look for "Average Cyclomatic complexity by class" in the output
-        if (preg_match('/Average Cyclomatic complexity by class\s+(\d+(?:\.\d+)?)/', $output, $matches)) {
-            return (float) $matches[1];
+        $sum = 0.0;
+        $count = 0;
+
+        // Iterate through all entries to find class objects with 'ccn' (cyclomatic complexity)
+        /** @var mixed $item */
+        foreach ($data as $item) {
+            if (is_array($item) && isset($item['_type']) && $item['_type'] === 'Hal\\Metric\\ClassMetric') {
+                if (isset($item['ccn'])) {
+                    /** @var mixed $complexityValue */
+                    $complexityValue = $item['ccn'];
+                    $sum += (float) $complexityValue;
+                    $count++;
+                }
+            }
         }
 
-        // Fallback: look for any complexity metric
-        if (preg_match('/Average.*complexity.*?(\d+(?:\.\d+)?)/i', $output, $matches)) {
-            return (float) $matches[1];
+        if ($count > 0) {
+            return $sum / $count;
         }
 
         return 0.0;
     }
 
-    private function extractFunctionCount(string $output): int
+    /**
+     * Extract total function/method count from PhpMetrics JSON data.
+     */
+    private function extractFunctionCountFromJson(array $data): int
     {
-        // Look for "Methods" count in the output
-        if (preg_match('/Methods\s+(\d+)/', $output, $matches)) {
-            return (int) $matches[1];
+        $totalMethods = 0;
+
+        // Iterate through all entries to find class objects and count their methods
+        /** @var mixed $item */
+        foreach ($data as $item) {
+            if (is_array($item) && isset($item['_type']) && $item['_type'] === 'Hal\\Metric\\ClassMetric') {
+                if (isset($item['nbMethods'])) {
+                    /** @var mixed $methodsValue */
+                    $methodsValue = $item['nbMethods'];
+                    $totalMethods += (int) $methodsValue;
+                }
+            }
         }
 
-        return 0;
+        return $totalMethods;
     }
 
     private function extractFirstJsonObject(string $output): string

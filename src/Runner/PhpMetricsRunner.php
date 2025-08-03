@@ -41,8 +41,16 @@ class PhpMetricsRunner
 
         $process = new Process($processArgs);
         $process->setTimeout($timeout);
-        $process->run();
 
-        return ['process' => $process, 'reportPath' => $reportPath];
+        try {
+            $process->run();
+            return ['process' => $process, 'reportPath' => $reportPath];
+        } catch (RuntimeException $e) {
+            // Clean up temporary file on exception
+            if (file_exists($reportPath)) {
+                unlink($reportPath);
+            }
+            throw $e;
+        }
     }
 }
