@@ -21,7 +21,7 @@ class PhpcsRunner
             // In a real application, you might throw a custom exception here.
             // For now, we can let the command handle the error message.
             // This check is more for robustness.
-            throw new \RuntimeException("PHP_CodeSniffer binary not found or not executable at path: {$phpcsPath}");
+            throw new \RuntimeException("PHP_CodeSniffer binary not found or not executable at path: {$phpcsPath}. Please ensure dependencies are installed: composer install");
         }
 
         $processArgs = [
