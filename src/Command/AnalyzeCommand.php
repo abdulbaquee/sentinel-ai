@@ -72,13 +72,13 @@ class AnalyzeCommand extends BaseCommand
 
         // Initialize results arrays for HTML report
         /** @var array{errors: int, warnings: int, issues: array} $phpcsResults */
-        $phpcsResults = []; // @psalm-suppress UnusedVariable
+        $phpcsResults = [];
         /** @var array{issues: int, issueDetails: array} $psalmResults */
-        $psalmResults = []; // @psalm-suppress UnusedVariable
+        $psalmResults = [];
         /** @var array{complexity: float, functions: int} $phpMetricsResults */
-        $phpMetricsResults = []; // @psalm-suppress UnusedVariable
+        $phpMetricsResults = [];
         /** @var array{duplicates: array} $phpcpdResults */
-        $phpcpdResults = []; // @psalm-suppress UnusedVariable
+        $phpcpdResults = [];
 
         // These variables are used in generateHtmlReport() calls below
 
