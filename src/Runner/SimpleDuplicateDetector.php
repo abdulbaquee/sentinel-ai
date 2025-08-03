@@ -167,11 +167,13 @@ class SimpleDuplicateDetector
         ];
 
         // Count how many boilerplate patterns are present
-        $boilerplateCount = 0;
-        foreach ($commonPatterns as $pattern) {
-            if (str_contains($duplicateContent, $pattern)) {
-                $boilerplateCount++;
-            }
+        // Build a single regex pattern to match any boilerplate pattern
+        $escapedPatterns = array_map(function($p) { return preg_quote($p, '/'); }, $commonPatterns);
+        $regex = '/(' . implode('|', $escapedPatterns) . ')/';
+        if (preg_match_all($regex, $duplicateContent, $matches)) {
+            $boilerplateCount = count($matches[0]);
+        } else {
+            $boilerplateCount = 0;
         }
 
         // If more than the threshold boilerplate patterns are present, it's likely just common code
