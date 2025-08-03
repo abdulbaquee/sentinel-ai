@@ -63,11 +63,13 @@ class PhpMetricsRunner
 
         // Remove all files in the directory
         $files = glob($tempDir . DIRECTORY_SEPARATOR . '*');
-        if ($files !== false) {
-            foreach ($files as $file) {
-                if (is_file($file)) {
-                    unlink($file);
-                }
+        if ($files === false) {
+            // Could not read directory contents; nothing to clean up
+            return;
+        }
+        foreach ($files as $file) {
+            if (is_file($file)) {
+                unlink($file);
             }
         }
 
