@@ -25,12 +25,12 @@ class PhpMetricsRunner
             throw new RuntimeException("phpmetrics binary not found or not executable at path: {$phpMetricsPath}.");
         }
 
-        // phpmetrics writes its JSON report to a file. We create a temporary file for this.
-        $tempFile = tempnam(sys_get_temp_dir(), 'phpmetrics-report');
-        if ($tempFile === false) {
-            throw new RuntimeException('Unable to create temporary file.');
+        // phpmetrics writes its JSON report to a file. We create a secure temporary directory for this.
+        $tempDir = sys_get_temp_dir() . DIRECTORY_SEPARATOR . 'phpmetrics-report-' . bin2hex(random_bytes(8));
+        if (!mkdir($tempDir, 0700)) {
+            throw new RuntimeException('Unable to create temporary directory.');
         }
-        $reportPath = $tempFile . '.json';
+        $reportPath = $tempDir . DIRECTORY_SEPARATOR . 'report.json';
 
         $processArgs = [
             $phpMetricsPath,
