@@ -85,9 +85,9 @@ class AnalyzeCommand extends Command
             $errorOutput = $process->getErrorOutput();
             // Sanitize: remove control characters except newline and tab
             $sanitizedErrorOutput = preg_replace(self::CONTROL_CHARS_EXCEPT_NEWLINE_TAB_REGEX, '', $errorOutput);
-            $maxLength = self::MAX_ERROR_OUTPUT_LENGTH;
-            if (mb_strlen($sanitizedErrorOutput) > $maxLength) {
-                $sanitizedErrorOutput = mb_substr($sanitizedErrorOutput, 0, $maxLength) . "\n[...truncated...]";
+
+            if (mb_strlen($sanitizedErrorOutput) > self::MAX_ERROR_OUTPUT_LENGTH) {
+                $sanitizedErrorOutput = mb_substr($sanitizedErrorOutput, 0, self::MAX_ERROR_OUTPUT_LENGTH) . "\n[...truncated...]";
             }
             $io->text('Error output: ' . $sanitizedErrorOutput);
             return;
