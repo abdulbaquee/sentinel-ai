@@ -163,7 +163,8 @@ class AnalyzeCommand extends Command
         // so we use a regex to match possible error message variants.
         if (
             preg_match(
-                '/Psalm requires (?:a )?PHP version|Psalm requires PHP >= ([0-9\.]+), but you are running PHP ([0-9\.]+)/i',
+                '/Psalm requires (?:a )?PHP version|Psalm requires PHP >= ([0-9\.]+), '
+                . 'but you are running PHP ([0-9\.]+)/i',
                 $errorOutput,
                 $matches
             )
