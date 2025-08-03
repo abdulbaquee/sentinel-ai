@@ -6,16 +6,9 @@ use RuntimeException;
 use Symfony\Component\Process\Process;
 use Sentinel\Utils\TempFileCleanupTrait;
 
-class PhpMetricsRunner
+class PhpMetricsRunner extends BaseRunner
 {
     use TempFileCleanupTrait;
-
-    private string $projectRoot;
-
-    public function __construct(string $projectRoot)
-    {
-        $this->projectRoot = $projectRoot;
-    }
 
     /**
      * @return array{process: Process, reportPath: string, tempDir: string}
@@ -23,13 +16,7 @@ class PhpMetricsRunner
     public function run(string $path, int $timeout): array
     {
         $phpMetricsPath = $this->projectRoot . '/vendor/bin/phpmetrics';
-
-        if (!is_file($phpMetricsPath)) {
-            throw new RuntimeException("phpmetrics binary not found at path: {$phpMetricsPath}.");
-        }
-        if (!is_executable($phpMetricsPath)) {
-            throw new RuntimeException("phpmetrics binary is not executable at path: {$phpMetricsPath}.");
-        }
+        $this->validateBinary($phpMetricsPath, 'PhpMetrics');
 
         // phpmetrics writes its JSON report to a file. We create a secure temporary directory for this.
         $tempDir = $this->createSecureTempDirectory('phpmetrics-report');
@@ -41,15 +28,13 @@ class PhpMetricsRunner
             '--no-ansi', // Ensure clean output for easier debugging if needed
         ];
 
-        // For project-wide analysis, analyze only source directories
-        if ($path === '.' || $path === $this->projectRoot) {
-            $processArgs[] = 'src';
-        } else {
-            $processArgs[] = $path;
+        // Add analysis paths
+        $analysisPaths = $this->getAnalysisPath($path);
+        foreach ($analysisPaths as $analysisPath) {
+            $processArgs[] = $analysisPath;
         }
 
-        $process = new Process($processArgs);
-        $process->setTimeout($timeout);
+        $process = $this->createProcess($processArgs, $timeout);
 
         try {
             $process->run();
