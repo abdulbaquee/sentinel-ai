@@ -2,8 +2,6 @@
 
 namespace Sentinel\Runner;
 
-use SebastianBergmann\FinderFacade\FinderFacade;
-
 class PhpcpdRunner
 {
     /**
@@ -14,23 +12,48 @@ class PhpcpdRunner
      */
     public function run(string $path, array $exclude, int $minLines = 5): array
     {
-        // Suppress deprecation warnings for PHPCPD library during execution
-        $previousErrorReporting = error_reporting();
-        error_reporting($previousErrorReporting & ~E_DEPRECATED);
+        // Discover all PHP files in the given path, respecting exclusions
+        $files = $this->findPhpFiles($path, $exclude);
 
-        try {
-            // Use FinderFacade to discover all PHP files in the given path, respecting exclusions.
-            $finder = new FinderFacade([$path], $exclude, ['*.php']);
-            /** @var array<string> $files */
-            $files = $finder->findFiles();
+        // Use our simple duplicate detector
+        $detector = new SimpleDuplicateDetector($minLines);
 
-            // Use our simple duplicate detector instead of the broken PHPCPD
-            $detector = new SimpleDuplicateDetector($minLines);
+        return $detector->detectDuplicates($files);
+    }
 
-            return $detector->detectDuplicates($files);
-        } finally {
-            // Restore original error reporting
-            error_reporting($previousErrorReporting);
+    /**
+     * Find all PHP files in the given path, excluding specified patterns
+     *
+     * @param string $path The directory path to search
+     * @param list<string> $exclude Patterns to exclude
+     * @return list<string>
+     */
+    private function findPhpFiles(string $path, array $exclude): array
+    {
+        $files = [];
+        $directoryIterator = new \RecursiveDirectoryIterator($path, \RecursiveDirectoryIterator::SKIP_DOTS);
+        $iterator = new \RecursiveIteratorIterator($directoryIterator);
+
+        /** @var \SplFileInfo $file */
+        foreach ($iterator as $file) {
+            if ($file->isFile() && $file->getExtension() === 'php') {
+                $filePath = $file->getPathname();
+
+                // Check if file should be excluded
+                $shouldExclude = false;
+                foreach ($exclude as $pattern) {
+                    if (str_contains($filePath, $pattern)) {
+                        $shouldExclude = true;
+                        break;
+                    }
+                }
+
+                if (!$shouldExclude) {
+                    $files[] = $filePath;
+                }
+            }
         }
+
+        return $files;
     }
 }
