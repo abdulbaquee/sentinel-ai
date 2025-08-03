@@ -376,10 +376,10 @@ HTML;
 
     private function getOverallStatus(int $errors, int $warnings, float $complexity, int $duplicates): array
     {
-        $phpcs = $errors === 0 ? 'success' : ($errors <= 5 ? 'warning' : 'danger');
-        $warnings = $warnings === 0 ? 'success' : ($warnings <= 10 ? 'warning' : 'danger');
-        $complexity = $complexity <= 10 ? 'success' : ($complexity <= 20 ? 'warning' : 'danger');
-        $duplicates = $duplicates === 0 ? 'success' : ($duplicates <= 5 ? 'warning' : 'danger');
+        $phpcsStatus = $errors === 0 ? 'success' : ($errors <= 5 ? 'warning' : 'danger');
+        $warningsStatus = $warnings === 0 ? 'success' : ($warnings <= 10 ? 'warning' : 'danger');
+        $complexityStatus = $complexity <= 10 ? 'success' : ($complexity <= 20 ? 'warning' : 'danger');
+        $duplicatesStatus = $duplicates === 0 ? 'success' : ($duplicates <= 5 ? 'warning' : 'danger');
 
         $overall = 'success';
         if ($errors > 0 || $warnings > 10 || $complexity > 20 || $duplicates > 10) {

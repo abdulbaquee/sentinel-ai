@@ -57,6 +57,7 @@ class AnalyzeCommand extends BaseCommand
         );
     }
 
+    /** @psalm-suppress UnusedVariable */
     protected function execute(InputInterface $input, OutputInterface $output): int
     {
         $io = new SymfonyStyle($input, $output);
