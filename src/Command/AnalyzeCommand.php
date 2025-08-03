@@ -3,7 +3,7 @@
 namespace Sentinel\Command;
 
 use RuntimeException;
-use Sentinel\Runner\PhpcsRunner; // <-- Import the new runner
+use Sentinel\Runner\PhpcsRunner;
 use Symfony\Component\Console\Attribute\AsCommand;
 use Symfony\Component\Process\Process;
 use Symfony\Component\Console\Command\Command;
@@ -57,7 +57,6 @@ class AnalyzeCommand extends Command
         $io->title('Sentinel AI');
         $io->section('Analyzing: ' . $realpath);
 
-        // --- REFACTORED PHPCS EXECUTION ---
         $io->comment('Running PHP_CodeSniffer...');
         $phpcsRunner = new PhpcsRunner($this->projectRoot);
         $phpcsProcess = $phpcsRunner->run(
@@ -68,9 +67,6 @@ class AnalyzeCommand extends Command
         );
 
         $this->displayPhpcsResults($io, $phpcsProcess);
-        // --- END OF REFACTORED LOGIC ---
-
-        // We will add the Psalm runner here in the next step.
 
         $io->success('Analysis complete!');
         return Command::SUCCESS;
