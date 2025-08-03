@@ -389,10 +389,10 @@ HTML;
         }
 
         return [
-            'phpcs' => $phpcs,
-            'warnings' => $warnings,
-            'complexity' => $complexity,
-            'duplicates' => $duplicates,
+            'phpcs' => $phpcsStatus,
+            'warnings' => $warningsStatus,
+            'complexity' => $complexityStatus,
+            'duplicates' => $duplicatesStatus,
             'overall' => $overall
         ];
     }
