@@ -24,32 +24,55 @@ class PhpcpdRunner
     /**
      * Find all PHP files in the given path, excluding specified patterns
      *
-     * @param string $path The directory path to search
+     * @param string $path The directory or file path to search
      * @param list<string> $exclude Patterns to exclude
      * @return list<string>
      */
     private function findPhpFiles(string $path, array $exclude): array
     {
         $files = [];
-        $directoryIterator = new \RecursiveDirectoryIterator($path, \RecursiveDirectoryIterator::SKIP_DOTS);
-        $iterator = new \RecursiveIteratorIterator($directoryIterator);
 
-        /** @var \SplFileInfo $file */
-        foreach ($iterator as $file) {
-            if ($file->isFile() && $file->getExtension() === 'php') {
-                $filePath = $file->getPathname();
-
+        // If path is a file, check if it's a PHP file and not excluded
+        if (is_file($path)) {
+            if (pathinfo($path, PATHINFO_EXTENSION) === 'php') {
                 // Check if file should be excluded
                 $shouldExclude = false;
                 foreach ($exclude as $pattern) {
-                    if (str_contains($filePath, $pattern)) {
+                    if (str_contains($path, $pattern)) {
                         $shouldExclude = true;
                         break;
                     }
                 }
 
                 if (!$shouldExclude) {
-                    $files[] = $filePath;
+                    $files[] = $path;
+                }
+            }
+            return $files;
+        }
+
+        // If path is a directory, scan recursively
+        if (is_dir($path)) {
+            $directoryIterator = new \RecursiveDirectoryIterator($path, \RecursiveDirectoryIterator::SKIP_DOTS);
+            $iterator = new \RecursiveIteratorIterator($directoryIterator);
+
+            /** @var \SplFileInfo $file */
+            foreach ($iterator as $file) {
+                if ($file->isFile() && $file->getExtension() === 'php') {
+                    $filePath = $file->getPathname();
+
+                    // Check if file should be excluded
+                    $shouldExclude = false;
+                    foreach ($exclude as $pattern) {
+                        if (str_contains($filePath, $pattern)) {
+                            $shouldExclude = true;
+                            break;
+                        }
+                    }
+
+                    if (!$shouldExclude) {
+                        $files[] = $filePath;
+                    }
                 }
             }
         }

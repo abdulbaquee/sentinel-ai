@@ -1,0 +1,41 @@
+
+Sentinel AI
+===========
+
+Analyzing: /Users/abdul/Sites/sentinel-ai/src
+---------------------------------------------
+
+ // Running PHP_CodeSniffer...                                                                                          
+
+PHP_CodeSniffer Results: Found 0 errors and 0 warnings.
+
+ // Running Psalm for static analysis...                                                                                
+
+Psalm Results: Found 0 issues.
+
+ // Running PhpMetrics for complexity analysis...                                                                       
+
+PhpMetrics Results:
+Average Cyclomatic Complexity: 13.17
+Total Functions Analyzed: 40
+
+ // Running PHPCpd for duplicated code detection...                                                                     
+
+PHPCpd Results: Found 10 duplicated code blocks.
+ --------------------- ------------------------------------ ------------------------------------ 
+  Duplication           File A                               File B                              
+ --------------------- ------------------------------------ ------------------------------------ 
+  7 lines duplicated    src/Runner/BaseRunner.php:11         src/Runner/PhpcsRunner.php:11       
+  9 lines duplicated    src/Runner/PhpMetricsRunner.php:29   src/Runner/PsalmRunner.php:24       
+  6 lines duplicated    src/Runner/PsalmRunner.php:33        src/Runner/PhpcsRunner.php:52       
+  6 lines duplicated    src/Command/BaseCommand.php:6        src/Command/AnalyzeCommand.php:11   
+  5 lines duplicated    src/Command/BaseCommand.php:63       src/Command/AnalyzeCommand.php:60   
+  5 lines duplicated    src/Command/BaseCommand.php:1        src/Command/AutofixCommand.php:1    
+  7 lines duplicated    src/Command/AnalyzeCommand.php:13    src/Command/AutofixCommand.php:8    
+  11 lines duplicated   src/Command/AnalyzeCommand.php:43    src/Command/AutofixCommand.php:29   
+  6 lines duplicated    src/Command/AnalyzeCommand.php:117   src/Command/AutofixCommand.php:156  
+  21 lines duplicated   src/Command/AnalyzeCommand.php:143   src/Command/AutofixCommand.php:203  
+ --------------------- ------------------------------------ ------------------------------------ 
+
+ [OK] Analysis complete!                                                                                                
+
