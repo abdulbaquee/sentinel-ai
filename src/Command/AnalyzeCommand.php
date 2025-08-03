@@ -80,7 +80,14 @@ class AnalyzeCommand extends Command
             && !in_array($exitCode, self::PHPCS_VIOLATIONS_FOUND_EXIT_CODES)
         ) {
             $io->error('PHP_CodeSniffer process failed with exit code: ' . $exitCode);
-            $io->text('Error output: ' . $process->getErrorOutput());
+            $errorOutput = $process->getErrorOutput();
+            // Sanitize: remove control characters except newline and tab
+            $sanitizedErrorOutput = preg_replace('/[^\P{C}\n\t]+/u', '', $errorOutput);
+            $maxLength = 1000;
+            if (mb_strlen($sanitizedErrorOutput) > $maxLength) {
+                $sanitizedErrorOutput = mb_substr($sanitizedErrorOutput, 0, $maxLength) . "\n[...truncated...]";
+            }
+            $io->text('Error output: ' . $sanitizedErrorOutput);
             return;
         }
 
