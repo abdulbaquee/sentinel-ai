@@ -199,7 +199,15 @@ phar.readonly = On
 phar.cache_list = 
 
 ; Strict security settings
-disable_functions = exec,system,passthru,shell_exec,proc_open,popen,curl_exec,curl_multi_exec,parse_ini_file,show_source,file_get_contents,file_put_contents,fopen,fwrite,fread,fgets,fgetc,fscanf,file,readfile,file_exists,is_readable,is_writable,is_executable,fileatime,filectime,filemtime,fileinode,fileowner,filegroup,fileperms,filesize,filetype,pathinfo,lstat,stat,readlink,link,symlink,unlink,delete,copy,rename,mkdir,rmdir,chmod,chown,chgrp,touch,clearstatcache,disk_free_space,disk_total_space,diskfreespace,realpath,fnmatch,glob,opendir,readdir,closedir,rewinddir,scandir,dir,chdir,getcwd,umask
+disable_functions = \
+    exec,system,passthru,shell_exec,proc_open,popen, \ ; // Process execution
+    curl_exec,curl_multi_exec, \ ; // Network/HTTP requests
+    parse_ini_file,show_source, \ ; // File parsing and source viewing
+    file_get_contents,file_put_contents,fopen,fwrite,fread,fgets,fgetc,fscanf,file,readfile, \ ; // File reading/writing
+    file_exists,is_readable,is_writable,is_executable,fileatime,filectime,filemtime,fileinode,fileowner,filegroup,fileperms,filesize,filetype,pathinfo,lstat,stat, \ ; // File info
+    readlink,link,symlink,unlink,delete,copy,rename,mkdir,rmdir,chmod,chown,chgrp,touch,clearstatcache, \ ; // File system manipulation
+    disk_free_space,disk_total_space,diskfreespace,realpath, \ ; // Disk and path functions
+    fnmatch,glob,opendir,readdir,closedir,rewinddir,scandir,dir,chdir,getcwd,umask ; // Directory and pattern functions
 disable_classes = 
 open_basedir = /var/www/html:/tmp
 allow_url_fopen = Off
