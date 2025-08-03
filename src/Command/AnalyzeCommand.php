@@ -6,6 +6,7 @@ use RuntimeException;
 use Sentinel\Runner\PhpcsRunner;
 use Sentinel\Runner\PsalmRunner;
 use Sentinel\Runner\PhpMetricsRunner;
+use Sentinel\Utils\TempFileCleanupTrait;
 use Symfony\Component\Console\Attribute\AsCommand;
 use Symfony\Component\Console\Command\Command;
 use Symfony\Component\Console\Input\InputArgument;
@@ -21,6 +22,8 @@ use Symfony\Component\Process\Process;
 )]
 class AnalyzeCommand extends Command
 {
+    use TempFileCleanupTrait;
+
     private const array PHPCS_VIOLATIONS_FOUND_EXIT_CODES = [1, 2];
     private const int PSALM_ISSUES_FOUND_EXIT_CODE = 2;
     private const string CONTROL_CHARS_EXCEPT_NEWLINE_TAB_REGEX = '/[^\P{C}\n\t]+/u';
@@ -363,33 +366,6 @@ class AnalyzeCommand extends Command
         }
 
         return $totalMethods;
-    }
-
-    /**
-     * Clean up temporary directory and all its contents.
-     */
-    private function cleanupTempDirectory(string $tempDir, SymfonyStyle $io): void
-    {
-        if (!is_dir($tempDir)) {
-            return;
-        }
-
-        // Remove all files in the directory
-        $files = glob($tempDir . DIRECTORY_SEPARATOR . '*');
-        if ($files !== false) {
-            foreach ($files as $file) {
-                if (is_file($file)) {
-                    if (!unlink($file)) {
-                        $io->warning('Failed to delete temporary file: ' . $file);
-                    }
-                }
-            }
-        }
-
-        // Remove the directory itself
-        if (!rmdir($tempDir)) {
-            $io->warning('Failed to delete temporary directory: ' . $tempDir);
-        }
     }
 
     private function extractFirstJsonObject(string $output): string

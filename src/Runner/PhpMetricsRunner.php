@@ -4,9 +4,12 @@ namespace Sentinel\Runner;
 
 use RuntimeException;
 use Symfony\Component\Process\Process;
+use Sentinel\Utils\TempFileCleanupTrait;
 
 class PhpMetricsRunner
 {
+    use TempFileCleanupTrait;
+
     private string $projectRoot;
 
     public function __construct(string $projectRoot)
@@ -26,10 +29,7 @@ class PhpMetricsRunner
         }
 
         // phpmetrics writes its JSON report to a file. We create a secure temporary directory for this.
-        $tempDir = sys_get_temp_dir() . DIRECTORY_SEPARATOR . 'phpmetrics-report-' . bin2hex(random_bytes(16));
-        if (!mkdir($tempDir, 0700)) {
-            throw new RuntimeException('Unable to create temporary directory.');
-        }
+        $tempDir = $this->createSecureTempDirectory('phpmetrics-report');
         $reportPath = $tempDir . DIRECTORY_SEPARATOR . 'report.json';
 
         $processArgs = [
@@ -50,30 +50,5 @@ class PhpMetricsRunner
             $this->cleanupTempDirectory($tempDir);
             throw $e;
         }
-    }
-
-    /**
-     * Clean up temporary directory and all its contents.
-     */
-    private function cleanupTempDirectory(string $tempDir): void
-    {
-        if (!is_dir($tempDir)) {
-            return;
-        }
-
-        // Remove all files in the directory
-        $files = glob($tempDir . DIRECTORY_SEPARATOR . '*');
-        if ($files === false) {
-            // Could not read directory contents; nothing to clean up
-            return;
-        }
-        foreach ($files as $file) {
-            if (is_file($file)) {
-                unlink($file);
-            }
-        }
-
-        // Remove the directory itself
-        rmdir($tempDir);
     }
 }
