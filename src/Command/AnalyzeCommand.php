@@ -86,7 +86,7 @@ class AnalyzeCommand extends Command
 
         $cleanJsonOutput = $this->extractFirstJsonObject($process->getOutput());
         if (empty(trim($cleanJsonOutput))) {
-            $io->note('PHP_CodeSniffer produced no output.');
+            $io->note('PHP_CodeSniffer produced no output. This may mean that no PHP files were found in the analyzed directory.');
             return;
         }
 
