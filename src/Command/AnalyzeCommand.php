@@ -360,7 +360,9 @@ class AnalyzeCommand extends Command
                 if (isset($item['nbMethods'])) {
                     /** @var mixed $methodsValue */
                     $methodsValue = $item['nbMethods'];
-                    $totalMethods += (int) $methodsValue;
+                    if (is_numeric($methodsValue)) {
+                        $totalMethods += (int) $methodsValue;
+                    }
                 }
             }
         }
