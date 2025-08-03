@@ -122,6 +122,67 @@ composer build
 ./sentinel.phar analyze src
 ```
 
+### Global Installation
+
+Install Sentinel AI globally on your system for easy access from anywhere:
+
+#### Quick Installation
+
+**macOS/Linux:**
+```bash
+# Download and run the installation script
+curl -sSL https://raw.githubusercontent.com/abdulbaquee/sentinel-ai/main/install.sh | bash
+
+# Or download and run manually
+wget https://raw.githubusercontent.com/abdulbaquee/sentinel-ai/main/install.sh
+chmod +x install.sh
+./install.sh
+```
+
+**Windows:**
+```powershell
+# Download and run the installation script
+Invoke-Expression (Invoke-WebRequest -Uri "https://raw.githubusercontent.com/abdulbaquee/sentinel-ai/main/install.ps1" -UseBasicParsing).Content
+
+# Or download and run manually
+Invoke-WebRequest -Uri "https://raw.githubusercontent.com/abdulbaquee/sentinel-ai/main/install.ps1" -OutFile "install.ps1"
+.\install.ps1
+```
+
+#### Manual Installation
+
+**macOS/Linux:**
+```bash
+# Download the latest release
+curl -L https://github.com/abdulbaquee/sentinel-ai/releases/latest/download/sentinel.phar -o /usr/local/bin/sentinel
+chmod +x /usr/local/bin/sentinel
+
+# Verify installation
+sentinel --version
+```
+
+**Windows:**
+```cmd
+# Create tools directory
+mkdir C:\tools
+
+# Download the PHAR file
+curl -L https://github.com/abdulbaquee/sentinel-ai/releases/latest/download/sentinel.phar -o C:\tools\sentinel.phar
+
+# Create batch file wrapper
+echo @echo off > C:\tools\sentinel.bat
+echo php "%~dp0sentinel.phar" %%* >> C:\tools\sentinel.bat
+
+# Add to PATH (run as Administrator)
+setx PATH "%PATH%;C:\tools"
+```
+
+After global installation, you can use Sentinel AI from any directory:
+```bash
+sentinel analyze src
+sentinel analyze . --ignore=vendor
+```
+
 ### PHAR Requirements
 
 For building and executing PHAR files, ensure your PHP environment is properly configured. See our [PHAR Configuration Guide](docs/PHP_SETTINGS_PHAR.md) for detailed setup instructions.
@@ -130,6 +191,7 @@ For building and executing PHAR files, ensure your PHP environment is properly c
 
 ## Documentation
 
+- [Global Installation Guide](docs/GLOBAL_INSTALLATION.md) - Complete guide for global installation
 - [PHAR Configuration Guide](docs/PHP_SETTINGS_PHAR.md) - Comprehensive PHP settings for PHAR execution
 - [PHAR Quick Reference](docs/PHAR_QUICK_REFERENCE.md) - Quick troubleshooting and configuration guide
 
