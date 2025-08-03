@@ -182,11 +182,23 @@ class SimpleDuplicateDetector
         }
 
         // Check if the content is mostly boilerplate
-        $linesWithoutBoilerplate = $duplicateContent;
-        foreach ($commonPatterns as $pattern) {
-            $linesWithoutBoilerplate = str_replace($pattern, '', $linesWithoutBoilerplate);
+        // Remove lines that are boilerplate patterns
+        $lines = explode("\n", $duplicateContent);
+        $filteredLines = [];
+        foreach ($lines as $line) {
+            $isBoilerplate = false;
+            foreach ($commonPatterns as $pattern) {
+                // Remove lines that start with or exactly match the pattern (trimmed)
+                if (trim($line) === $pattern || str_starts_with(trim($line), $pattern)) {
+                    $isBoilerplate = true;
+                    break;
+                }
+            }
+            if (!$isBoilerplate && trim($line) !== '') {
+                $filteredLines[] = $line;
+            }
         }
-        $linesWithoutBoilerplate = trim($linesWithoutBoilerplate);
+        $linesWithoutBoilerplate = trim(implode("\n", $filteredLines));
 
         // If removing boilerplate leaves very little content, it's likely just boilerplate
         if (strlen($linesWithoutBoilerplate) < self::MIN_NON_BOILERPLATE_LENGTH) {
