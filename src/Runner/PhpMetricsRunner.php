@@ -15,7 +15,7 @@ class PhpMetricsRunner
     }
 
     /**
-     * @return array{process: Process, reportPath: string|false}
+     * @return array{process: Process, reportPath: string}
      */
     public function run(string $path, int $timeout): array
     {

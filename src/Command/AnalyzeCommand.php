@@ -25,6 +25,7 @@ class AnalyzeCommand extends Command
     private const int PSALM_ISSUES_FOUND_EXIT_CODE = 2;
     private const string CONTROL_CHARS_EXCEPT_NEWLINE_TAB_REGEX = '/[^\P{C}\n\t]+/u';
     private const int MAX_ERROR_OUTPUT_LENGTH = 1000;
+    private const string PHPMETRICS_CLASS_TYPE = 'Hal\\Metric\\ClassMetric';
     private string $projectRoot;
 
     public function __construct()
@@ -92,7 +93,6 @@ class AnalyzeCommand extends Command
         $phpMetricsRunner = new PhpMetricsRunner($this->projectRoot);
         $phpMetricsResult = $phpMetricsRunner->run($realpath, $timeout);
         $process = $phpMetricsResult['process'];
-        /** @var string $reportPath */
         $reportPath = $phpMetricsResult['reportPath'];
         $this->displayPhpMetricsResults($io, $process, $reportPath);
         // --- End of PhpMetrics Logic ---
@@ -321,7 +321,7 @@ class AnalyzeCommand extends Command
         // Iterate through all entries to find class objects with 'ccn' (cyclomatic complexity)
         /** @var mixed $item */
         foreach ($data as $item) {
-            if (is_array($item) && isset($item['_type']) && $item['_type'] === 'Hal\\Metric\\ClassMetric') {
+            if (is_array($item) && isset($item['_type']) && $item['_type'] === self::PHPMETRICS_CLASS_TYPE) {
                 if (isset($item['ccn'])) {
                     /** @var mixed $complexityValue */
                     $complexityValue = $item['ccn'];
@@ -348,7 +348,7 @@ class AnalyzeCommand extends Command
         // Iterate through all entries to find class objects and count their methods
         /** @var mixed $item */
         foreach ($data as $item) {
-            if (is_array($item) && isset($item['_type']) && $item['_type'] === 'Hal\\Metric\\ClassMetric') {
+            if (is_array($item) && isset($item['_type']) && $item['_type'] === self::PHPMETRICS_CLASS_TYPE) {
                 if (isset($item['nbMethods'])) {
                     /** @var mixed $methodsValue */
                     $methodsValue = $item['nbMethods'];
