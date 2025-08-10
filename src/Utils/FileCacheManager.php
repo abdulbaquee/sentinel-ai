@@ -1,0 +1,403 @@
+<?php
+
+namespace Sentinel\Utils;
+
+use RuntimeException;
+use Symfony\Component\Finder\Finder;
+
+class FileCacheManager
+{
+    private const string CACHE_DIR = '.sentinel/cache';
+    private const string CACHE_METADATA_FILE = 'metadata.json';
+    private const string FILE_HASHES_FILE = 'file_hashes.json';
+    private const string RULES_HASH_FILE = 'rules_hash.json';
+
+    private string $projectRoot;
+    private string $cacheDir;
+    private string $metadataFile;
+    private string $fileHashesFile;
+    private string $rulesHashFile;
+
+    public function __construct(string $projectRoot)
+    {
+        $this->projectRoot = $projectRoot;
+        $this->cacheDir = $projectRoot . '/' . self::CACHE_DIR;
+        $this->metadataFile = $this->cacheDir . '/' . self::CACHE_METADATA_FILE;
+        $this->fileHashesFile = $this->cacheDir . '/' . self::FILE_HASHES_FILE;
+        $this->rulesHashFile = $this->cacheDir . '/' . self::RULES_HASH_FILE;
+
+        $this->ensureCacheDirectoryExists();
+    }
+
+    /**
+     * Get cached analysis results for a specific tool and path
+     */
+    public function getCachedResults(string $tool, string $path): ?array
+    {
+        // Try both relative and absolute paths
+        $paths = [$path];
+        if (!str_starts_with($path, '/')) {
+            $paths[] = $this->projectRoot . '/' . $path;
+        } else {
+            $paths[] = str_replace($this->projectRoot . '/', '', $path);
+        }
+
+        foreach ($paths as $tryPath) {
+            $cacheKey = $this->generateCacheKey($tool, $tryPath);
+            $cacheFile = $this->cacheDir . '/' . $cacheKey . '.json';
+
+            if (!$this->isCacheValid($tool, $tryPath)) {
+                continue;
+            }
+
+            if (!file_exists($cacheFile)) {
+                continue;
+            }
+
+            $content = file_get_contents($cacheFile);
+            if ($content === false) {
+                continue;
+            }
+
+            /** @var array<string, mixed>|null $data */
+            $data = json_decode($content, true);
+            if (json_last_error() !== JSON_ERROR_NONE) {
+                continue;
+            }
+
+            if ($data === null) {
+                continue;
+            }
+
+            return $data;
+        }
+
+        return null;
+    }
+
+    /**
+     * Store analysis results in cache
+     */
+    public function storeResults(string $tool, string $path, array $results): void
+    {
+        $cacheKey = $this->generateCacheKey($tool, $path);
+        $cacheFile = $this->cacheDir . '/' . $cacheKey . '.json';
+
+        $data = [
+            'tool' => $tool,
+            'path' => $path,
+            'results' => $results,
+            'timestamp' => time(),
+            'file_hashes' => $this->getCurrentFileHashes($path),
+            'rules_hash' => $this->getCurrentRulesHash()
+        ];
+
+        /** @var string $jsonData */
+        $jsonData = json_encode($data, JSON_PRETTY_PRINT);
+        if (file_put_contents($cacheFile, $jsonData) === false) {
+            throw new RuntimeException("Failed to write cache file: {$cacheFile}");
+        }
+
+        $this->updateMetadata($tool, $path, $cacheKey);
+    }
+
+    /**
+     * Check if cache is valid for the given tool and path
+     */
+    public function isCacheValid(string $tool, string $path): bool
+    {
+        // Try both relative and absolute paths
+        $paths = [$path];
+        if (!str_starts_with($path, '/')) {
+            $paths[] = $this->projectRoot . '/' . $path;
+        } else {
+            $paths[] = str_replace($this->projectRoot . '/', '', $path);
+        }
+
+        foreach ($paths as $tryPath) {
+            $cacheKey = $this->generateCacheKey($tool, $tryPath);
+            $cacheFile = $this->cacheDir . '/' . $cacheKey . '.json';
+
+            if (!file_exists($cacheFile)) {
+                continue;
+            }
+
+            $content = file_get_contents($cacheFile);
+            if ($content === false) {
+                continue;
+            }
+
+            $cleanJsonOutput = trim($content);
+            if (empty($cleanJsonOutput)) {
+                continue;
+            }
+
+            /** @var array<string, mixed>|null $data */
+            $data = json_decode($cleanJsonOutput, true);
+            if (json_last_error() !== JSON_ERROR_NONE) {
+                continue;
+            }
+
+            if ($data === null) {
+                continue;
+            }
+
+            // Check if file hashes match
+            /** @var array<string, string> $cachedHashes */
+            $cachedHashes = $data['file_hashes'] ?? [];
+            $currentHashes = $this->getCurrentFileHashes($tryPath);
+
+            if ($cachedHashes !== $currentHashes) {
+                continue;
+            }
+
+            // Check if rules hash matches
+            /** @var string $cachedRulesHash */
+            $cachedRulesHash = $data['rules_hash'] ?? '';
+            $currentRulesHash = $this->getCurrentRulesHash();
+
+            if ($cachedRulesHash === $currentRulesHash) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
+     * Get files that need analysis (changed or new files)
+     */
+    public function getChangedFiles(string $path): array
+    {
+        /** @var array<string, string> $currentHashes */
+        $currentHashes = $this->getCurrentFileHashes($path);
+        /** @var array<string, string> $cachedHashes */
+        $cachedHashes = $this->getCachedFileHashes($path);
+
+        $changedFiles = [];
+
+        foreach ($currentHashes as $file => $hash) {
+            if (!isset($cachedHashes[$file]) || $cachedHashes[$file] !== $hash) {
+                $changedFiles[] = $file;
+            }
+        }
+
+        // Add new files
+        foreach ($currentHashes as $file => $_hash) {
+            if (!isset($cachedHashes[$file])) {
+                $changedFiles[] = $file;
+            }
+        }
+
+        return array_unique($changedFiles);
+    }
+
+    /**
+     * Clear all cache or specific tool cache
+     */
+    public function clearCache(?string $tool = null): void
+    {
+        if ($tool === null) {
+            // Clear all cache
+            $files = glob($this->cacheDir . '/*.json');
+            if ($files !== false) {
+                foreach ($files as $file) {
+                    unlink($file);
+                }
+            }
+        } else {
+            // Clear specific tool cache
+            $files = glob($this->cacheDir . "/{$tool}_*.json");
+            if ($files !== false) {
+                foreach ($files as $file) {
+                    unlink($file);
+                }
+            }
+        }
+    }
+
+    /**
+     * Get cache statistics
+     */
+    public function getCacheStats(): array
+    {
+        $files = glob($this->cacheDir . '/*.json');
+        $totalFiles = $files !== false ? count($files) : 0;
+
+        $totalSize = 0;
+        if ($files !== false) {
+            foreach ($files as $file) {
+                $fileSize = filesize($file);
+                if ($fileSize !== false) {
+                    $totalSize += $fileSize;
+                }
+            }
+        }
+
+        return [
+            'total_cache_files' => $totalFiles,
+            'total_cache_size' => $totalSize,
+            'cache_directory' => $this->cacheDir
+        ];
+    }
+
+    /**
+     * Generate a unique cache key for tool and path
+     */
+    private function generateCacheKey(string $tool, string $path): string
+    {
+        $pathHash = substr(md5($path), 0, 8);
+        return "{$tool}_{$pathHash}";
+    }
+
+    /**
+     * Get current file hashes for the given path using Symfony Finder
+     */
+    private function getCurrentFileHashes(string $path): array
+    {
+        $hashes = [];
+
+        // Handle absolute paths
+        $searchPath = $path;
+        if (!str_starts_with($path, '/')) {
+            $searchPath = $this->projectRoot . '/' . $path;
+        }
+
+        // If it's a single file, hash it directly
+        if (is_file($searchPath)) {
+            $relativePath = str_replace($this->projectRoot . '/', '', $searchPath);
+            $hash = hash_file('sha256', $searchPath);
+            $hashes[$relativePath] = $hash;
+            return $hashes;
+        }
+
+        // If it's a directory, scan it with Finder
+        if (is_dir($searchPath)) {
+            $finder = new Finder();
+            $finder
+                ->files()
+                ->name('*.php')
+                ->in($searchPath)
+                ->exclude(['vendor', 'node_modules', '.git', '.sentinel'])
+                ->ignoreDotFiles(true)
+                ->ignoreVCS(true);
+
+            foreach ($finder as $file) {
+                $relativePath = $file->getRelativePathname();
+                $filePath = $file->getRealPath();
+
+                if ($filePath !== false) {
+                    $hash = hash_file('sha256', $filePath);
+                    $hashes[$relativePath] = $hash;
+                }
+            }
+        }
+
+        return $hashes;
+    }
+
+    /**
+     * Get cached file hashes for the given path
+     */
+    private function getCachedFileHashes(string $path): array
+    {
+        if (!file_exists($this->fileHashesFile)) {
+            return [];
+        }
+
+        $content = file_get_contents($this->fileHashesFile);
+        if ($content === false) {
+            return [];
+        }
+
+        /** @var array<string, mixed>|null $data */
+        $data = json_decode($content, true);
+        if (json_last_error() !== JSON_ERROR_NONE) {
+            return [];
+        }
+
+        if ($data === null) {
+            return [];
+        }
+
+        /** @var array<string, array<string, string>> $data */
+        return $data[$path] ?? [];
+    }
+
+    /**
+     * Get current rules hash (combines all configuration files)
+     */
+    private function getCurrentRulesHash(): string
+    {
+        $rulesFiles = [
+            'phpcs.xml',
+            'psalm.xml',
+            'phpcs.xml.dist',
+            'psalm.xml.dist',
+            'phpunit.xml',
+            'phpunit.xml.dist'
+        ];
+
+        $rulesContent = '';
+
+        foreach ($rulesFiles as $file) {
+            $filePath = $this->projectRoot . '/' . $file;
+            if (file_exists($filePath)) {
+                $fileContent = file_get_contents($filePath);
+                if ($fileContent !== false) {
+                    $rulesContent .= $fileContent;
+                }
+            }
+        }
+
+        return hash('sha256', $rulesContent);
+    }
+
+    /**
+     * Update cache metadata
+     */
+    private function updateMetadata(string $tool, string $path, string $cacheKey): void
+    {
+        $metadata = [];
+
+        if (file_exists($this->metadataFile)) {
+            $content = file_get_contents($this->metadataFile);
+            if ($content !== false) {
+                /** @var array<string, mixed>|null $decodedMetadata */
+                $decodedMetadata = json_decode($content, true);
+                $metadata = $decodedMetadata ?? [];
+            }
+        }
+
+        $metadata[$cacheKey] = [
+            'tool' => $tool,
+            'path' => $path,
+            'last_updated' => time(),
+            'cache_file' => $cacheKey . '.json'
+        ];
+
+        /** @var string $jsonMetadata */
+        $jsonMetadata = json_encode($metadata, JSON_PRETTY_PRINT);
+        file_put_contents($this->metadataFile, $jsonMetadata);
+    }
+
+    /**
+     * Ensure cache directory exists
+     */
+    private function ensureCacheDirectoryExists(): void
+    {
+        if (!is_dir($this->cacheDir)) {
+            if (!mkdir($this->cacheDir, 0755, true)) {
+                throw new RuntimeException("Failed to create cache directory: {$this->cacheDir}");
+            }
+        }
+    }
+
+    /**
+     * Check if cache is enabled and directory is writable
+     */
+    public function isCacheEnabled(): bool
+    {
+        return is_dir($this->cacheDir) && is_writable($this->cacheDir);
+    }
+}

@@ -2,16 +2,17 @@
 
 namespace Sentinel\Runner;
 
-use RuntimeException;
 use Symfony\Component\Process\Process;
+use Sentinel\Utils\ProcessBuilder;
+use Sentinel\Utils\ProjectRootTrait;
 
 abstract class BaseRunner
 {
-    protected string $projectRoot;
+    use ProjectRootTrait;
 
     public function __construct(string $projectRoot)
     {
-        $this->projectRoot = $projectRoot;
+        $this->initializeProjectRoot($projectRoot);
     }
 
     /**
@@ -19,12 +20,7 @@ abstract class BaseRunner
      */
     protected function validateBinary(string $binaryPath, string $toolName): void
     {
-        if (!is_file($binaryPath) || !is_executable($binaryPath)) {
-            throw new RuntimeException(
-                "{$toolName} binary not found or not executable at path: {$binaryPath}. "
-                . 'Please ensure dependencies are installed: composer install'
-            );
-        }
+        ProcessBuilder::validateBinary($binaryPath, $toolName);
     }
 
     /**
@@ -32,12 +28,7 @@ abstract class BaseRunner
      */
     protected function validateConfigFile(string $configPath, string $toolName): void
     {
-        if (!is_file($configPath)) {
-            throw new RuntimeException(
-                "{$toolName} configuration file not found at path: {$configPath}. "
-                . 'Please ensure the configuration file exists in the project root.'
-            );
-        }
+        ProcessBuilder::validateConfigFile($configPath, $toolName);
     }
 
     /**
@@ -45,9 +36,7 @@ abstract class BaseRunner
      */
     protected function createProcess(array $args, int $timeout): Process
     {
-        $process = new Process($args);
-        $process->setTimeout($timeout);
-        return $process;
+        return ProcessBuilder::buildProcess($args, $timeout);
     }
 
     /**
@@ -57,6 +46,12 @@ abstract class BaseRunner
      */
     protected function getAnalysisPath(string $path): array
     {
+        // If it's a file, return it directly
+        if (is_file($path)) {
+            return [$path];
+        }
+
+        // If it's the project root, analyze src and bin directories
         if ($path === '.' || $path === $this->projectRoot) {
             $paths = ['src'];
             // Only include bin directory if it contains PHP files
@@ -66,6 +61,19 @@ abstract class BaseRunner
             }
             return $paths;
         }
+
+        // For directories, return the path as is
         return [$path];
+    }
+
+    /**
+     * Add analysis paths to process arguments
+     */
+    protected function addAnalysisPathsToArgs(array &$processArgs, string $path): void
+    {
+        $analysisPaths = $this->getAnalysisPath($path);
+        foreach ($analysisPaths as $analysisPath) {
+            $processArgs[] = $analysisPath;
+        }
     }
 }

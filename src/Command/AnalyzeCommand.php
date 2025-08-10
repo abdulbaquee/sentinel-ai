@@ -2,12 +2,10 @@
 
 namespace Sentinel\Command;
 
-use Sentinel\Runner\PhpcsRunner;
-use Sentinel\Runner\PsalmRunner;
-use Sentinel\Runner\PhpMetricsRunner;
-use Sentinel\Runner\PhpcpdRunner;
 use Sentinel\Utils\HtmlReportGenerator;
 use Sentinel\Utils\TempFileCleanupTrait;
+use Sentinel\Utils\FileCacheManager;
+use Sentinel\Utils\AnalysisService;
 use Symfony\Component\Console\Attribute\AsCommand;
 use Symfony\Component\Console\Command\Command;
 use Symfony\Component\Console\Input\InputArgument;
@@ -46,15 +44,30 @@ class AnalyzeCommand extends BaseCommand
             'html-report',
             null,
             InputOption::VALUE_REQUIRED,
-            'Generate additional HTML report at custom location (reports are automatically generated in sentinel-ai-reports/YYYY-MM-DD/).'
+            'Generate additional HTML report at custom location ' .
+            '(reports are automatically generated in sentinel-ai-reports/YYYY-MM-DD/).'
         );
-
         $this->addOption(
-            'no-open',
+            'security',
             null,
             InputOption::VALUE_NONE,
-            'Do not automatically open the HTML report in browser.'
+            'Enable security vulnerability analysis (CVE database integration, dependency scanning)'
         );
+        $this->addOption(
+            'custom-rules',
+            null,
+            InputOption::VALUE_NONE,
+            'Enable custom rules analysis (user-defined analysis rules)'
+        );
+        $this->addOption(
+            'architecture',
+            null,
+            InputOption::VALUE_NONE,
+            'Enable architecture analysis (circular dependencies, god classes, etc.)'
+        );
+
+        $this->addCommonCacheOptions();
+        $this->addCommonReportOptions();
     }
 
     /** @psalm-suppress UnusedVariable */
@@ -70,6 +83,22 @@ class AnalyzeCommand extends BaseCommand
         $io->title('Sentinel AI');
         $io->section('Analyzing: ' . $realpath);
 
+        // Initialize cache manager
+        $cacheManager = new FileCacheManager($this->projectRoot);
+        $useCache = !$input->getOption('no-cache') && $cacheManager->isCacheEnabled();
+        /** @var bool $cacheOnly */
+        $cacheOnly = $input->getOption('cache-only');
+
+        if ($useCache) {
+            $io->comment('Incremental analysis cache enabled');
+            $changedFiles = $cacheManager->getChangedFiles($realpath);
+            if (!empty($changedFiles)) {
+                $io->text('Changed files detected: ' . count($changedFiles));
+            } else {
+                $io->text('No changed files detected');
+            }
+        }
+
         // Initialize results arrays for HTML report
         /** @var array{errors: int, warnings: int, issues: array} $phpcsResults */
         $phpcsResults = [];
@@ -84,51 +113,266 @@ class AnalyzeCommand extends BaseCommand
 
         // --- Run PHPCS ---
         $io->comment('Running PHP_CodeSniffer...');
-        $phpcsRunner = new PhpcsRunner($this->projectRoot);
-        /** @var string $standard */
-        $standard = $input->getOption('standard');
-        /** @var string|null $ignore */
-        $ignore = $input->getOption('ignore');
-        $timeout = (int) $input->getOption('timeout');
-        $phpcsProcess = $phpcsRunner->run(
-            $realpath,
-            $standard,
-            $ignore,
-            $timeout
-        );
-        $phpcsResults = $this->displayPhpcsResults($io, $phpcsProcess);
+
+        $analysisService = new AnalysisService($this->projectRoot);
+
+        // Check cache first
+        if ($useCache) {
+            $cachedResults = $cacheManager->getCachedResults('phpcs', $realpath);
+            if ($cachedResults !== null) {
+                $io->text('Using cached PHP_CodeSniffer results');
+                /** @var array{errors: int, warnings: int, issues: array} $phpcsResults */
+                $phpcsResults = $cachedResults['results'];
+            } elseif ($cacheOnly) {
+                $io->warning('No valid cache found for PHP_CodeSniffer, skipping analysis');
+                $phpcsResults = ['errors' => 0, 'warnings' => 0, 'issues' => []];
+            } else {
+                $io->text('Cache invalid, running PHP_CodeSniffer analysis');
+                $phpcsResults = $analysisService->runPhpcsAnalysis($io, $realpath, $input, $cacheManager);
+            }
+        } else {
+            $phpcsResults = $analysisService->runPhpcsAnalysis($io, $realpath, $input, $cacheManager);
+        }
+
         $io->newLine();
 
         // --- 2. Run Psalm ---
         $io->comment('Running Psalm for static analysis...');
-        $psalmRunner = new PsalmRunner($this->projectRoot);
-        $psalmProcess = $psalmRunner->run($realpath, $timeout);
-        $psalmResults = $this->displayPsalmResults($io, $psalmProcess);
+
+        // Check cache first
+        if ($useCache) {
+            $cachedResults = $cacheManager->getCachedResults('psalm', $realpath);
+            if ($cachedResults !== null) {
+                $io->text('Using cached Psalm results');
+                /** @var array{issues: int, issueDetails: array} $psalmResults */
+                $psalmResults = $cachedResults['results'];
+            } elseif ($cacheOnly) {
+                $io->warning('No valid cache found for Psalm, skipping analysis');
+                $psalmResults = ['issues' => 0, 'issueDetails' => []];
+            } else {
+                $io->text('Cache invalid, running Psalm analysis');
+                $psalmResults = $analysisService->runPsalmAnalysis($io, $realpath, $input, $cacheManager);
+            }
+        } else {
+            $psalmResults = $analysisService->runPsalmAnalysis($io, $realpath, $input, $cacheManager);
+        }
         // --- End of Psalm Logic ---
 
         // --- 3. Run PhpMetrics ---
         $io->comment('Running PhpMetrics for complexity analysis...');
-        $phpMetricsRunner = new PhpMetricsRunner($this->projectRoot);
-        $phpMetricsResult = $phpMetricsRunner->run($realpath, $timeout);
-        $process = $phpMetricsResult['process'];
-        $reportPath = $phpMetricsResult['reportPath'];
-        $tempDir = $phpMetricsResult['tempDir'];
-        $phpMetricsResults = $this->displayPhpMetricsResults($io, $process, $reportPath, $tempDir);
+
+        // Check cache first
+        if ($useCache) {
+            $cachedResults = $cacheManager->getCachedResults('phpmetrics', $realpath);
+            if ($cachedResults !== null) {
+                $io->text('Using cached PhpMetrics results');
+                /** @var array{complexity: float, functions: int} $phpMetricsResults */
+                $phpMetricsResults = $cachedResults['results'];
+            } elseif ($cacheOnly) {
+                $io->warning('No valid cache found for PhpMetrics, skipping analysis');
+                $phpMetricsResults = ['complexity' => 0.0, 'functions' => 0];
+            } else {
+                $io->text('Cache invalid, running PhpMetrics analysis');
+                $phpMetricsResults = $analysisService->runPhpMetricsAnalysis($io, $realpath, $input, $cacheManager);
+            }
+        } else {
+            $phpMetricsResults = $analysisService->runPhpMetricsAnalysis($io, $realpath, $input, $cacheManager);
+        }
         // --- End of PhpMetrics Logic ---
 
         // --- 4. Run PHPCpd ---
         $io->comment('Running PHPCpd for duplicated code detection...');
-        $phpcpdRunner = new PhpcpdRunner();
-        // For now, we will exclude the vendor directory by default.
-        // In the future, this could be made configurable.
-        $minLines = (int) $input->getOption('min-lines');
-        $clones = $phpcpdRunner->run($realpath, ['vendor'], $minLines);
-        $phpcpdResults = $this->displayPhpcpdResults($io, $clones);
+
+        // Check cache first
+        if ($useCache) {
+            $cachedResults = $cacheManager->getCachedResults('phpcpd', $realpath);
+            if ($cachedResults !== null) {
+                $io->text('Using cached PHPCpd results');
+                /** @var array{duplicates: array} $phpcpdResults */
+                $phpcpdResults = $cachedResults['results'];
+            } elseif ($cacheOnly) {
+                $io->warning('No valid cache found for PHPCpd, skipping analysis');
+                $phpcpdResults = ['duplicates' => []];
+            } else {
+                $io->text('Cache invalid, running PHPCpd analysis');
+                $phpcpdResults = $analysisService->runPhpcpdAnalysis($io, $realpath, $input, $cacheManager);
+            }
+        } else {
+            $phpcpdResults = $analysisService->runPhpcpdAnalysis($io, $realpath, $input, $cacheManager);
+        }
         // --- End of PHPCpd Logic ---
+
+        // --- 5. Run Security Analysis (if enabled) ---
+        /** @var array{vulnerabilities: array, outdated_packages: array, security_issues: array, total_issues: int} $securityResults */
+        $securityResults = [
+            'vulnerabilities' => [],
+            'outdated_packages' => [],
+            'security_issues' => [],
+            'total_issues' => 0
+        ];
+
+        if ($input->getOption('security')) {
+            $io->comment('Running Security Vulnerability Analysis...');
+
+            // Check cache first
+            if ($useCache) {
+                $cachedResults = $cacheManager->getCachedResults('security', $realpath);
+                if ($cachedResults !== null) {
+                    $io->text('Using cached Security analysis results');
+                    /** @var array{total_issues: int, vulnerabilities: array, security_issues: array, outdated_packages: array} $securityResults */
+                    $securityResults = $cachedResults['results'];
+                } elseif ($cacheOnly) {
+                    $io->warning('No valid cache found for Security analysis, skipping analysis');
+                } else {
+                    $io->text('Cache invalid, running Security analysis');
+                    $securityResults = $analysisService->runSecurityAnalysis($io, $realpath, $input, $cacheManager);
+                }
+            } else {
+                $securityResults = $analysisService->runSecurityAnalysis($io, $realpath, $input, $cacheManager);
+            }
+
+            // Display security results
+            if ($securityResults['total_issues'] > 0) {
+                $io->newLine();
+                $io->comment('Security Analysis Results:');
+                /** @var int $totalIssues */
+                $totalIssues = $securityResults['total_issues'];
+                $io->writeln(sprintf('Found %d security issues:', $totalIssues));
+
+                if (!empty($securityResults['vulnerabilities'])) {
+                    /** @var array<array-key, mixed> $vulnerabilities */
+                    $vulnerabilities = $securityResults['vulnerabilities'];
+                    $io->writeln(sprintf('  - %d dependency vulnerabilities', count($vulnerabilities)));
+                }
+                if (!empty($securityResults['security_issues'])) {
+                    /** @var array<array-key, mixed> $securityIssues */
+                    $securityIssues = $securityResults['security_issues'];
+                    $io->writeln(sprintf('  - %d code security issues', count($securityIssues)));
+                }
+                if (!empty($securityResults['outdated_packages'])) {
+                    /** @var array<array-key, mixed> $outdatedPackages */
+                    $outdatedPackages = $securityResults['outdated_packages'];
+                    $io->writeln(sprintf('  - %d outdated packages', count($outdatedPackages)));
+                }
+            } else {
+                $io->success('Security Analysis: No security issues found.');
+            }
+        }
+
+        // --- 6. Run Custom Rules Analysis (if enabled) ---
+        /** @var array{issues: array, total_issues: int, files_analyzed: int} $customRulesResults */
+        $customRulesResults = ['issues' => [], 'total_issues' => 0, 'files_analyzed' => 0];
+
+        if ($input->getOption('custom-rules')) {
+            $io->comment('Running Custom Rules Analysis...');
+            $customRulesResults = $analysisService->runCustomRulesAnalysis($io, $realpath, $input);
+
+            // Display custom rules results
+            if ($customRulesResults['total_issues'] > 0) {
+                $io->newLine();
+                $io->comment('Custom Rules Analysis Results:');
+                /** @var int $totalIssues */
+                $totalIssues = $customRulesResults['total_issues'];
+                /** @var int $filesAnalyzed */
+                $filesAnalyzed = $customRulesResults['files_analyzed'];
+                $io->writeln(sprintf('Found %d custom rule violations in %d files:', $totalIssues, $filesAnalyzed));
+
+                $rows = [];
+                /** @var array<array<string, mixed>> $issues */
+                $issues = $customRulesResults['issues'];
+                foreach ($issues as $issue) {
+                    /** @var array{file: string, line: int, severity: string, message: string} $issue */
+                    $severity = $issue['severity'] === 'error'
+                        ? "<error>ERROR</error>"
+                        : "<fg=yellow>WARNING</fg=yellow>";
+                    $rows[] = [
+                        $issue['file'],
+                        $issue['line'],
+                        $severity,
+                        $issue['message']
+                    ];
+                }
+                $io->table(['File', 'Line', 'Severity', 'Message'], $rows);
+            } else {
+                /** @var int $filesAnalyzed */
+                $filesAnalyzed = $customRulesResults['files_analyzed'];
+                $io->success(sprintf('Custom Rules Analysis: No violations found in %d files.', $filesAnalyzed));
+            }
+        }
+
+        // --- 7. Run Architecture Analysis (if enabled) ---
+        /** @var array{circular_dependencies: array, architecture_issues: array, dependency_graph: array, total_issues: int} $architectureResults */
+        $architectureResults = [
+            'circular_dependencies' => [],
+            'architecture_issues' => [],
+            'dependency_graph' => [],
+            'total_issues' => 0
+        ];
+
+        if ($input->getOption('architecture')) {
+            $io->comment('Running Architecture Analysis...');
+
+            // Check cache first
+            if ($useCache) {
+                $cachedResults = $cacheManager->getCachedResults('architecture', $realpath);
+                if ($cachedResults !== null) {
+                    $io->text('Using cached Architecture analysis results');
+                    /** @var array{circular_dependencies: array, architecture_issues: array, dependency_graph: array, total_issues: int} $architectureResults */
+                    $architectureResults = $cachedResults['results'];
+                } elseif ($cacheOnly) {
+                    $io->warning('No valid cache found for Architecture analysis, skipping analysis');
+                } else {
+                    $io->text('Cache invalid, running Architecture analysis');
+                    $architectureResults = $analysisService->runArchitectureAnalysis(
+                        $io,
+                        $realpath,
+                        $input,
+                        $cacheManager
+                    );
+                }
+            } else {
+                $architectureResults = $analysisService->runArchitectureAnalysis(
+                    $io,
+                    $realpath,
+                    $input,
+                    $cacheManager
+                );
+            }
+
+            // Display architecture results
+            if ($architectureResults['total_issues'] > 0) {
+                $io->newLine();
+                $io->comment('Architecture Analysis Results:');
+                /** @var int $totalIssues */
+                $totalIssues = $architectureResults['total_issues'];
+                $io->writeln(sprintf('Found %d architecture issues:', $totalIssues));
+
+                if (!empty($architectureResults['circular_dependencies'])) {
+                    /** @var array<array-key, mixed> $circularDeps */
+                    $circularDeps = $architectureResults['circular_dependencies'];
+                    $io->writeln(sprintf('  - %d circular dependencies', count($circularDeps)));
+                }
+                if (!empty($architectureResults['architecture_issues'])) {
+                    /** @var array<array-key, mixed> $archIssues */
+                    $archIssues = $architectureResults['architecture_issues'];
+                    $io->writeln(sprintf('  - %d other architecture issues', count($archIssues)));
+                }
+            } else {
+                $io->success('Architecture Analysis: No architecture issues found.');
+            }
+        }
 
         // Always generate HTML report automatically
         $htmlReportPath = $this->generateUniqueReportPath($realpath);
-        $this->generateHtmlReport($io, $realpath, $phpcsResults, $psalmResults, $phpMetricsResults, $phpcpdResults, $htmlReportPath);
+        $this->generateHtmlReport(
+            $io,
+            $realpath,
+            /** @var array{errors: int, warnings: int, issues: array} */ $phpcsResults,
+            /** @var array{issues: int, issueDetails: array} */ $psalmResults,
+            /** @var array{complexity: float, functions: int} */ $phpMetricsResults,
+            /** @var array{duplicates: array} */ $phpcpdResults,
+            $htmlReportPath
+        );
 
         // Open the HTML report in default browser (unless --no-open is specified)
         if (!$input->getOption('no-open')) {
@@ -139,340 +383,34 @@ class AnalyzeCommand extends BaseCommand
         /** @var string|null $customHtmlReportPath */
         $customHtmlReportPath = $input->getOption('html-report');
         if ($customHtmlReportPath !== null) {
-            $this->generateHtmlReport($io, $realpath, $phpcsResults, $psalmResults, $phpMetricsResults, $phpcpdResults, $customHtmlReportPath);
+            $this->generateHtmlReport(
+                $io,
+                $realpath,
+                $phpcsResults,
+                $psalmResults,
+                $phpMetricsResults,
+                $phpcpdResults,
+                $customHtmlReportPath
+            );
         }
 
         $io->success('Analysis complete!');
         return Command::SUCCESS;
     }
 
-    private function displayPhpcsResults(SymfonyStyle $io, Process $process): array
-    {
-        $results = ['errors' => 0, 'warnings' => 0, 'issues' => []];
-
-        $exitCode = $process->getExitCode();
-        if (!$process->isSuccessful() && !in_array($exitCode, self::PHPCS_VIOLATIONS_FOUND_EXIT_CODES)) {
-            $io->error('PHP_CodeSniffer process failed with exit code: ' . (string) $exitCode);
-            $this->displayErrorOutput($io, $process->getErrorOutput());
-            return $results;
-        }
-
-        $cleanJsonOutput = $this->extractFirstJsonObject($process->getOutput());
-        if (empty(trim($cleanJsonOutput))) {
-            $io->note('PHP_CodeSniffer produced no output.');
-            return $results;
-        }
-
-        /** @var array<string, mixed>|null $data */
-        $data = json_decode($cleanJsonOutput, true);
-        if (json_last_error() !== JSON_ERROR_NONE) {
-            $io->error(
-                'PHP_CodeSniffer failed to run or produced invalid JSON output. Error: '
-                . json_last_error_msg()
-            );
-            return $results;
-        }
-
-        if ($data === null || !$this->isValidPhpcsOutput($data)) {
-            $io->error('The JSON output from PHP_CodeSniffer was not in the expected format.');
-            return $results;
-        }
-
-        /** @var array<string, mixed> $data */
-        /** @var array<string, mixed> $totals */
-        $totals = $data['totals'];
-        $errorCount = (int) $totals['errors'];
-        $warningCount = (int) $totals['warnings'];
-        $results['errors'] = $errorCount;
-        $results['warnings'] = $warningCount;
-
-        $io->writeln(sprintf('PHP_CodeSniffer Results: Found %d errors and %d warnings.', $errorCount, $warningCount));
-
-        if ($errorCount > 0 || $warningCount > 0) {
-            $rows = [];
-            /** @var array<string, array<string, mixed>> $files */
-            $files = $data['files'];
-            foreach ($files as $filename => $fileData) {
-                /** @var array<string, mixed> $fileData */
-                /** @var array<int, array<string, mixed>> $messages */
-                $messages = $fileData['messages'];
-                foreach ($messages as $message) {
-                    $relativePath = str_replace($this->projectRoot . '/', '', $filename);
-                    /** @var string $messageType */
-                    $messageType = $message['type'];
-                    $type = $messageType === 'ERROR'
-                        ? "<error>{$messageType}</error>"
-                        : "<fg=yellow>{$messageType}</fg=yellow>";
-                    /** @var int $line */
-                    $line = $message['line'];
-                    /** @var string $messageText */
-                    $messageText = $message['message'];
-                    $rows[] = [$relativePath, $line, $type, $messageText];
-
-                    // Store for HTML report
-                    $results['issues'][] = [
-                        'file' => $relativePath,
-                        'line' => $line,
-                        'type' => $messageType,
-                        'message' => $messageText
-                    ];
-                }
-            }
-            $io->table(['File', 'Line', 'Type', 'Message'], $rows);
-        }
-
-        return $results;
-    }
-
-    private function displayPsalmResults(SymfonyStyle $io, Process $process): array
-    {
-        $results = ['issues' => 0, 'issueDetails' => []];
-
-        $exitCode = $process->getExitCode();
-        $errorOutput = $process->getErrorOutput();
-
-        // Check if it's a PHP version issue using exit code or robust error message matching
-        // Psalm does not provide a dedicated exit code for PHP version incompatibility as of 2024-06,
-        // so we use a regex to match possible error message variants.
-        if (
-            preg_match(
-                '/Psalm requires PHP >= ([0-9\.]+), but you are running PHP ([0-9\.]+)/i',
-                $errorOutput,
-                $matches
-            )
-        ) {
-            // Try to extract required and current PHP versions from the error output
-            $requiredVersion = $matches[1] ?? null;
-            $currentVersion = $matches[2] ?? null;
-            $io->warning(
-                'Psalm skipped: PHP version requirement not met. '
-                . 'Psalm requires PHP >= ' . ($requiredVersion ?? '[unknown]') . ', but you are running PHP '
-                . ($currentVersion ?? '[unknown]') . '. '
-                . 'Consider upgrading PHP or using a compatible Psalm version.'
-            );
-            return $results;
-        }
-
-        if (!$process->isSuccessful() && $exitCode !== self::PSALM_ISSUES_FOUND_EXIT_CODE) {
-            $io->error('Psalm process failed with exit code: ' . (string) $exitCode);
-            $this->displayErrorOutput($io, $errorOutput);
-            return $results;
-        }
-
-        $output = $process->getOutput();
-        if (empty(trim($output))) {
-            $io->note('Psalm produced no output.');
-            return $results;
-        }
-
-        /** @var array<int, array<string, mixed>>|null $issues */
-        $issues = json_decode($output, true);
-        if (json_last_error() !== JSON_ERROR_NONE) {
-            $io->error(
-                'Psalm failed to run or produced invalid JSON output. Error: '
-                . json_last_error_msg()
-            );
-            return $results;
-        }
-
-        if ($issues === null) {
-            $io->note('Psalm produced no issues.');
-            return $results;
-        }
-
-        $issueCount = count($issues);
-        $results['issues'] = $issueCount;
-
-        $io->writeln(sprintf('Psalm Results: Found %d issues.', $issueCount));
-
-        if ($issueCount > 0) {
-            $rows = [];
-            foreach ($issues as $issue) {
-                /** @var array<string, mixed> $issue */
-                /** @var string $filePath */
-                $filePath = $issue['file_path'];
-                $relativePath = str_replace($this->projectRoot . '/', '', $filePath);
-                /** @var int $lineFrom */
-                $lineFrom = $issue['line_from'];
-                /** @var string $severity */
-                $severity = $issue['severity'];
-                /** @var string $message */
-                $message = $issue['message'];
-                $rows[] = [
-                    $relativePath,
-                    $lineFrom,
-                    "<error>{$severity}</error>",
-                    $message
-                ];
-
-                // Store for HTML report
-                $results['issueDetails'][] = [
-                    'file' => $relativePath,
-                    'line' => $lineFrom,
-                    'severity' => $severity,
-                    'message' => $message
-                ];
-            }
-            $io->table(['File', 'Line', 'Severity', 'Message'], $rows);
-        }
-
-        return $results;
-    }
-
-    private function isValidPhpcsOutput(array $data): bool
-    {
-        return isset($data['totals'], $data['totals']['errors'], $data['totals']['warnings']);
-    }
 
 
 
-    private function displayPhpMetricsResults(
-        SymfonyStyle $io,
-        Process $process,
-        string $reportPath,
-        string $tempDir
-    ): array {
-        $results = ['complexity' => 0.0, 'functions' => 0];
 
-        try {
-            if (!$process->isSuccessful()) {
-                $io->error('PhpMetrics process failed with exit code: ' . (string) $process->getExitCode());
-                $this->displayErrorOutput($io, $process->getErrorOutput());
-                return $results;
-            }
 
-            if (!file_exists($reportPath)) {
-                $io->error('PhpMetrics report file was not created.');
-                return $results;
-            }
 
-            $jsonContent = file_get_contents($reportPath);
-            if ($jsonContent === false) {
-                $io->error('Could not read PhpMetrics report file.');
-                return $results;
-            }
 
-            /** @var array<string, mixed>|null $data */
-            $data = json_decode($jsonContent, true);
 
-            if ($data === null) {
-                $io->error('Failed to decode JSON from PhpMetrics report: ' . json_last_error_msg());
-                return $results;
-            }
 
-            // Extract complexity information from JSON data for more reliable parsing
-            $averageComplexity = $this->extractAverageComplexityFromJson($data);
-            $functionCount = $this->extractFunctionCountFromJson($data);
 
-            $results['complexity'] = $averageComplexity;
-            $results['functions'] = $functionCount;
 
-            $io->writeln('PhpMetrics Results:');
-            $io->writeln('Average Cyclomatic Complexity: ' . number_format($averageComplexity, 2));
 
-            if ($functionCount > 0) {
-                $io->writeln('Total Functions Analyzed: ' . $functionCount);
-            }
-        } finally {
-            // Clean up the temporary directory and all its contents in all cases
-            $this->cleanupTempDirectory($tempDir, $io);
-        }
 
-        return $results;
-    }
-
-    /**
-     * @param array<array-key, array{file1: string, file2: string, lines: int, startLine1: int, startLine2: int}>
-     * $clones
-     */
-    private function displayPhpcpdResults(SymfonyStyle $io, array $clones): array
-    {
-        $results = ['duplicates' => []];
-        $cloneCount = count($clones);
-        $io->writeln(sprintf('PHPCpd Results: Found %d duplicated code blocks.', $cloneCount));
-
-        if ($cloneCount > 0) {
-            $rows = [];
-            foreach ($clones as $clone) {
-                $fileA = str_replace($this->projectRoot . '/', '', $clone['file1']);
-                $startLineA = $clone['startLine1'];
-                $fileB = str_replace($this->projectRoot . '/', '', $clone['file2']);
-                $startLineB = $clone['startLine2'];
-
-                $rows[] = [
-                    "<error>{$clone['lines']} lines duplicated</error>",
-                    "{$fileA}:{$startLineA}",
-                    "{$fileB}:{$startLineB}",
-                ];
-
-                // Store for HTML report
-                $results['duplicates'][] = [
-                    'lines' => $clone['lines'],
-                    'file1' => $fileA,
-                    'file2' => $fileB,
-                    'startLine1' => $startLineA,
-                    'startLine2' => $startLineB
-                ];
-            }
-            $io->table(['Duplication', 'File A', 'File B'], $rows);
-        }
-
-        return $results;
-    }
-
-    /**
-     * Extract the overall average cyclomatic complexity across all classes from PhpMetrics JSON data.
-     */
-    private function extractAverageComplexityFromJson(array $data): float
-    {
-        $sum = 0.0;
-        $count = 0;
-
-        // PhpMetrics JSON structure: class names as keys, class data as values
-        /** @var array<string, mixed> $data */
-        foreach ($data as $_className => $_classData) {
-            /** @var array<string, mixed> $classDataArray */
-            $classDataArray = (array) $_classData;
-            if (isset($classDataArray['ccn'])) {
-                /** @var mixed $complexityValue */
-                $complexityValue = $classDataArray['ccn'];
-                if (is_numeric($complexityValue)) {
-                    $sum += (float) $complexityValue;
-                    $count++;
-                }
-            }
-        }
-
-        if ($count > 0) {
-            return $sum / $count;
-        }
-
-        return 0.0;
-    }
-
-    /**
-     * Extract total function/method count from PhpMetrics JSON data.
-     */
-    private function extractFunctionCountFromJson(array $data): int
-    {
-        $totalMethods = 0;
-
-        // PhpMetrics JSON structure: class names as keys, class data as values
-        /** @var array<string, mixed> $data */
-        foreach ($data as $_className => $_classData) {
-            /** @var array<string, mixed> $classDataArray */
-            $classDataArray = (array) $_classData;
-            if (isset($classDataArray['nbMethods'])) {
-                /** @var mixed $methodsValue */
-                $methodsValue = $classDataArray['nbMethods'];
-                if (is_numeric($methodsValue)) {
-                    $totalMethods += (int) $methodsValue;
-                }
-            }
-        }
-
-        return $totalMethods;
-    }
 
     private function generateUniqueReportPath(string $analysisPath): string
     {
