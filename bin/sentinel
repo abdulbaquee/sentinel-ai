@@ -5,11 +5,15 @@ require __DIR__.'/../vendor/autoload.php';
 
 use Sentinel\Command\AnalyzeCommand;
 use Sentinel\Command\AutofixCommand;
+use Sentinel\Command\CacheCommand;
+use Sentinel\Command\CustomRulesCommand;
 use Symfony\Component\Console\Application;
 
 $application = new Application('Sentinel AI', '1.0.0');
 
 $application->add(new AnalyzeCommand());
 $application->add(new AutofixCommand());
+$application->add(new CacheCommand());
+$application->add(new CustomRulesCommand());
 
 $application->run();

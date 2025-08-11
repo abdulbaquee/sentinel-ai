@@ -2,11 +2,17 @@
 
 namespace Sentinel\Runner;
 
-use RuntimeException;
 use Symfony\Component\Process\Process;
 
 class PsalmRunner extends BaseRunner
 {
+    // Property inherited from ProjectRootTrait via BaseRunner
+
+    public function __construct(string $projectRoot)
+    {
+        parent::__construct($projectRoot);
+    }
+
     public function run(string $path, int $timeout): Process
     {
         $psalmPath = $this->projectRoot . '/vendor/bin/psalm';
@@ -17,19 +23,16 @@ class PsalmRunner extends BaseRunner
 
         $processArgs = [
             $psalmPath,
-            '--output-format=json',
             '--no-progress',
             '--no-cache',
             '--config=' . $configPath
         ];
 
         // Add analysis paths
-        $analysisPaths = $this->getAnalysisPath($path);
-        foreach ($analysisPaths as $analysisPath) {
-            $processArgs[] = $analysisPath;
-        }
+        $this->addAnalysisPathsToArgs($processArgs, $path);
 
         $process = $this->createProcess($processArgs, $timeout);
+        $process->setWorkingDirectory($this->projectRoot);
         $process->run();
 
         return $process;
