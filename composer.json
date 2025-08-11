@@ -1,7 +1,17 @@
 {
     "name": "abdulbaquee/sentinel-ai",
     "description": "An intelligent AI code review system for PHP, acting as your project's guardian.",
+    "version": "1.0.0",
     "type": "project",
+    "keywords": ["php", "static-analysis", "code-quality", "security", "ai", "code-review"],
+    "homepage": "https://github.com/abdulbaquee/sentinel-ai",
+    "license": "MIT",
+    "authors": [
+        {
+            "name": "Abdul Baquee",
+            "email": "info@webgrapple.com"
+        }
+    ],
     "require": {
         "php": "^8.2",
         "symfony/console": "^6.4|^7.0",
