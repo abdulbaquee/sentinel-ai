@@ -3,6 +3,7 @@
 namespace Sentinel\Command;
 
 use Sentinel\Utils\CustomRuleManager;
+use Sentinel\Utils\Container;
 use Symfony\Component\Console\Attribute\AsCommand;
 use Symfony\Component\Console\Command\Command;
 use Symfony\Component\Console\Input\InputInterface;
@@ -18,10 +19,10 @@ class CustomRulesCommand extends BaseCommand
 {
     private CustomRuleManager $ruleManager;
 
-    public function __construct()
+    public function __construct(?Container $container = null)
     {
-        parent::__construct();
-        $this->ruleManager = new CustomRuleManager($this->projectRoot);
+        parent::__construct($container);
+        $this->ruleManager = $this->getService(CustomRuleManager::class);
     }
 
     protected function configure(): void

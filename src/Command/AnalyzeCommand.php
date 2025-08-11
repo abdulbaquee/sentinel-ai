@@ -83,8 +83,10 @@ class AnalyzeCommand extends BaseCommand
         $io->title('Sentinel AI');
         $io->section('Analyzing: ' . $realpath);
 
-        // Initialize cache manager
-        $cacheManager = new FileCacheManager($this->projectRoot);
+        // Get services from container
+        $cacheManager = $this->getService(FileCacheManager::class);
+        $analysisService = $this->getService(AnalysisService::class);
+        
         $useCache = !$input->getOption('no-cache') && $cacheManager->isCacheEnabled();
         /** @var bool $cacheOnly */
         $cacheOnly = $input->getOption('cache-only');
@@ -114,7 +116,8 @@ class AnalyzeCommand extends BaseCommand
         // --- Run PHPCS ---
         $io->comment('Running PHP_CodeSniffer...');
 
-        $analysisService = new AnalysisService($this->projectRoot);
+        // Analysis Service is now injected via container
+        // $analysisService = new AnalysisService($this->projectRoot);
 
         // Check cache first
         if ($useCache) {

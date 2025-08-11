@@ -480,6 +480,55 @@ cd sentinel-ai
 # Install dependencies
 composer install
 
+# Run the test suite
+vendor/bin/phpunit
+
+# Test with examples
+./bin/sentinel analyze examples --security --architecture
+```
+
+## Testing
+
+Sentinel AI includes a comprehensive test suite to ensure reliability and validate architectural improvements.
+
+### Running Tests
+
+```bash
+# Run all tests
+vendor/bin/phpunit
+
+# Run specific test class
+vendor/bin/phpunit tests/DependencyInjectionTest.php
+
+# Run with verbose output
+vendor/bin/phpunit --testdox
+```
+
+### Test Coverage
+
+The test suite includes:
+- **Dependency Injection Tests**: Validates container and service resolution
+- **Architecture Tests**: Ensures proper service lifecycles
+- **Integration Tests**: Validates end-to-end functionality
+
+### Example Files
+
+The `examples/` directory contains sample files for testing and demonstration:
+
+```bash
+# Test security analysis
+./bin/sentinel analyze examples --security
+
+# Test architecture analysis  
+./bin/sentinel analyze examples --architecture
+
+# Test autofix capabilities
+./bin/sentinel autofix examples --dry-run
+```
+
+**⚠️ Warning**: Example files contain intentional security vulnerabilities for testing purposes and should never be used in production!
+composer install
+
 # Run tests
 ./vendor/bin/phpunit
 

@@ -1,19 +1,44 @@
 #!/usr/bin/env php
 <?php
+/**
+ * Sentinel AI - Enhanced Entry Point with Dependency Injection
+ */
+
+declare(strict_types=1);
 
 require __DIR__.'/../vendor/autoload.php';
 
-use Sentinel\Command\AnalyzeCommand;
-use Sentinel\Command\AutofixCommand;
-use Sentinel\Command\CacheCommand;
-use Sentinel\Command\CustomRulesCommand;
-use Symfony\Component\Console\Application;
+// Determine project root
+$projectRoot = getcwd();
+if ($projectRoot === false) {
+    fwrite(STDERR, "Error: Unable to determine current working directory.\n");
+    exit(1);
+}
 
-$application = new Application('Sentinel AI', '1.0.0');
+// Set error reporting for development
+if (getenv('SENTINEL_DEBUG') === 'true') {
+    error_reporting(E_ALL);
+    ini_set('display_errors', '1');
+}
 
-$application->add(new AnalyzeCommand());
-$application->add(new AutofixCommand());
-$application->add(new CacheCommand());
-$application->add(new CustomRulesCommand());
-
-$application->run();
+// Initialize and run the application with new architecture
+try {
+    $bootstrap = new \Sentinel\ApplicationBootstrap($projectRoot);
+    
+    // Initialize application directories
+    $bootstrap->initializeDirectories();
+    
+    // Run the application
+    $exitCode = $bootstrap->run($argv ?? []);
+    exit($exitCode);
+    
+} catch (\Throwable $exception) {
+    fwrite(STDERR, "Fatal Error: " . $exception->getMessage() . "\n");
+    
+    if (getenv('SENTINEL_DEBUG') === 'true') {
+        fwrite(STDERR, "File: " . $exception->getFile() . ":" . $exception->getLine() . "\n");
+        fwrite(STDERR, "Stack trace:\n" . $exception->getTraceAsString() . "\n");
+    }
+    
+    exit(1);
+}

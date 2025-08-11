@@ -10,6 +10,8 @@ use Sentinel\Utils\CommonCommandOptionsTrait;
 use Sentinel\Utils\JsonUtilsTrait;
 use Sentinel\Utils\ProjectRootTrait;
 use Sentinel\Utils\InputOptionsTrait;
+use Sentinel\Utils\Container;
+use Sentinel\Utils\ServiceProvider;
 
 abstract class BaseCommand extends Command
 {
@@ -18,10 +20,23 @@ abstract class BaseCommand extends Command
     use ProjectRootTrait;
     use InputOptionsTrait;
 
-    public function __construct()
+    protected Container $container;
+
+    public function __construct(?Container $container = null)
     {
         parent::__construct();
         $this->projectRoot = $this->findProjectRoot();
+        
+        // Use provided container or create a new one
+        $this->container = $container ?? ServiceProvider::getConfiguredContainer($this->projectRoot);
+    }
+
+    /**
+     * Get a service from the container
+     */
+    protected function getService(string $serviceId): mixed
+    {
+        return $this->container->get($serviceId);
     }
 
     /**

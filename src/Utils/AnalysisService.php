@@ -184,15 +184,14 @@ class AnalysisService
         $timeout = $options['timeout'];
 
         // Run the security analysis process
-        $securityRunner->run($realpath, $timeout);
+        $results = $securityRunner->run($realpath, $timeout);
 
-        // For now, return a basic structure since the security runner is simplified
-        $results = [
-            'vulnerabilities' => [],
-            'outdated_packages' => [],
-            'security_issues' => [],
-            'total_issues' => 0
-        ];
+        // Display progress information
+        $io->text(sprintf('Security scan completed'));
+
+        if ($results['total_issues'] > 0) {
+            $io->text(sprintf('Found %d security issues', $results['total_issues']));
+        }
 
         // Cache results if cache is enabled
         if ($cacheManager->isCacheEnabled()) {
@@ -257,15 +256,14 @@ class AnalysisService
         $timeout = $options['timeout'];
 
         // Run the architecture analysis process
-        $architectureRunner->run($realpath, $timeout);
+        $results = $architectureRunner->run($realpath, $timeout);
 
-        // For now, return a basic structure since the architecture runner is simplified
-        $results = [
-            'circular_dependencies' => [],
-            'architecture_issues' => [],
-            'dependency_graph' => [],
-            'total_issues' => 0
-        ];
+        // Display progress information
+        $io->text(sprintf('Analyzed dependency graph with %d classes', count($results['dependency_graph'])));
+
+        if ($results['total_issues'] > 0) {
+            $io->text(sprintf('Found %d architecture issues', $results['total_issues']));
+        }
 
         // Cache results if cache is enabled
         if ($cacheManager->isCacheEnabled()) {
