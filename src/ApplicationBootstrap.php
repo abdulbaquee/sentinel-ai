@@ -7,6 +7,7 @@ use Sentinel\Command\AnalyzeCommand;
 use Sentinel\Command\AutofixCommand;
 use Sentinel\Command\CacheCommand;
 use Sentinel\Command\CustomRulesCommand;
+use Sentinel\Command\DependenciesCommand;
 use Sentinel\Utils\Container;
 use Sentinel\Utils\ServiceProvider;
 use Sentinel\Utils\ErrorHandler;
@@ -20,7 +21,7 @@ class ApplicationBootstrap
 {
     private Container $container;
     private string $projectRoot;
-    
+
     public function __construct(string $projectRoot)
     {
         $this->projectRoot = $projectRoot;
@@ -56,6 +57,7 @@ class ApplicationBootstrap
             new AutofixCommand($this->container),
             new CacheCommand($this->container),
             new CustomRulesCommand($this->container),
+            new DependenciesCommand($this->container),
         ];
 
         foreach ($commands as $command) {
@@ -71,7 +73,7 @@ class ApplicationBootstrap
         // Register error handler for uncaught exceptions
         set_exception_handler(function (\Throwable $exception) use ($errorHandler) {
             $errorHandler->handleException($exception);
-            
+
             // In CLI mode, still show the error to the user
             if (php_sapi_name() === 'cli') {
                 fprintf(STDERR, "Error: %s\n", $exception->getMessage());
@@ -114,7 +116,7 @@ class ApplicationBootstrap
         if (is_dir($this->projectRoot . '/.git')) {
             $gitProcess = new \Symfony\Component\Process\Process(['git', 'describe', '--tags', '--abbrev=0'], $this->projectRoot);
             $gitProcess->run();
-            
+
             if ($gitProcess->isSuccessful()) {
                 return trim($gitProcess->getOutput());
             }
@@ -138,7 +140,7 @@ class ApplicationBootstrap
     {
         try {
             $application = $this->createApplication();
-            
+
             // Log application start
             $errorHandler = $this->container->get(ErrorHandler::class);
             $errorHandler->logInfo('Sentinel AI application started', [
@@ -148,11 +150,10 @@ class ApplicationBootstrap
             ]);
 
             return $application->run();
-            
         } catch (\Throwable $exception) {
             $errorHandler = $this->container->get(ErrorHandler::class);
             $errorHandler->handleException($exception);
-            
+
             // Return appropriate exit code
             return $exception->getCode() ?: 1;
         }

@@ -118,39 +118,156 @@ HTML;
         $complexity = (float)($this->phpMetricsResults['complexity'] ?? 0.0);
         /** @psalm-suppress MixedArgument */
         $duplicates = count($this->phpcpdResults['duplicates'] ?? []);
+        $functions = (int)($this->phpMetricsResults['functions'] ?? 0);
 
         /** @psalm-suppress MixedArgument */
         $formattedComplexity = number_format($complexity, 2);
         /** @psalm-suppress MixedArgument */
         $overallStatus = $this->getOverallStatus($totalErrors, $totalWarnings, $complexity, $duplicates);
 
+        // Calculate additional metrics
+        $totalIssues = $totalErrors + $totalWarnings + $duplicates;
+        $codeQualityScore = $this->calculateCodeQualityScore($totalErrors, $totalWarnings, $complexity, $duplicates, $functions);
+        $riskLevel = $this->calculateRiskLevel($totalErrors, $complexity, $duplicates);
+        $maintenanceIndex = $this->calculateMaintenanceIndex($complexity, $totalErrors, $totalWarnings);
+
+        // Get file statistics
+        $fileStats = $this->calculateFileStatistics();
+
+        // Get issue distribution
+        $issueDistribution = $this->getIssueDistribution();
+
+        // Generate trend indicators (simplified - in production you'd compare with previous reports)
+        $trends = $this->generateTrendIndicators();
+
         return <<<HTML
         <section class="summary">
-            <h2>📊 Analysis Summary</h2>
+            <h2>📊 Comprehensive Analysis Summary</h2>
+            
+            <!-- Primary Metrics Grid -->
             <div class="summary-grid">
-                <div class="summary-card">
+                <div class="summary-card primary">
                     <div class="value {$overallStatus['phpcs']}">{$totalErrors}</div>
-                    <div class="label">Total Errors</div>
+                    <div class="label">Critical Errors</div>
+                    <div class="trend">{$trends['errors']}</div>
                 </div>
-                <div class="summary-card">
+                <div class="summary-card primary">
                     <div class="value {$overallStatus['warnings']}">{$totalWarnings}</div>
-                    <div class="label">Total Warnings</div>
+                    <div class="label">Warnings</div>
+                    <div class="trend">{$trends['warnings']}</div>
                 </div>
-                <div class="summary-card">
+                <div class="summary-card primary">
                     <div class="value {$overallStatus['complexity']}">{$formattedComplexity}</div>
                     <div class="label">Avg. Complexity</div>
+                    <div class="trend">{$trends['complexity']}</div>
                 </div>
-                <div class="summary-card">
+                <div class="summary-card primary">
                     <div class="value {$overallStatus['duplicates']}">{$duplicates}</div>
                     <div class="label">Duplicate Blocks</div>
+                    <div class="trend">{$trends['duplicates']}</div>
                 </div>
             </div>
+
+            <!-- Quality Metrics Grid -->
+            <div class="quality-metrics">
+                <h3>🎯 Quality Metrics</h3>
+                <div class="metrics-grid">
+                    <div class="metric-card">
+                        <div class="metric-value quality-score-{$codeQualityScore['grade']}">{$codeQualityScore['score']}%</div>
+                        <div class="metric-label">Code Quality Score</div>
+                        <div class="metric-grade">Grade: {$codeQualityScore['grade']}</div>
+                    </div>
+                    <div class="metric-card">
+                        <div class="metric-value risk-{$riskLevel['level']}">{$riskLevel['level']}</div>
+                        <div class="metric-label">Risk Level</div>
+                        <div class="metric-description">{$riskLevel['description']}</div>
+                    </div>
+                    <div class="metric-card">
+                        <div class="metric-value maintenance-{$maintenanceIndex['level']}">{$maintenanceIndex['score']}</div>
+                        <div class="metric-label">Maintenance Index</div>
+                        <div class="metric-description">{$maintenanceIndex['description']}</div>
+                    </div>
+                    <div class="metric-card">
+                        <div class="metric-value">{$totalIssues}</div>
+                        <div class="metric-label">Total Issues</div>
+                        <div class="metric-description">All detected problems</div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- File & Code Statistics -->
+            <div class="code-statistics">
+                <h3>📈 Code Statistics</h3>
+                <div class="stats-grid">
+                    <div class="stat-item">
+                        <span class="stat-value">{$fileStats['total_files']}</span>
+                        <span class="stat-label">Files Analyzed</span>
+                    </div>
+                    <div class="stat-item">
+                        <span class="stat-value">{$fileStats['files_with_issues']}</span>
+                        <span class="stat-label">Files with Issues</span>
+                    </div>
+                    <div class="stat-item">
+                        <span class="stat-value">{$functions}</span>
+                        <span class="stat-label">Functions</span>
+                    </div>
+                    <div class="stat-item">
+                        <span class="stat-value">{$fileStats['issue_density']}</span>
+                        <span class="stat-label">Issues per File</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Issue Distribution -->
+            <div class="issue-distribution">
+                <h3>🔍 Issue Distribution</h3>
+                <div class="distribution-chart">
+                    <div class="distribution-item">
+                        <div class="distribution-bar">
+                            <div class="bar-fill error" style="width: {$issueDistribution['errors_percentage']}%"></div>
+                        </div>
+                        <span class="distribution-label">Errors ({$issueDistribution['errors_percentage']}%)</span>
+                    </div>
+                    <div class="distribution-item">
+                        <div class="distribution-bar">
+                            <div class="bar-fill warning" style="width: {$issueDistribution['warnings_percentage']}%"></div>
+                        </div>
+                        <span class="distribution-label">Warnings ({$issueDistribution['warnings_percentage']}%)</span>
+                    </div>
+                    <div class="distribution-item">
+                        <div class="distribution-bar">
+                            <div class="bar-fill duplicate" style="width: {$issueDistribution['duplicates_percentage']}%"></div>
+                        </div>
+                        <span class="distribution-label">Duplicates ({$issueDistribution['duplicates_percentage']}%)</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Recommendations -->
+            <div class="recommendations">
+                <h3>💡 Key Recommendations</h3>
+                <div class="recommendation-list">
+                    {$this->generateRecommendations($totalErrors, $totalWarnings, $complexity, $duplicates)}
+                </div>
+            </div>
+
+            <!-- Project Information -->
             <div class="project-meta">
-                <strong>Project:</strong> {$this->projectName}<br>
-                <strong>Analyzed Path:</strong> {$this->analysisPath}<br>
-                <strong>Analysis Date:</strong> {$this->timestamp}<br>
-                <strong>Overall Status:</strong> 
-                <span class="status-badge {$overallStatus['overall']}">Action Required</span>
+                <div class="meta-grid">
+                    <div class="meta-item">
+                        <strong>Project:</strong> <span>{$this->projectName}</span>
+                    </div>
+                    <div class="meta-item">
+                        <strong>Path:</strong> <span>{$this->analysisPath}</span>
+                    </div>
+                    <div class="meta-item">
+                        <strong>Date:</strong> <span>{$this->timestamp}</span>
+                    </div>
+                    <div class="meta-item">
+                        <strong>Status:</strong> 
+                        <span class="status-badge {$overallStatus['overall']}">{$this->getOverallStatusText($overallStatus['overall'])}</span>
+                    </div>
+                </div>
             </div>
         </section>
 HTML;
@@ -467,5 +584,278 @@ HTML;
             return 'warning';
         }
         return 'danger';
+    }
+
+    /**
+     * Calculate code quality score (0-100)
+     */
+    private function calculateCodeQualityScore(int $errors, int $warnings, float $complexity, int $duplicates, int $functions): array
+    {
+        $score = 100;
+
+        // Deduct points for errors (more severe)
+        $score -= $errors * 5;
+
+        // Deduct points for warnings (less severe)
+        $score -= $warnings * 2;
+
+        // Deduct points for high complexity
+        if ($complexity > 10) {
+            $score -= ($complexity - 10) * 3;
+        }
+
+        // Deduct points for duplicates
+        $score -= $duplicates * 4;
+
+        // Ensure score doesn't go below 0
+        $score = max(0, $score);
+
+        // Determine grade
+        $grade = 'F';
+        if ($score >= 90) {
+            $grade = 'A';
+        } elseif ($score >= 80) {
+            $grade = 'B';
+        } elseif ($score >= 70) {
+            $grade = 'C';
+        } elseif ($score >= 60) {
+            $grade = 'D';
+        }
+
+        return [
+            'score' => round($score),
+            'grade' => $grade
+        ];
+    }
+
+    /**
+     * Calculate risk level based on code metrics
+     */
+    private function calculateRiskLevel(int $errors, float $complexity, int $duplicates): array
+    {
+        $risk = 0;
+
+        // High risk factors
+        if ($errors > 10) {
+            $risk += 3;
+        } elseif ($errors > 5) {
+            $risk += 2;
+        } elseif ($errors > 0) {
+            $risk += 1;
+        }
+
+        if ($complexity > 20) {
+            $risk += 3;
+        } elseif ($complexity > 10) {
+            $risk += 2;
+        } elseif ($complexity > 5) {
+            $risk += 1;
+        }
+
+        if ($duplicates > 10) {
+            $risk += 2;
+        } elseif ($duplicates > 5) {
+            $risk += 1;
+        }
+
+        $level = 'LOW';
+        $description = 'Code is stable and maintainable';
+
+        if ($risk >= 6) {
+            $level = 'HIGH';
+            $description = 'Immediate attention required';
+        } elseif ($risk >= 3) {
+            $level = 'MEDIUM';
+            $description = 'Some issues need addressing';
+        }
+
+        return [
+            'level' => $level,
+            'description' => $description
+        ];
+    }
+
+    /**
+     * Calculate maintenance index
+     */
+    private function calculateMaintenanceIndex(float $complexity, int $errors, int $warnings): array
+    {
+        $totalIssues = $errors + $warnings;
+
+        // Simple maintenance index calculation
+        $index = 100 - ($complexity * 2) - ($totalIssues * 1.5);
+        $index = max(0, min(100, $index));
+
+        $level = 'poor';
+        $description = 'High maintenance effort required';
+
+        if ($index >= 80) {
+            $level = 'excellent';
+            $description = 'Low maintenance effort';
+        } elseif ($index >= 60) {
+            $level = 'good';
+            $description = 'Moderate maintenance effort';
+        } elseif ($index >= 40) {
+            $level = 'fair';
+            $description = 'Some maintenance required';
+        }
+
+        return [
+            'score' => round($index),
+            'level' => $level,
+            'description' => $description
+        ];
+    }
+
+    /**
+     * Calculate file statistics
+     */
+    private function calculateFileStatistics(): array
+    {
+        $totalFiles = 0;
+        $filesWithIssues = 0;
+
+        // Count files from PHPCS results
+        if (!empty($this->phpcsResults['issues'])) {
+            $phpcsFiles = [];
+            foreach ($this->phpcsResults['issues'] as $issue) {
+                $phpcsFiles[$issue['file'] ?? ''] = true;
+            }
+            $totalFiles += count($phpcsFiles);
+            $filesWithIssues += count($phpcsFiles);
+        }
+
+        // Count files from Psalm results
+        if (!empty($this->psalmResults['issueDetails'])) {
+            $psalmFiles = [];
+            foreach ($this->psalmResults['issueDetails'] as $issue) {
+                $psalmFiles[$issue['file'] ?? ''] = true;
+            }
+            $totalFiles = max($totalFiles, count($psalmFiles));
+            $filesWithIssues += count($psalmFiles);
+        }
+
+        // Count files from duplicates
+        if (!empty($this->phpcpdResults['duplicates'])) {
+            $duplicateFiles = [];
+            foreach ($this->phpcpdResults['duplicates'] as $duplicate) {
+                $duplicateFiles[$duplicate['file1'] ?? ''] = true;
+                $duplicateFiles[$duplicate['file2'] ?? ''] = true;
+            }
+            $filesWithIssues += count($duplicateFiles);
+        }
+
+        // Estimate total files if we don't have an exact count
+        if ($totalFiles === 0) {
+            $totalFiles = max(1, $filesWithIssues); // At least the files with issues
+        }
+
+        $issueDensity = $totalFiles > 0 ? round(($this->getTotalIssues() / $totalFiles), 2) : 0;
+
+        return [
+            'total_files' => $totalFiles,
+            'files_with_issues' => min($filesWithIssues, $totalFiles),
+            'issue_density' => $issueDensity
+        ];
+    }
+
+    /**
+     * Get total issues count
+     */
+    private function getTotalIssues(): int
+    {
+        $errors = (int)($this->phpcsResults['errors'] ?? 0);
+        $warnings = (int)($this->phpcsResults['warnings'] ?? 0);
+        $psalmIssues = (int)($this->psalmResults['issues'] ?? 0);
+        $duplicates = count($this->phpcpdResults['duplicates'] ?? []);
+
+        return $errors + $warnings + $psalmIssues + $duplicates;
+    }
+
+    /**
+     * Get issue distribution percentages
+     */
+    private function getIssueDistribution(): array
+    {
+        $errors = (int)($this->phpcsResults['errors'] ?? 0) + (int)($this->psalmResults['issues'] ?? 0);
+        $warnings = (int)($this->phpcsResults['warnings'] ?? 0);
+        $duplicates = count($this->phpcpdResults['duplicates'] ?? []);
+        $total = $errors + $warnings + $duplicates;
+
+        if ($total === 0) {
+            return [
+                'errors_percentage' => 0,
+                'warnings_percentage' => 0,
+                'duplicates_percentage' => 0
+            ];
+        }
+
+        return [
+            'errors_percentage' => round(($errors / $total) * 100),
+            'warnings_percentage' => round(($warnings / $total) * 100),
+            'duplicates_percentage' => round(($duplicates / $total) * 100)
+        ];
+    }
+
+    /**
+     * Generate trend indicators (simplified)
+     */
+    private function generateTrendIndicators(): array
+    {
+        // In a real implementation, you'd compare with previous reports
+        // For now, we'll return neutral indicators
+        return [
+            'errors' => '📊',
+            'warnings' => '📊',
+            'complexity' => '📊',
+            'duplicates' => '📊'
+        ];
+    }
+
+    /**
+     * Generate actionable recommendations
+     */
+    private function generateRecommendations(int $errors, int $warnings, float $complexity, int $duplicates): string
+    {
+        $recommendations = [];
+
+        if ($errors > 0) {
+            $recommendations[] = "🔴 <strong>Critical:</strong> Fix {$errors} error" . ($errors > 1 ? 's' : '') . " immediately";
+        }
+
+        if ($warnings > 10) {
+            $recommendations[] = "🟡 <strong>Important:</strong> Address {$warnings} warnings to improve code quality";
+        }
+
+        if ($complexity > 15) {
+            $recommendations[] = "🔄 <strong>Refactor:</strong> High complexity ({$complexity}) - consider breaking down complex functions";
+        }
+
+        if ($duplicates > 5) {
+            $recommendations[] = "📋 <strong>Consolidate:</strong> {$duplicates} duplicate code blocks found - extract common functionality";
+        }
+
+        if (empty($recommendations)) {
+            $recommendations[] = "✅ <strong>Great job!</strong> Code quality looks good. Continue monitoring for improvements";
+        }
+
+        // Add general recommendations
+        $recommendations[] = "📝 <strong>Best Practice:</strong> Run analysis regularly as part of your development workflow";
+        $recommendations[] = "🔍 <strong>Monitor:</strong> Set up automated quality gates in your CI/CD pipeline";
+
+        return '<div class="recommendation-item">' . implode('</div><div class="recommendation-item">', $recommendations) . '</div>';
+    }
+
+    /**
+     * Get overall status text
+     */
+    private function getOverallStatusText(string $status): string
+    {
+        return match ($status) {
+            'success' => 'Excellent Quality',
+            'warning' => 'Needs Improvement',
+            'danger' => 'Action Required',
+            default => 'Unknown Status'
+        };
     }
 }

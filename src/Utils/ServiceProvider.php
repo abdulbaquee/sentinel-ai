@@ -15,10 +15,10 @@ class ServiceProvider
     {
         // Register core services
         self::registerCoreServices($container, $projectRoot);
-        
+
         // Register runners
         self::registerRunners($container, $projectRoot);
-        
+
         // Register utils
         self::registerUtils($container, $projectRoot);
     }

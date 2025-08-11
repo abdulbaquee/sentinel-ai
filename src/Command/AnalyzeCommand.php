@@ -86,7 +86,7 @@ class AnalyzeCommand extends BaseCommand
         // Get services from container
         $cacheManager = $this->getService(FileCacheManager::class);
         $analysisService = $this->getService(AnalysisService::class);
-        
+
         $useCache = !$input->getOption('no-cache') && $cacheManager->isCacheEnabled();
         /** @var bool $cacheOnly */
         $cacheOnly = $input->getOption('cache-only');

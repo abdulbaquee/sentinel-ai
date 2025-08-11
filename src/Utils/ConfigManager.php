@@ -153,7 +153,7 @@ class ConfigManager
     {
         $filepath = $this->projectRoot . '/' . $filename;
         $content = json_encode($this->config, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES);
-        
+
         return file_put_contents($filepath, $content) !== false;
     }
 
@@ -180,7 +180,7 @@ class ConfigManager
 
         $filepath = $this->projectRoot . '/sentinel.json.example';
         $content = json_encode($sampleConfig, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES);
-        
+
         return file_put_contents($filepath, $content) !== false;
     }
 }

@@ -26,7 +26,7 @@ abstract class BaseCommand extends Command
     {
         parent::__construct();
         $this->projectRoot = $this->findProjectRoot();
-        
+
         // Use provided container or create a new one
         $this->container = $container ?? ServiceProvider::getConfiguredContainer($this->projectRoot);
     }

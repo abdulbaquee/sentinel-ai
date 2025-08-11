@@ -14,10 +14,10 @@ class Container
 {
     /** @var array<string, mixed> */
     private array $services = [];
-    
+
     /** @var array<string, callable> */
     private array $factories = [];
-    
+
     /** @var array<string, bool> */
     private array $singletons = [];
 
@@ -68,12 +68,12 @@ class Container
         // Create new instance using factory
         if (isset($this->factories[$id])) {
             $instance = $this->factories[$id]($this);
-            
+
             // Cache if singleton
             if ($this->singletons[$id]) {
                 $this->services[$id] = $instance;
             }
-            
+
             return $instance;
         }
 
@@ -100,13 +100,13 @@ class Container
     {
         try {
             $reflection = new ReflectionClass($className);
-            
+
             if (!$reflection->isInstantiable()) {
                 throw new InvalidArgumentException("Class '{$className}' is not instantiable");
             }
 
             $constructor = $reflection->getConstructor();
-            
+
             if ($constructor === null) {
                 return new $className();
             }
@@ -116,7 +116,7 @@ class Container
 
             foreach ($parameters as $parameter) {
                 $type = $parameter->getType();
-                
+
                 if ($type === null) {
                     if ($parameter->isDefaultValueAvailable()) {
                         $dependencies[] = $parameter->getDefaultValue();
@@ -141,7 +141,7 @@ class Container
                         );
                     }
                 }
-                
+
                 // Handle primitive types
                 if ($type->isBuiltin()) {
                     if ($parameter->isDefaultValueAvailable()) {

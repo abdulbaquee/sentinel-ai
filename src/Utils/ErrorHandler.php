@@ -53,12 +53,12 @@ class ErrorHandler
             7, // Keep 7 days of logs
             Logger::INFO
         );
-        
+
         $fileHandler->setFormatter(new LineFormatter(
             "[%datetime%] %level_name%: %message% %context% %extra%\n",
             'Y-m-d H:i:s'
         ));
-        
+
         $this->logger->pushHandler($fileHandler);
     }
 
@@ -161,7 +161,7 @@ class ErrorHandler
     {
         $handler = clone $this;
         $handler->logger = $this->logger->withName($this->logger->getName());
-        
+
         // Add processors to include context in all log messages
         $handler->logger->pushProcessor(function ($record) use ($context) {
             $record['extra'] = array_merge($record['extra'] ?? [], $context);
@@ -193,7 +193,7 @@ class ErrorHandler
     public function setDebugMode(bool $enabled): void
     {
         $this->debugMode = $enabled;
-        
+
         if ($enabled && !$this->hasConsoleHandler()) {
             $consoleHandler = new StreamHandler('php://stderr', Logger::DEBUG);
             $consoleHandler->setFormatter(new LineFormatter(

@@ -4,17 +4,18 @@
     "type": "project",
     "require": {
         "php": "^8.2",
-        "symfony/console": "^6.4",
-        "symfony/process": "^6.4",
-        "symfony/finder": "^6.4",
-        "monolog/monolog": "^3.0"
+        "symfony/console": "^6.4|^7.0",
+        "symfony/process": "^6.4|^7.0",
+        "symfony/finder": "^6.4|^7.0",
+        "monolog/monolog": "^3.0",
+        "squizlabs/php_codesniffer": "^3.13",
+        "vimeo/psalm": "^6.13",
+        "phpmetrics/phpmetrics": "^2.9"
     },
     "require-dev": {
         "humbug/box": "^4.6",
-        "phpmetrics/phpmetrics": "^2.9",
         "phpunit/phpunit": "^10.0",
-        "squizlabs/php_codesniffer": "^3.13",
-        "vimeo/psalm": "6.2.*"
+        "roave/security-advisories": "dev-latest"
     },
     "autoload": {
         "psr-4": {
@@ -25,6 +26,19 @@
         "sort-packages": true
     },
     "scripts": {
-        "build": "box compile"
+        "build": "box compile",
+        "test": "@php -r \"if(!file_exists('vendor/bin/phpunit')){echo 'Tests require dev dependencies. Run: composer install\\n';exit(1);}\" && phpunit",
+        "psalm": "@php -r \"if(!file_exists('vendor/bin/psalm')){echo 'Psalm requires dev dependencies. Run: composer install\\n';exit(1);}\" && psalm",
+        "cs-check": "@php -r \"if(!file_exists('vendor/bin/phpcs')){echo 'PHPCS requires dev dependencies. Run: composer install\\n';exit(1);}\" && phpcs",
+        "cs-fix": "@php -r \"if(!file_exists('vendor/bin/phpcbf')){echo 'PHPCBF requires dev dependencies. Run: composer install\\n';exit(1);}\" && phpcbf",
+        "analyze": "php bin/sentinel analyze src",
+        "security-check": "composer audit",
+        "outdated-check": "composer outdated --direct",
+        "dependency-analysis": [
+            "@security-check",
+            "@outdated-check"
+        ],
+        "dev-install": "composer install",
+        "prod-install": "composer install --no-dev --optimize-autoloader"
     }
 }
