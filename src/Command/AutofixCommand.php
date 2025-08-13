@@ -21,9 +21,9 @@ use Symfony\Component\Process\Process;
 )]
 class AutofixCommand extends BaseCommand
 {
-    private const int PHPCBF_VIOLATIONS_FIXED_EXIT_CODE = 1;
-    private const int PHPCBF_NO_VIOLATIONS_EXIT_CODE = 0;
-    private const int PHPCBF_VIOLATIONS_FOUND_EXIT_CODE = 2;
+    private const PHPCBF_VIOLATIONS_FIXED_EXIT_CODE = 1;
+    private const PHPCBF_NO_VIOLATIONS_EXIT_CODE = 0;
+    private const PHPCBF_VIOLATIONS_FOUND_EXIT_CODE = 2;
 
     protected function configure(): void
     {

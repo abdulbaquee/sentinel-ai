@@ -24,11 +24,11 @@ class AnalyzeCommand extends BaseCommand
 {
     use TempFileCleanupTrait;
 
-    private const array PHPCS_VIOLATIONS_FOUND_EXIT_CODES = [1, 2];
-    private const int PSALM_ISSUES_FOUND_EXIT_CODE = 2;
-    private const string CONTROL_CHARS_EXCEPT_NEWLINE_TAB_REGEX = '/[^\P{C}\n\t]+/u';
-    private const int MAX_ERROR_OUTPUT_LENGTH = 1000;
-    private const string PHPMETRICS_CLASS_TYPE = 'Hal\\Metric\\ClassMetric';
+    private const PHPCS_VIOLATIONS_FOUND_EXIT_CODES = [1, 2];
+    private const PSALM_ISSUES_FOUND_EXIT_CODE = 2;
+    private const CONTROL_CHARS_EXCEPT_NEWLINE_TAB_REGEX = '/[^\P{C}\n\t]+/u';
+    private const MAX_ERROR_OUTPUT_LENGTH = 1000;
+    private const PHPMETRICS_CLASS_TYPE = 'Hal\\Metric\\ClassMetric';
 
     protected function configure(): void
     {
