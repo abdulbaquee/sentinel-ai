@@ -21,9 +21,9 @@ use Symfony\Component\Process\Process;
 )]
 class AutofixCommand extends BaseCommand
 {
-    private const int PHPCBF_VIOLATIONS_FIXED_EXIT_CODE = 1;
-    private const int PHPCBF_NO_VIOLATIONS_EXIT_CODE = 0;
-    private const int PHPCBF_VIOLATIONS_FOUND_EXIT_CODE = 2;
+    private const PHPCBF_VIOLATIONS_FIXED_EXIT_CODE = 1;
+    private const PHPCBF_NO_VIOLATIONS_EXIT_CODE = 0;
+    private const PHPCBF_VIOLATIONS_FOUND_EXIT_CODE = 2;
 
     protected function configure(): void
     {
@@ -100,86 +100,6 @@ class AutofixCommand extends BaseCommand
 
         // DEFAULT BEHAVIOR: Always interactive with simplified flow
         return $this->handleDefaultInteractiveMode($input, $output, $realpath, $options, $dryRun, $force);
-
-        // Traditional single-step autofix for backward compatibility
-        if ($categories || $riskLevel) {
-            return $this->handleCategorizedAutofix($input, $output, $realpath, $options, $dryRun, $force);
-        }
-
-        // Show what will be done
-        $mode = $dryRun ? 'Dry Run (no changes)' : 'Apply Fixes';
-        $this->displayConfiguration($io, $realpath, $options, $mode);
-
-        // Check if PHPCBF is available
-        $phpcbfPath = $this->projectRoot . '/vendor/bin/phpcbf';
-        if (!is_file($phpcbfPath) || !is_executable($phpcbfPath)) {
-            $io->error('PHPCBF is not available. Please ensure squizlabs/php_codesniffer is installed.');
-            $io->text('Install with: composer require --dev squizlabs/php_codesniffer');
-            return Command::FAILURE;
-        }
-
-        // Build PHPCBF command
-        /** @var string $standard */
-        $standard = $options['standard'];
-        $commandArgs = [
-            $phpcbfPath,
-            '--standard=' . $standard,
-            '--report=json',
-        ];
-
-        // Add ignore patterns if specified
-        if ($options['ignore'] !== null) {
-            /** @var string $ignoreString */
-            $ignoreString = $options['ignore'];
-            $ignorePatterns = explode(',', $ignoreString);
-            foreach ($ignorePatterns as $pattern) {
-                $commandArgs[] = '--ignore=' . trim($pattern);
-            }
-        }
-
-        // For dry-run, we'll use phpcs instead of phpcbf to show what would be fixed
-        if ($dryRun) {
-            $commandArgs[0] = str_replace('phpcbf', 'phpcs', $commandArgs[0]);
-        }
-
-        // Add the path to analyze
-        $commandArgs[] = $realpath;
-
-        // Show command that will be executed
-        $io->comment('Command to be executed:');
-        $io->text('  ' . implode(' ', $commandArgs));
-
-        // Confirm with user unless --force is used
-        if (!$force && !$dryRun) {
-            $io->newLine();
-            $io->warning('This will modify your source code files.');
-
-            if (!$io->confirm('Do you want to proceed with auto-fixing?', false)) {
-                $io->text('Auto-fix cancelled by user.');
-                return Command::SUCCESS;
-            }
-        }
-
-        // Execute PHPCBF
-        $io->newLine();
-        $io->comment('Running PHP_CodeSniffer Beautifier...');
-
-        $process = new Process($commandArgs);
-        /** @var int $timeout */
-        $timeout = $options['timeout'];
-        $process->setTimeout($timeout);
-
-        try {
-            $process->run();
-        } catch (RuntimeException $e) {
-            $io->error('PHPCBF process failed: ' . $e->getMessage());
-            return Command::FAILURE;
-        }
-
-        // Display results
-        $this->displayAutofixResults($io, $process, $dryRun);
-
-        return Command::SUCCESS;
     }
 
     private function displayAutofixResults(SymfonyStyle $io, Process $process, bool $dryRun): void
