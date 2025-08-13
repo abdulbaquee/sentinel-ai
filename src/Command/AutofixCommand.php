@@ -329,9 +329,9 @@ class AutofixCommand extends BaseCommand
         $io->comment('Analyzing code to categorize issues...');
         $analysisService = new AnalysisService($this->projectRoot);
         $cacheManager = new FileCacheManager($this->projectRoot);
-        
+
         $results = $analysisService->runPhpcsAnalysis($io, $realpath, $input, $cacheManager);
-        
+
         if ($results['errors'] === 0 && $results['warnings'] === 0) {
             $io->success('No code style issues found. Your code is already compliant!');
             return Command::SUCCESS;
@@ -360,20 +360,20 @@ class AutofixCommand extends BaseCommand
         // Calculate counts from the categorized issues directly
         $lowRiskCount = 0;
         $mediumRiskCount = 0;
-        
+
         foreach ($categorizedIssues as $categoryName => $categoryData) {
             $fixableCount = $categoryData['fixable_count'] ?? 0;
             $risk = $categoryData['risk'] ?? '';
-            
+
             if ($risk === 'low') {
                 $lowRiskCount += $fixableCount;
             } elseif ($risk === 'medium') {
                 $mediumRiskCount += $fixableCount;
             }
         }
-        
+
         $totalLowMedium = $lowRiskCount + $mediumRiskCount;
-        
+
         // Calculate total fixable issues across all categories
         $totalFixableIssues = 0;
         foreach ($categorizedIssues as $category => $issues) {
@@ -404,10 +404,10 @@ class AutofixCommand extends BaseCommand
         switch (array_search($choice, $choices)) {
             case 0: // Fix only LOW risk
                 return $this->applyRiskLevelFixes($io, $realpath, $options, $dryRun, $force, 'low', $categorizedIssues);
-                
+
             case 1: // Fix LOW + MEDIUM risk
                 return $this->applyRiskLevelFixes($io, $realpath, $options, $dryRun, $force, 'medium', $categorizedIssues);
-                
+
             case 2: // Custom category selection
                 $interactiveHandler = new InteractiveAutofixHandler();
                 $selectedCategories = $interactiveHandler->showCategorySelection($io, $categorizedIssues);
@@ -416,12 +416,12 @@ class AutofixCommand extends BaseCommand
                     return Command::SUCCESS;
                 }
                 return $this->applyCategoryFixes($io, $realpath, $options, $dryRun, $force, $selectedCategories, $categorizedIssues);
-                
+
             case 3: // Show detailed breakdown
                 $this->showDetailedBreakdown($io, $categorizedIssues);
                 // Return to menu after showing breakdown
                 return $this->showDefaultSelectionMenu($io, $realpath, $options, $dryRun, $force, $categorizedIssues);
-                
+
             case 4: // Cancel
             default:
                 $io->text('Auto-fix cancelled by user.');
@@ -444,20 +444,20 @@ class AutofixCommand extends BaseCommand
         $categorizerService = new IssueCategorizerService();
         $riskCategories = $categorizerService->getCategoriesByRiskLevel($riskLevel);
         $filteredIssues = $categorizerService->filterIssuesByCategories($categorizedIssues, $riskCategories);
-        
+
         $fixableCount = count(array_filter($filteredIssues, fn($issue) => $issue['fixable'] ?? false));
-        
+
         if ($fixableCount === 0) {
             $io->warning('No fixable issues found in the selected risk level.');
             return Command::SUCCESS;
         }
 
         $io->comment(sprintf('Found %d fixable issues in selected categories.', $fixableCount));
-        
+
         // Extract sources for PHPCBF
         $sources = array_column($filteredIssues, 'source');
         $sources = array_filter($sources);
-        
+
         return $this->runCategorizedPhpcbf($io, $realpath, $options, $sources, $dryRun, $force);
     }
 
@@ -475,20 +475,20 @@ class AutofixCommand extends BaseCommand
     ): int {
         $categorizerService = new IssueCategorizerService();
         $filteredIssues = $categorizerService->filterIssuesByCategories($categorizedIssues, $selectedCategories);
-        
+
         $fixableCount = count(array_filter($filteredIssues, fn($issue) => $issue['fixable'] ?? false));
-        
+
         if ($fixableCount === 0) {
             $io->warning('No fixable issues found in the selected categories.');
             return Command::SUCCESS;
         }
 
         $io->comment(sprintf('Found %d fixable issues in selected categories.', $fixableCount));
-        
+
         // Extract sources for PHPCBF
         $sources = array_column($filteredIssues, 'source');
         $sources = array_filter($sources);
-        
+
         return $this->runCategorizedPhpcbf($io, $realpath, $options, $sources, $dryRun, $force);
     }
 
@@ -648,7 +648,7 @@ class AutofixCommand extends BaseCommand
                 }
                 return $source;
             }, $sources));
-            
+
             $sniffsFilter = implode(',', $sniffCodes);
             $commandArgs[] = '--sniffs=' . $sniffsFilter;
         }

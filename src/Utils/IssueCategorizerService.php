@@ -91,7 +91,7 @@ class IssueCategorizerService
     {
         $issues = $phpcsResults['issues'] ?? [];
         $categorized = [];
-        
+
         // Initialize categories
         foreach (self::AUTOFIX_CATEGORIES as $categoryKey => $categoryData) {
             $categorized[$categoryKey] = [
@@ -102,7 +102,7 @@ class IssueCategorizerService
                 'total_count' => 0
             ];
         }
-        
+
         // Add uncategorized for issues that don't match any pattern
         $categorized['uncategorized'] = [
             'label' => 'Other Issues',
@@ -115,7 +115,7 @@ class IssueCategorizerService
         foreach ($issues as $issue) {
             $source = $issue['source'] ?? '';
             $categorized_issue = false;
-            
+
             foreach (self::AUTOFIX_CATEGORIES as $categoryKey => $categoryData) {
                 if ($this->matchesPattern($source, $categoryData['patterns'])) {
                     $categorized[$categoryKey]['issues'][] = $issue;
@@ -127,7 +127,7 @@ class IssueCategorizerService
                     break;
                 }
             }
-            
+
             // If no category matched, put in uncategorized
             if (!$categorized_issue) {
                 $categorized['uncategorized']['issues'][] = $issue;
@@ -155,13 +155,13 @@ class IssueCategorizerService
     public function getFixableByCategory(array $categorizedIssues): array
     {
         $fixable = [];
-        
+
         foreach ($categorizedIssues as $categoryKey => $categoryData) {
             $fixable[$categoryKey] = array_filter($categoryData['issues'], function ($issue) {
                 return $issue['fixable'] ?? false;
             });
         }
-        
+
         return $fixable;
     }
 
@@ -171,13 +171,13 @@ class IssueCategorizerService
     public function filterIssuesByCategories(array $categorizedIssues, array $selectedCategories): array
     {
         $filtered = [];
-        
+
         foreach ($selectedCategories as $category) {
             if (isset($categorizedIssues[$category])) {
                 $filtered = array_merge($filtered, $categorizedIssues[$category]['issues']);
             }
         }
-        
+
         return $filtered;
     }
 
@@ -188,16 +188,16 @@ class IssueCategorizerService
     {
         $riskLevels = ['low' => 1, 'medium' => 2, 'high' => 3];
         $maxRisk = $riskLevels[$maxRiskLevel] ?? 3;
-        
+
         $filtered = [];
-        
+
         foreach ($categorizedIssues as $categoryKey => $categoryData) {
             $categoryRisk = $riskLevels[$categoryData['risk']] ?? 3;
             if ($categoryRisk <= $maxRisk) {
                 $filtered = array_merge($filtered, $categoryData['issues']);
             }
         }
-        
+
         return $filtered;
     }
 
@@ -243,13 +243,13 @@ class IssueCategorizerService
     public function getCategoriesByRiskLevel(string $riskLevel): array
     {
         $categories = [];
-        
+
         foreach (self::AUTOFIX_CATEGORIES as $categoryName => $categoryData) {
             if ($categoryData['risk'] === $riskLevel) {
                 $categories[] = $categoryName;
             }
         }
-        
+
         // For medium and high risk levels, include lower risk categories
         if ($riskLevel === 'medium') {
             foreach (self::AUTOFIX_CATEGORIES as $categoryName => $categoryData) {
@@ -264,7 +264,7 @@ class IssueCategorizerService
                 }
             }
         }
-        
+
         return $categories;
     }
 }

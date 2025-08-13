@@ -5,7 +5,7 @@ namespace Sentinel;
 class Version
 {
     public const string VERSION = '1.0.2';
-    
+
     /**
      * Get the current version
      */
@@ -13,10 +13,10 @@ class Version
     {
         return self::VERSION;
     }
-    
+
     /**
      * Get version information for export
-     */
+    */
     public static function getVersionInfo(): array
     {
         return [
