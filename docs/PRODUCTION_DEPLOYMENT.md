@@ -52,7 +52,7 @@ chmod +x /usr/local/bin/sentinel
 sentinel --version
 ```
 
-**Note**: If the download URL returns "not found", you need to create a GitHub release first. See the [Release Process](#release-process) section below.
+**Note**: If the download URL returns "not found", you need to create a GitHub release first. See the [Release Process](#release-process) section below. Private repositories work fine for releases, but API access may be limited.
 
 #### Windows
 ```cmd
