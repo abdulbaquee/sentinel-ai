@@ -41,13 +41,29 @@ sentinel autofix src/ --interactive
 ## 🚀 Quick Start
 
 ### Installation
-```bash
-# Global installation
-curl -O https://github.com/abdulbaquee/sentinel-ai/releases/latest/download/sentinel.phar
-chmod +x sentinel.phar
-sudo mv sentinel.phar /usr/local/bin/sentinel
 
-# Verify installation
+#### Option 1: Source Installation (Recommended)
+```bash
+git clone https://github.com/abdulbaquee/sentinel-ai.git
+cd sentinel-ai
+composer install --no-dev
+chmod +x bin/sentinel
+
+# Add to PATH (optional)
+sudo ln -s $(pwd)/bin/sentinel /usr/local/bin/sentinel
+```
+
+#### Option 2: PHAR Distribution (⚠️ Currently Unavailable)
+```bash
+# PHAR distribution is currently unavailable due to compatibility issues between 
+# Humbug Box and Symfony Console's resource structure (polyfill-intl-normalizer).
+# This is a known upstream issue affecting PHAR compilation with Symfony dependencies.
+# Please use source installation (Option 1) for now - it provides full functionality.
+# We'll provide PHAR distribution once this compatibility issue is resolved.
+```
+
+#### Verify Installation
+```bash
 sentinel --version
 ```
 
@@ -128,6 +144,22 @@ See [CONTRIBUTING.md](CONTRIBUTING.md) for detailed guidelines.
 - **Code Quality**: A+ (Maintainability Index: 85+)
 - **Test Coverage**: 90%+
 - **Performance**: <2s analysis time for typical projects
+
+## ⚠️ Known Issues
+
+### PHAR Distribution Limitations
+- **Issue**: PHAR build fails due to Symfony Console polyfill-intl-normalizer resource conflicts during autoloader generation
+- **Error**: `Could not scan for classes inside vendor/symfony/polyfill-intl-normalizer/Resources/stubs`
+- **Root Cause**: Box PHAR compiler cannot handle Symfony's Resources directory structure in classmap-authoritative mode
+- **Impact**: PHAR executable cannot be generated with current dependency versions
+- **Workaround**: Use source installation method (Option 1 above) - fully functional and recommended
+- **Status**: Under investigation - related to Box 4.5.1 and Symfony Console 6.4 compatibility
+- **Timeline**: Fix planned for future release when Box/Symfony compatibility is resolved
+
+### Minor Development Issues
+- **Issue**: Deprecation warnings from thecodingmachine/safe package (PHP 8.4 nullable parameter warnings)
+- **Impact**: No functional impact, cosmetic warnings only during development
+- **Status**: External dependency issue, will be resolved when thecodingmachine/safe releases PHP 8.4 compatibility update
 
 ## 🌐 Official Website & Planning
 
