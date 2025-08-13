@@ -21,10 +21,10 @@ class FileCacheManager
     public function __construct(string $projectRoot)
     {
         $this->projectRoot = $projectRoot;
-        $this->cacheDir = $projectRoot . '/' . self::CACHE_DIR;
-        $this->metadataFile = $this->cacheDir . '/' . self::CACHE_METADATA_FILE;
-        $this->fileHashesFile = $this->cacheDir . '/' . self::FILE_HASHES_FILE;
-        $this->rulesHashFile = $this->cacheDir . '/' . self::RULES_HASH_FILE;
+        $this->cacheDir = $projectRoot . DIRECTORY_SEPARATOR . self::CACHE_DIR;
+        $this->metadataFile = $this->cacheDir . DIRECTORY_SEPARATOR . self::CACHE_METADATA_FILE;
+        $this->fileHashesFile = $this->cacheDir . DIRECTORY_SEPARATOR . self::FILE_HASHES_FILE;
+        $this->rulesHashFile = $this->cacheDir . DIRECTORY_SEPARATOR . self::RULES_HASH_FILE;
 
         $this->ensureCacheDirectoryExists();
     }
@@ -36,15 +36,15 @@ class FileCacheManager
     {
         // Try both relative and absolute paths
         $paths = [$path];
-        if (!str_starts_with($path, '/')) {
-            $paths[] = $this->projectRoot . '/' . $path;
+        if (!str_starts_with($path, DIRECTORY_SEPARATOR)) {
+            $paths[] = $this->projectRoot . DIRECTORY_SEPARATOR . $path;
         } else {
-            $paths[] = str_replace($this->projectRoot . '/', '', $path);
+            $paths[] = str_replace($this->projectRoot . DIRECTORY_SEPARATOR, '', $path);
         }
 
         foreach ($paths as $tryPath) {
             $cacheKey = $this->generateCacheKey($tool, $tryPath);
-            $cacheFile = $this->cacheDir . '/' . $cacheKey . '.json';
+            $cacheFile = $this->cacheDir . DIRECTORY_SEPARATOR . $cacheKey . '.json';
 
             if (!$this->isCacheValid($tool, $tryPath)) {
                 continue;
@@ -89,7 +89,7 @@ class FileCacheManager
     public function storeResults(string $tool, string $path, array $results): void
     {
         $cacheKey = $this->generateCacheKey($tool, $path);
-        $cacheFile = $this->cacheDir . '/' . $cacheKey . '.json';
+        $cacheFile = $this->cacheDir . DIRECTORY_SEPARATOR . $cacheKey . '.json';
 
         $data = [
             'tool' => $tool,
@@ -116,15 +116,15 @@ class FileCacheManager
     {
         // Try both relative and absolute paths
         $paths = [$path];
-        if (!str_starts_with($path, '/')) {
-            $paths[] = $this->projectRoot . '/' . $path;
+        if (!str_starts_with($path, DIRECTORY_SEPARATOR)) {
+            $paths[] = $this->projectRoot . DIRECTORY_SEPARATOR . $path;
         } else {
-            $paths[] = str_replace($this->projectRoot . '/', '', $path);
+            $paths[] = str_replace($this->projectRoot . DIRECTORY_SEPARATOR, '', $path);
         }
 
         foreach ($paths as $tryPath) {
             $cacheKey = $this->generateCacheKey($tool, $tryPath);
-            $cacheFile = $this->cacheDir . '/' . $cacheKey . '.json';
+            $cacheFile = $this->cacheDir . DIRECTORY_SEPARATOR . $cacheKey . '.json';
 
             if (!file_exists($cacheFile)) {
                 continue;
@@ -275,13 +275,13 @@ class FileCacheManager
 
         // Handle absolute paths
         $searchPath = $path;
-        if (!str_starts_with($path, '/')) {
-            $searchPath = $this->projectRoot . '/' . $path;
+        if (!str_starts_with($path, DIRECTORY_SEPARATOR)) {
+            $searchPath = $this->projectRoot . DIRECTORY_SEPARATOR . $path;
         }
 
         // If it's a single file, hash it directly
         if (is_file($searchPath)) {
-            $relativePath = str_replace($this->projectRoot . '/', '', $searchPath);
+            $relativePath = str_replace($this->projectRoot . DIRECTORY_SEPARATOR, '', $searchPath);
             $hash = hash_file('sha256', $searchPath);
             $hashes[$relativePath] = $hash;
             return $hashes;
@@ -305,7 +305,7 @@ class FileCacheManager
                 if ($filePath !== false) {
                     $hash = hash_file('sha256', $filePath);
                     // Make the path relative to the project root, not the search directory
-                    $projectRelativePath = $path . '/' . $relativePath;
+                    $projectRelativePath = $path . DIRECTORY_SEPARATOR . $relativePath;
                     $hashes[$projectRelativePath] = $hash;
                 }
             }
@@ -359,7 +359,7 @@ class FileCacheManager
         $rulesContent = '';
 
         foreach ($rulesFiles as $file) {
-            $filePath = $this->projectRoot . '/' . $file;
+            $filePath = $this->projectRoot . DIRECTORY_SEPARATOR . $file;
             if (file_exists($filePath)) {
                 $fileContent = file_get_contents($filePath);
                 if ($fileContent !== false) {
