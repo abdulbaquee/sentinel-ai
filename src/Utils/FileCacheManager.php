@@ -182,7 +182,7 @@ class FileCacheManager
     {
         // Get cached file hashes from the dedicated file hashes storage
         $cachedHashes = $this->getCachedFileHashes($path);
-        
+
         // If no cached hashes exist for this path, return empty array
         if (empty($cachedHashes)) {
             return [];
