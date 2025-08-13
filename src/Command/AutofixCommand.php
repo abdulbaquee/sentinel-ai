@@ -323,7 +323,15 @@ class AutofixCommand extends BaseCommand
 
         switch (array_search($choice, $choices)) {
             case 0: // Fix only LOW risk
-                return $this->applyRiskLevelFixes($io, $realpath, $options, $dryRun, $force, 'low', $categorizedIssues);
+                return $this->applyRiskLevelFixes(
+                    $io,
+                    $realpath,
+                    $options,
+                    $dryRun,
+                    $force,
+                    'low',
+                    $categorizedIssues
+                );
 
             case 1: // Fix LOW + MEDIUM risk
                 return $this->applyRiskLevelFixes(

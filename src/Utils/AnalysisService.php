@@ -393,7 +393,8 @@ class AnalysisService
         $output = $process->getOutput();
         $errorOutput = $process->getErrorOutput();
 
-        // Check for deprecation warning crash (thecodingmachine/safe package compatibility issue)
+        // Check for deprecation warning crash
+        // (thecodingmachine/safe package compatibility issue)
         if (
             !$process->isSuccessful()
             && strpos($errorOutput, 'thecodingmachine/safe') !== false
