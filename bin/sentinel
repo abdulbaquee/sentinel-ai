@@ -1,7 +1,16 @@
 #!/usr/bin/env php
 <?php
 
+// Suppress specific deprecation warnings from vendor dependencies
+// These warnings come from thecodingmachine/safe package with PHP 8.2
+// Only suppress during autoload to avoid interfering with subprocesses
+$originalLevel = error_reporting();
+error_reporting($originalLevel & ~E_DEPRECATED);
+
 require __DIR__.'/../vendor/autoload.php';
+
+// Restore original error reporting after autoload
+error_reporting($originalLevel);
 
 use Sentinel\Command\AnalyzeCommand;
 use Sentinel\Command\AutofixCommand;

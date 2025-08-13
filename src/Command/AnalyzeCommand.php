@@ -24,11 +24,11 @@ class AnalyzeCommand extends BaseCommand
 {
     use TempFileCleanupTrait;
 
-    private const array PHPCS_VIOLATIONS_FOUND_EXIT_CODES = [1, 2];
-    private const int PSALM_ISSUES_FOUND_EXIT_CODE = 2;
-    private const string CONTROL_CHARS_EXCEPT_NEWLINE_TAB_REGEX = '/[^\P{C}\n\t]+/u';
-    private const int MAX_ERROR_OUTPUT_LENGTH = 1000;
-    private const string PHPMETRICS_CLASS_TYPE = 'Hal\\Metric\\ClassMetric';
+    private const PHPCS_VIOLATIONS_FOUND_EXIT_CODES = [1, 2];
+    private const PSALM_ISSUES_FOUND_EXIT_CODE = 2;
+    private const CONTROL_CHARS_EXCEPT_NEWLINE_TAB_REGEX = '/[^\P{C}\n\t]+/u';
+    private const MAX_ERROR_OUTPUT_LENGTH = 1000;
+    private const PHPMETRICS_CLASS_TYPE = 'Hal\\Metric\\ClassMetric';
 
     protected function configure(): void
     {
@@ -122,7 +122,12 @@ class AnalyzeCommand extends BaseCommand
             if ($cachedResults !== null) {
                 $io->text('Using cached PHP_CodeSniffer results');
                 /** @var array{errors: int, warnings: int, issues: array} $phpcsResults */
-                $phpcsResults = $cachedResults['results'];
+                                $phpcsResults = $cachedResults['results'];
+
+                // Display summary for cached results
+                $errors = $phpcsResults['errors'] ?? 0;
+                $warnings = $phpcsResults['warnings'] ?? 0;
+                $io->writeln(sprintf('PHP_CodeSniffer Results: Found %d errors and %d warnings.', $errors, $warnings));
             } elseif ($cacheOnly) {
                 $io->warning('No valid cache found for PHP_CodeSniffer, skipping analysis');
                 $phpcsResults = ['errors' => 0, 'warnings' => 0, 'issues' => []];
@@ -145,7 +150,11 @@ class AnalyzeCommand extends BaseCommand
             if ($cachedResults !== null) {
                 $io->text('Using cached Psalm results');
                 /** @var array{issues: int, issueDetails: array} $psalmResults */
-                $psalmResults = $cachedResults['results'];
+                                $psalmResults = $cachedResults['results'];
+
+                // Display summary for cached results
+                $issues = $psalmResults['issues'] ?? 0;
+                $io->writeln(sprintf('Psalm Results: Found %d issues.', $issues));
             } elseif ($cacheOnly) {
                 $io->warning('No valid cache found for Psalm, skipping analysis');
                 $psalmResults = ['issues' => 0, 'issueDetails' => []];
@@ -167,7 +176,13 @@ class AnalyzeCommand extends BaseCommand
             if ($cachedResults !== null) {
                 $io->text('Using cached PhpMetrics results');
                 /** @var array{complexity: float, functions: int} $phpMetricsResults */
-                $phpMetricsResults = $cachedResults['results'];
+                                $phpMetricsResults = $cachedResults['results'];
+
+                // Display summary for cached results
+                $complexity = $phpMetricsResults['complexity'] ?? 0.0;
+                $functions = $phpMetricsResults['functions'] ?? 0;
+                $io->writeln(sprintf('PhpMetrics Results: Average Cyclomatic Complexity: %.2f', $complexity));
+                $io->writeln(sprintf('Total Functions Analyzed: %d', $functions));
             } elseif ($cacheOnly) {
                 $io->warning('No valid cache found for PhpMetrics, skipping analysis');
                 $phpMetricsResults = ['complexity' => 0.0, 'functions' => 0];
@@ -189,7 +204,12 @@ class AnalyzeCommand extends BaseCommand
             if ($cachedResults !== null) {
                 $io->text('Using cached PHPCpd results');
                 /** @var array{duplicates: array} $phpcpdResults */
-                $phpcpdResults = $cachedResults['results'];
+                                $phpcpdResults = $cachedResults['results'];
+
+                // Display summary for cached results
+                $duplicates = $phpcpdResults['duplicates'] ?? [];
+                $duplicateCount = count($duplicates);
+                $io->writeln(sprintf('PHPCpd Results: Found %d duplicated code blocks.', $duplicateCount));
             } elseif ($cacheOnly) {
                 $io->warning('No valid cache found for PHPCpd, skipping analysis');
                 $phpcpdResults = ['duplicates' => []];
