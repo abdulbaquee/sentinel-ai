@@ -281,7 +281,7 @@ class CustomRulesCommand extends BaseCommand
 
         $exportData = [
             'export_date' => date('Y-m-d H:i:s'),
-            'sentinel_version' => '1.0.0',
+            'sentinel_version' => '1.0.1',
             'rules' => $rules
         ];
 
