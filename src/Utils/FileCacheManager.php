@@ -305,7 +305,7 @@ class FileCacheManager
                 if ($filePath !== false) {
                     $hash = hash_file('sha256', $filePath);
                     // Make the path relative to the project root, not the search directory
-                    $projectRelativePath = $path . DIRECTORY_SEPARATOR . $relativePath;
+                    $projectRelativePath = str_replace($this->projectRoot . DIRECTORY_SEPARATOR, '', $filePath);
                     $hashes[$projectRelativePath] = $hash;
                 }
             }
