@@ -10,10 +10,10 @@
 
 #### 🔧 **Psalm Static Analysis Fixes**
 - **Resolved 171+ Psalm errors** - Comprehensive type safety improvements across the codebase
-- **Added explicit type declarations** to all class constants for better type inference
-- **Fixed strict comparison issues** - Improved null/string comparison handling in AutofixCommand
 - **Enhanced type annotations** - Better array type definitions and parameter typing
+- **Fixed strict comparison issues** - Improved null/string comparison handling in AutofixCommand
 - **Improved error handling** - More robust type checking and validation
+- **PHP 8.2+ compatibility** - Removed typed constants to maintain broad PHP version support
 
 #### 🏗️ **Code Quality Enhancements**
 - **Fixed unused variables** - Removed or properly marked unused variables
@@ -24,7 +24,7 @@
 ### 🛠️ **Technical Improvements**
 
 #### 📝 **Type Safety & Standards**
-- **PHP 8.2+ typed constants** - Properly implemented typed constant declarations
+- **PHP 8.2+ compatibility** - Maintained compatibility across all supported PHP versions
 - **Improved array type annotations** - Better `@var` annotations and type hints
 - **Enhanced method signatures** - More precise parameter and return type definitions
 - **Fixed trim() function calls** - Proper type casting for string operations
@@ -62,7 +62,7 @@
 - `src/Utils/IssueCategorizerService.php` - Fixed 1 typed constant, improved type safety
 
 ### **Type Safety Improvements**
-- **Class Constants:** Added explicit `string`, `int`, `array` type declarations
+- **Class Constants:** Maintained compatibility while improving type safety
 - **Array Operations:** Improved type annotations for array access and filtering
 - **Function Calls:** Fixed parameter type mismatches and return type issues
 - **Variable Usage:** Properly handled unused variables and type casting
@@ -152,6 +152,7 @@ vendor/bin/phpcs src/ --standard=PSR12
 - **Psalm Errors Fixed:** 171+
 - **Type Safety Improvements:** 50+
 - **Code Quality Enhancements:** 30+
+- **PHP Version Compatibility:** 8.2, 8.3, 8.4
 
 ## 🙏 **Acknowledgments**
 
