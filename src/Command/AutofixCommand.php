@@ -3,6 +3,10 @@
 namespace Sentinel\Command;
 
 use RuntimeException;
+use Sentinel\Utils\AnalysisService;
+use Sentinel\Utils\FileCacheManager;
+use Sentinel\Utils\IssueCategorizerService;
+use Sentinel\Utils\InteractiveAutofixHandler;
 use Symfony\Component\Console\Attribute\AsCommand;
 use Symfony\Component\Console\Command\Command;
 use Symfony\Component\Console\Input\InputInterface;
@@ -26,6 +30,30 @@ class AutofixCommand extends BaseCommand
         $this->configureCommonOptions();
         $this->addOption('force', 'f', InputOption::VALUE_NONE, 'Skip confirmation and apply fixes automatically.');
         $this->addOption('dry-run', 'd', InputOption::VALUE_NONE, 'Show what would be fixed without applying changes.');
+        $this->addOption(
+            'categories',
+            'c',
+            InputOption::VALUE_REQUIRED,
+            'Comma-separated list of categories to fix: formatting,brackets_braces,naming,structure'
+        );
+        $this->addOption(
+            'risk-level',
+            'r',
+            InputOption::VALUE_REQUIRED,
+            'Maximum risk level to auto-fix: low,medium,high'
+        );
+        $this->addOption(
+            'interactive',
+            null,
+            InputOption::VALUE_NONE,
+            'Interactive category selection mode'
+        );
+        $this->addOption(
+            'show-categories',
+            null,
+            InputOption::VALUE_NONE,
+            'Show issue breakdown by categories'
+        );
     }
 
     protected function execute(InputInterface $input, OutputInterface $output): int
@@ -46,6 +74,37 @@ class AutofixCommand extends BaseCommand
         $force = $input->getOption('force');
         /** @var bool $dryRun */
         $dryRun = $input->getOption('dry-run');
+        /** @var string|null $categories */
+        $categories = $input->getOption('categories');
+        /** @var string|null $riskLevel */
+        $riskLevel = $input->getOption('risk-level');
+        /** @var bool $interactive */
+        $interactive = $input->getOption('interactive');
+        /** @var bool $showCategories */
+        $showCategories = $input->getOption('show-categories');
+
+        // Handle show-categories option (non-interactive quick info)
+        if ($showCategories) {
+            return $this->handleCategorizedAutofix($input, $output, $realpath, $options, $dryRun, $force);
+        }
+
+        // Handle advanced interactive mode (existing full experience)
+        if ($interactive) {
+            return $this->handleCategorizedAutofix($input, $output, $realpath, $options, $dryRun, $force);
+        }
+
+        // Handle direct category/risk-level options (non-interactive)
+        if ($categories || $riskLevel) {
+            return $this->handleCategorizedAutofix($input, $output, $realpath, $options, $dryRun, $force);
+        }
+
+        // DEFAULT BEHAVIOR: Always interactive with simplified flow
+        return $this->handleDefaultInteractiveMode($input, $output, $realpath, $options, $dryRun, $force);
+
+        // Traditional single-step autofix for backward compatibility
+        if ($categories || $riskLevel) {
+            return $this->handleCategorizedAutofix($input, $output, $realpath, $options, $dryRun, $force);
+        }
 
         // Show what will be done
         $mode = $dryRun ? 'Dry Run (no changes)' : 'Apply Fixes';
@@ -243,6 +302,412 @@ class AutofixCommand extends BaseCommand
             }
         }
     }
+
+    /**
+     * Handle default interactive mode - simplified user experience
+     */
+    private function handleDefaultInteractiveMode(
+        InputInterface $input,
+        OutputInterface $output,
+        string $realpath,
+        array $options,
+        bool $dryRun,
+        bool $force
+    ): int {
+        $io = new SymfonyStyle($input, $output);
+
+        // Step 1: Initial confirmation (skip if --force is used)
+        if (!$force) {
+            $io->newLine();
+            if (!$io->confirm('Do you want to proceed with auto-fixing?', false)) {
+                $io->text('Auto-fix cancelled by user.');
+                return Command::SUCCESS;
+            }
+        }
+
+        // Analyze the code to get PHPCS results with categorization data
+        $io->comment('Analyzing code to categorize issues...');
+        $analysisService = new AnalysisService($this->projectRoot);
+        $cacheManager = new FileCacheManager($this->projectRoot);
+        
+        $results = $analysisService->runPhpcsAnalysis($io, $realpath, $input, $cacheManager);
+        
+        if ($results['errors'] === 0 && $results['warnings'] === 0) {
+            $io->success('No code style issues found. Your code is already compliant!');
+            return Command::SUCCESS;
+        }
+
+        // Categorize issues
+        $categorizerService = new IssueCategorizerService();
+        $categorizedIssues = $categorizerService->categorizeIssues($results);
+        $categoryStats = $categorizerService->getSummaryStats($categorizedIssues);
+
+        // Step 2: Show selection menu with issue counts
+        return $this->showDefaultSelectionMenu($io, $realpath, $options, $dryRun, $force, $categorizedIssues);
+    }
+
+    /**
+     * Show the default selection menu for interactive mode
+     */
+    private function showDefaultSelectionMenu(
+        SymfonyStyle $io,
+        string $realpath,
+        array $options,
+        bool $dryRun,
+        bool $force,
+        array $categorizedIssues
+    ): int {
+        // Calculate counts from the categorized issues directly
+        $lowRiskCount = 0;
+        $mediumRiskCount = 0;
+        
+        foreach ($categorizedIssues as $categoryName => $categoryData) {
+            $fixableCount = $categoryData['fixable_count'] ?? 0;
+            $risk = $categoryData['risk'] ?? '';
+            
+            if ($risk === 'low') {
+                $lowRiskCount += $fixableCount;
+            } elseif ($risk === 'medium') {
+                $mediumRiskCount += $fixableCount;
+            }
+        }
+        
+        $totalLowMedium = $lowRiskCount + $mediumRiskCount;
+        
+        // Calculate total fixable issues across all categories
+        $totalFixableIssues = 0;
+        foreach ($categorizedIssues as $category => $issues) {
+            $fixableCount = count(array_filter($issues, function ($issue) {
+                return $issue['fixable'] ?? false;
+            }));
+            $totalFixableIssues += $fixableCount;
+        }
+
+        $io->newLine();
+        $io->section('Auto-fix Options');
+
+        $choices = [
+            sprintf('Fix only LOW risk issues (%d issues) - RECOMMENDED', $lowRiskCount),
+            sprintf('Fix LOW + MEDIUM risk issues (%d issues)', $totalLowMedium),
+            sprintf('Custom category selection (%d total issues)', $totalFixableIssues),
+            'Show detailed breakdown by category',
+            'Cancel'
+        ];
+
+        $defaultChoice = 0; // LOW risk is recommended
+        $choice = $io->choice(
+            sprintf('Select option [%s]', $choices[$defaultChoice]),
+            $choices,
+            $defaultChoice
+        );
+
+        switch (array_search($choice, $choices)) {
+            case 0: // Fix only LOW risk
+                return $this->applyRiskLevelFixes($io, $realpath, $options, $dryRun, $force, 'low', $categorizedIssues);
+                
+            case 1: // Fix LOW + MEDIUM risk
+                return $this->applyRiskLevelFixes($io, $realpath, $options, $dryRun, $force, 'medium', $categorizedIssues);
+                
+            case 2: // Custom category selection
+                $interactiveHandler = new InteractiveAutofixHandler();
+                $selectedCategories = $interactiveHandler->showCategorySelection($io, $categorizedIssues);
+                if (empty($selectedCategories)) {
+                    $io->text('No categories selected. Auto-fix cancelled.');
+                    return Command::SUCCESS;
+                }
+                return $this->applyCategoryFixes($io, $realpath, $options, $dryRun, $force, $selectedCategories, $categorizedIssues);
+                
+            case 3: // Show detailed breakdown
+                $this->showDetailedBreakdown($io, $categorizedIssues);
+                // Return to menu after showing breakdown
+                return $this->showDefaultSelectionMenu($io, $realpath, $options, $dryRun, $force, $categorizedIssues);
+                
+            case 4: // Cancel
+            default:
+                $io->text('Auto-fix cancelled by user.');
+                return Command::SUCCESS;
+        }
+    }
+
+    /**
+     * Apply fixes based on risk level
+     */
+    private function applyRiskLevelFixes(
+        SymfonyStyle $io,
+        string $realpath,
+        array $options,
+        bool $dryRun,
+        bool $force,
+        string $riskLevel,
+        array $categorizedIssues
+    ): int {
+        $categorizerService = new IssueCategorizerService();
+        $riskCategories = $categorizerService->getCategoriesByRiskLevel($riskLevel);
+        $filteredIssues = $categorizerService->filterIssuesByCategories($categorizedIssues, $riskCategories);
+        
+        $fixableCount = count(array_filter($filteredIssues, fn($issue) => $issue['fixable'] ?? false));
+        
+        if ($fixableCount === 0) {
+            $io->warning('No fixable issues found in the selected risk level.');
+            return Command::SUCCESS;
+        }
+
+        $io->comment(sprintf('Found %d fixable issues in selected categories.', $fixableCount));
+        
+        // Extract sources for PHPCBF
+        $sources = array_column($filteredIssues, 'source');
+        $sources = array_filter($sources);
+        
+        return $this->runCategorizedPhpcbf($io, $realpath, $options, $sources, $dryRun, $force);
+    }
+
+    /**
+     * Apply fixes based on selected categories
+     */
+    private function applyCategoryFixes(
+        SymfonyStyle $io,
+        string $realpath,
+        array $options,
+        bool $dryRun,
+        bool $force,
+        array $selectedCategories,
+        array $categorizedIssues
+    ): int {
+        $categorizerService = new IssueCategorizerService();
+        $filteredIssues = $categorizerService->filterIssuesByCategories($categorizedIssues, $selectedCategories);
+        
+        $fixableCount = count(array_filter($filteredIssues, fn($issue) => $issue['fixable'] ?? false));
+        
+        if ($fixableCount === 0) {
+            $io->warning('No fixable issues found in the selected categories.');
+            return Command::SUCCESS;
+        }
+
+        $io->comment(sprintf('Found %d fixable issues in selected categories.', $fixableCount));
+        
+        // Extract sources for PHPCBF
+        $sources = array_column($filteredIssues, 'source');
+        $sources = array_filter($sources);
+        
+        return $this->runCategorizedPhpcbf($io, $realpath, $options, $sources, $dryRun, $force);
+    }
+
+    /**
+     * Show detailed breakdown of issues by category
+     */
+    private function showDetailedBreakdown(SymfonyStyle $io, array $categorizedIssues): void
+    {
+        $interactiveHandler = new InteractiveAutofixHandler();
+        $interactiveHandler->showDetailedBreakdown($io, $categorizedIssues);
+    }
+
+    /**
+     * Handle categorized auto-fix workflow
+     */
+    private function handleCategorizedAutofix(
+        InputInterface $input,
+        OutputInterface $output,
+        string $realpath,
+        array $options,
+        bool $dryRun,
+        bool $force
+    ): int {
+        $io = new SymfonyStyle($input, $output);
+
+        // First, analyze the code to get PHPCS results with categorization data
+        $io->comment('Analyzing code to categorize issues...');
+        $analysisService = new AnalysisService($this->projectRoot);
+        $cacheManager = new FileCacheManager($this->projectRoot);
+
+        $phpcsResults = $analysisService->runPhpcsAnalysis($io, $realpath, $input, $cacheManager);
+
+        if (empty($phpcsResults['issues'])) {
+            $io->success('No issues found. Your code is already compliant!');
+            return Command::SUCCESS;
+        }
+
+        // Categorize the issues
+        $categorizer = new IssueCategorizerService();
+        $categorizedIssues = $categorizer->categorizeIssues($phpcsResults);
+
+        /** @var string|null $categories */
+        $categories = $input->getOption('categories');
+        /** @var string|null $riskLevel */
+        $riskLevel = $input->getOption('risk-level');
+        /** @var bool $interactive */
+        $interactive = $input->getOption('interactive');
+        /** @var bool $showCategories */
+        $showCategories = $input->getOption('show-categories');
+
+        // Determine which categories to fix
+        $selectedCategories = [];
+
+        if ($showCategories) {
+            $interactiveHandler = new InteractiveAutofixHandler();
+            $interactiveHandler->showDetailedBreakdown($io, $categorizedIssues);
+            return Command::SUCCESS;
+        }
+
+        if ($interactive) {
+            $interactiveHandler = new InteractiveAutofixHandler();
+            $selectedCategories = $interactiveHandler->showCategorySelection($io, $categorizedIssues);
+
+            if (empty($selectedCategories)) {
+                $io->info('No categories selected. Auto-fix cancelled.');
+                return Command::SUCCESS;
+            }
+
+            // Confirm selection
+            if (!$interactiveHandler->confirmSelection($io, $selectedCategories, $categorizedIssues)) {
+                $io->info('Auto-fix cancelled by user.');
+                return Command::SUCCESS;
+            }
+        } elseif ($categories) {
+            $selectedCategories = array_map('trim', explode(',', $categories));
+        } elseif ($riskLevel) {
+            $selectedCategories = $this->getCategoriesByRiskLevel($categorizedIssues, $riskLevel);
+        }
+
+        if (empty($selectedCategories)) {
+            $io->warning('No valid categories specified or found.');
+            return Command::FAILURE;
+        }
+
+        // Filter issues by selected categories
+        $issuesToFix = $categorizer->filterIssuesByCategories($categorizedIssues, $selectedCategories);
+        $fixableIssues = array_filter($issuesToFix, function ($issue) {
+            return $issue['fixable'] ?? false;
+        });
+
+        if (empty($fixableIssues)) {
+            $io->warning('No fixable issues found in the selected categories.');
+            return Command::SUCCESS;
+        }
+
+        $io->comment(sprintf('Found %d fixable issues in selected categories.', count($fixableIssues)));
+
+        // Create a custom sources filter for PHPCBF
+        $sources = array_unique(array_column($fixableIssues, 'source'));
+        return $this->runCategorizedPhpcbf($io, $realpath, $options, $sources, $dryRun, $force);
+    }
+
+    /**
+     * Get categories by risk level
+     */
+    private function getCategoriesByRiskLevel(array $categorizedIssues, string $maxRiskLevel): array
+    {
+        $riskLevels = ['low' => 1, 'medium' => 2, 'high' => 3];
+        $maxRisk = $riskLevels[$maxRiskLevel] ?? 1;
+
+        $selectedCategories = [];
+        foreach ($categorizedIssues as $categoryKey => $categoryData) {
+            $categoryRisk = $riskLevels[$categoryData['risk']] ?? 3;
+            if ($categoryRisk <= $maxRisk && $categoryData['fixable_count'] > 0) {
+                $selectedCategories[] = $categoryKey;
+            }
+        }
+
+        return $selectedCategories;
+    }
+
+    /**
+     * Run PHPCBF with specific source filters
+     */
+    private function runCategorizedPhpcbf(
+        SymfonyStyle $io,
+        string $realpath,
+        array $options,
+        array $sources,
+        bool $dryRun,
+        bool $force
+    ): int {
+        // Check if PHPCBF is available
+        $phpcbfPath = $this->projectRoot . '/vendor/bin/phpcbf';
+        if (!is_file($phpcbfPath) || !is_executable($phpcbfPath)) {
+            $io->error('PHPCBF is not available. Please ensure squizlabs/php_codesniffer is installed.');
+            $io->text('Install with: composer require --dev squizlabs/php_codesniffer');
+            return Command::FAILURE;
+        }
+
+        // Build PHPCBF command with source filtering
+        /** @var string $standard */
+        $standard = $options['standard'];
+        $commandArgs = [
+            $phpcbfPath,
+            '--standard=' . $standard,
+            '--report=json',
+        ];
+
+        // Extract sniff codes from sources (remove message codes)
+        // Convert "PSR2.Classes.ClassDeclaration.SpaceAfterKeyword" to "PSR2.Classes.ClassDeclaration"
+        if (!empty($sources)) {
+            $sniffCodes = array_unique(array_map(function ($source) {
+                $parts = explode('.', $source);
+                if (count($parts) >= 3) {
+                    return implode('.', array_slice($parts, 0, 3));
+                }
+                return $source;
+            }, $sources));
+            
+            $sniffsFilter = implode(',', $sniffCodes);
+            $commandArgs[] = '--sniffs=' . $sniffsFilter;
+        }
+
+        // Add ignore patterns if specified
+        if ($options['ignore'] !== null) {
+            /** @var string $ignoreString */
+            $ignoreString = $options['ignore'];
+            $ignorePatterns = explode(',', $ignoreString);
+            foreach ($ignorePatterns as $pattern) {
+                $commandArgs[] = '--ignore=' . trim($pattern);
+            }
+        }
+
+        // For dry-run, use phpcs instead of phpcbf
+        if ($dryRun) {
+            $commandArgs[0] = str_replace('phpcbf', 'phpcs', $commandArgs[0]);
+        }
+
+        // Add the path to analyze
+        $commandArgs[] = $realpath;
+
+        // Show command that will be executed
+        $io->comment('Command to be executed:');
+        $io->text('  ' . implode(' ', $commandArgs));
+
+        // Confirm with user unless --force is used
+        if (!$force && !$dryRun) {
+            $io->newLine();
+            $io->warning('This will modify your source code files in the selected categories.');
+
+            if (!$io->confirm('Do you want to proceed with categorized auto-fixing?', false)) {
+                $io->text('Auto-fix cancelled by user.');
+                return Command::SUCCESS;
+            }
+        }
+
+        // Execute PHPCBF/PHPCS
+        $io->newLine();
+        $io->comment('Running categorized PHP_CodeSniffer Beautifier...');
+
+        $process = new Process($commandArgs);
+        /** @var int $timeout */
+        $timeout = $options['timeout'];
+        $process->setTimeout($timeout);
+
+        try {
+            $process->run();
+        } catch (RuntimeException $e) {
+            $io->error('PHPCBF process failed: ' . $e->getMessage());
+            return Command::FAILURE;
+        }
+
+        // Display results
+        $this->displayAutofixResults($io, $process, $dryRun);
+
+        return Command::SUCCESS;
+    }
+
     private function isValidPhpcbfOutput(array $data): bool
     {
         return isset($data['totals']) && is_array($data['totals']) && isset($data['files']);

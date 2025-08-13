@@ -351,14 +351,23 @@ class AnalysisService
                     $line = $message['line'];
                     /** @var string $messageText */
                     $messageText = $message['message'];
+                    /** @var string $source */
+                    $source = $message['source'] ?? '';
+                    /** @var bool $fixable */
+                    $fixable = $message['fixable'] ?? false;
+                    /** @var int $severity */
+                    $severity = $message['severity'] ?? 5;
                     $rows[] = [$relativePath, $line, $type, $messageText];
 
-                    // Store for HTML report
+                    // Store for HTML report (enhanced with categorization data)
                     $issues[] = [
                         'type' => $messageType,
                         'file' => $relativePath,
                         'line' => $line,
-                        'message' => $messageText
+                        'message' => $messageText,
+                        'source' => $source,
+                        'fixable' => $fixable,
+                        'severity' => $severity
                     ];
                 }
             }
