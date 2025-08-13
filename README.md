@@ -1,10 +1,42 @@
 # 🛡️ Sentinel AI - PHP Code Review Tool
 
-**Automated PHP code analysis tool with intelligent reporting and multiple static analysis integrations.**
+**Automated PHP code analysis tool with intelligent reporting and categorized auto-fix capabilities.**
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
 [![PHP Version](https://img.shields.io/badge/php-%3E%3D8.1-blue.svg)](https://php.net/)
 [![Build Status](https://img.shields.io/badge/build-passing-brightgreen.svg)]()
+
+## ✨ **NEW: Categorized Auto-Fix System (v1.0.2)**
+
+🎉 **The most awaited feature is here!** Granular control over auto-fixing with risk-based categorization:
+
+```bash
+# Interactive auto-fix with category selection
+sentinel autofix src/
+
+# Fix only low-risk issues (recommended)
+sentinel autofix src/ --risk-level=low
+
+# Preview changes without applying
+sentinel autofix src/ --dry-run
+
+# Advanced interactive mode
+sentinel autofix src/ --interactive
+```
+
+**🎛️ 5 Auto-Fix Categories:**
+- 🎨 **Code Formatting & Spacing** (LOW risk) - Safe spacing and indentation fixes
+- 🔗 **Brackets & Braces Placement** (LOW risk) - Brace positioning standards  
+- 📝 **Naming Conventions** (MEDIUM risk) - Variable and method naming
+- 🏗️ **Code Structure & Organization** (MEDIUM risk) - Class and method structure
+- ⚡ **Logic & Flow Changes** (HIGH risk) - Requires manual review
+
+**🛡️ Smart Workflow:**
+1. Initial confirmation (skip with `--force`)
+2. Risk-based recommendations (LOW risk recommended)
+3. Custom category selection with issue counts
+4. Detailed breakdown with navigation
+5. Cancel at any stage
 
 ## 🚀 Quick Start
 
@@ -33,11 +65,19 @@ sentinel analyze --output=html --output-dir=reports/
 
 ## 🔧 Features
 
+### 🎯 **Categorized Auto-Fix System** *(NEW in v1.0.2)*
+- **Risk-Based Auto-Fixing**: Choose your comfort level with LOW/MEDIUM/HIGH risk categories
+- **Interactive Default Mode**: Simple yes/no workflow with smart recommendations
+- **Advanced Interactive Mode**: Detailed category breakdowns and custom selections
+- **Dry-Run Preview**: See exactly what changes will be made before applying
+- **Force Mode**: Skip confirmations for CI/CD integration
+
+### 🔍 **Analysis Engine**
 - **Multi-Tool Integration**: PHP_CodeSniffer, Psalm, PhpMetrics, Custom Duplicate Detection
 - **Intelligent Reporting**: HTML reports with detailed analysis and metrics
 - **Zero Configuration**: Works out of the box with sensible defaults
-- **Extensible**: Custom rules and configuration support
 - **Performance Optimized**: Fast analysis with caching support
+- **Extensible**: Custom rules and configuration support
 
 ## 📖 Documentation
 
