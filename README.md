@@ -1,8 +1,8 @@
 # Sentinel AI
 
-[![Packagist Version](https://img.shields.io/packagist/v/abdulbaquee/sentinel-ai)](https://packagist.org/packages/abdulbaquee/sentinel-ai)
-[![Packagist Downloads](https://img.shields.io/packagist/dt/abdulbaquee/sentinel-ai)](https://packagist.org/packages/abdulbaquee/sentinel-ai)
-[![GitHub Tests](https://img.shields.io/github/actions/workflow/status/abdulbaquee/sentinel-ai/tests.yml?branch=main&label=tests)](https://github.com/abdulbaquee/sentinel-ai/actions)
+[![PHP Version](https://img.shields.io/badge/php-8.2%2B-blue.svg)](https://php.net)
+[![Release](https://img.shields.io/github/v/release/abdulbaquee/sentinel-ai)](https://github.com/abdulbaquee/sentinel-ai/releases)
+[![Tests](https://img.shields.io/github/actions/workflow/status/abdulbaquee/sentinel-ai/tests.yml?branch=main&label=tests)](https://github.com/abdulbaquee/sentinel-ai/actions)
 [![License](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
 **Sentinel AI** is an intelligent AI-powered code review tool designed specifically for PHP projects. It provides automated analysis and insights to help developers maintain high code quality and security standards.
