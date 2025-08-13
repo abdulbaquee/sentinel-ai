@@ -67,7 +67,7 @@ jobs:
         php bin/sentinel --help
         
         # Test analysis on our own code
-        php bin/sentinel analyze src/ --output=json --timeout=60
+        php bin/sentinel analyze src/ --timeout=60
         
         # Test categorized auto-fix (dry run)
         php bin/sentinel autofix src/Version.php --dry-run --force
