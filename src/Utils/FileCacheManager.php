@@ -76,6 +76,14 @@ class FileCacheManager
     }
 
     /**
+     * Get the cache directory path
+     */
+    public function getCacheDir(): string
+    {
+        return $this->cacheDir;
+    }
+
+    /**
      * Store analysis results in cache
      */
     public function storeResults(string $tool, string $path, array $results): void
@@ -169,22 +177,30 @@ class FileCacheManager
      */
     public function getChangedFiles(string $path): array
     {
+        // Try to find any cached results for this path
+        $tools = ['phpcs', 'psalm', 'phpmetrics', 'phpcpd'];
+        $cachedResults = null;
+
+        foreach ($tools as $tool) {
+            $cachedResults = $this->getCachedResults($tool, $path);
+            if ($cachedResults !== null) {
+                break;
+            }
+        }
+
+        if ($cachedResults === null) {
+            return [];
+        }
+
         /** @var array<string, string> $currentHashes */
         $currentHashes = $this->getCurrentFileHashes($path);
         /** @var array<string, string> $cachedHashes */
-        $cachedHashes = $this->getCachedFileHashes($path);
+        $cachedHashes = $cachedResults['file_hashes'] ?? [];
 
         $changedFiles = [];
 
         foreach ($currentHashes as $file => $hash) {
             if (!isset($cachedHashes[$file]) || $cachedHashes[$file] !== $hash) {
-                $changedFiles[] = $file;
-            }
-        }
-
-        // Add new files
-        foreach ($currentHashes as $file => $_hash) {
-            if (!isset($cachedHashes[$file])) {
                 $changedFiles[] = $file;
             }
         }
@@ -288,7 +304,9 @@ class FileCacheManager
 
                 if ($filePath !== false) {
                     $hash = hash_file('sha256', $filePath);
-                    $hashes[$relativePath] = $hash;
+                    // Make the path relative to the project root, not the search directory
+                    $projectRelativePath = $path . '/' . $relativePath;
+                    $hashes[$projectRelativePath] = $hash;
                 }
             }
         }

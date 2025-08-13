@@ -19,6 +19,7 @@ logs/
 
 # PHPUnit cache
 .phpunit.result.cache
+.phpunit.cache/
 
 # PHAR files
 *.phar

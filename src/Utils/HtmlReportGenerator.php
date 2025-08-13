@@ -281,7 +281,11 @@ HTML;
         <section class="section">
             <div class="section-header" onclick="toggleSection('phpmetrics-content')">
                 <h2>
-                    <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21.21 15.89A10 10 0 1 1 8 2.83"></path><path d="M22 12A10 10 0 0 0 12 2v10z"></path></svg>
+                    <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" 
+                        stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M21.21 15.89A10 10 0 1 1 8 2.83"></path>
+                        <path d="M22 12A10 10 0 0 0 12 2v10z"></path>
+                    </svg>
                     Code Complexity Analysis
                 </h2>
                 <div>
@@ -317,8 +321,9 @@ HTML;
         $duplicatesHtml = '';
         /** @psalm-suppress RiskyTruthyFalsyComparison */
         if (!empty($duplicates)) {
-            $duplicatesHtml = '<input type="text" class="search-box" onkeyup="filterTable(\'phpcpd-table\', this.value)" ' .
-                             'placeholder="Filter duplicates by file...">';
+                        $duplicatesHtml = '<input type="text" class="search-box" ' .
+                'onkeyup="filterTable(\'phpcpd-table\', this.value)" ' .
+                'placeholder="Filter duplicates by file...">';
             $duplicatesHtml .= '<table id="phpcpd-table"><thead><tr><th>Duplication</th><th>File A</th>' .
                               '<th>File B</th></tr></thead><tbody>';
             /** @psalm-suppress MixedAssignment */
@@ -337,7 +342,13 @@ HTML;
         <section class="section">
             <div class="section-header" onclick="toggleSection('phpcpd-content')">
                 <h2>
-                    <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 18 0a9 9 0 0 0-18 0Z"></path><path d="M8 8.5a.5.5 0 1 0-1 0a.5.5 0 0 0 1 0Z"></path><path d="M17 8.5a.5.5 0 1 0-1 0a.5.5 0 0 0 1 0Z"></path><path d="M12 16h.01"></path></svg>
+                    <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" 
+                        stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M3 12a9 9 0 1 0 18 0a9 9 0 0 0-18 0Z"></path>
+                        <path d="M8 8.5a.5.5 0 1 0-1 0a.5.5 0 0 0 1 0Z"></path>
+                        <path d="M17 8.5a.5.5 0 1 0-1 0a.5.5 0 0 0 1 0Z"></path>
+                        <path d="M12 16h.01"></path>
+                    </svg>
                     Duplicate Code Detection
                 </h2>
                 <div>
