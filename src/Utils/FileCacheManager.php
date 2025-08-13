@@ -106,6 +106,9 @@ class FileCacheManager
             throw new RuntimeException("Failed to write cache file: {$cacheFile}");
         }
 
+        // Also store file hashes in the dedicated file hashes storage
+        $this->storeFileHashes($path, $data['file_hashes']);
+
         $this->updateMetadata($tool, $path, $cacheKey);
     }
 
@@ -177,25 +180,16 @@ class FileCacheManager
      */
     public function getChangedFiles(string $path): array
     {
-        // Try to find any cached results for this path
-        $tools = ['phpcs', 'psalm', 'phpmetrics', 'phpcpd'];
-        $cachedResults = null;
-
-        foreach ($tools as $tool) {
-            $cachedResults = $this->getCachedResults($tool, $path);
-            if ($cachedResults !== null) {
-                break;
-            }
-        }
-
-        if ($cachedResults === null) {
+        // Get cached file hashes from the dedicated file hashes storage
+        $cachedHashes = $this->getCachedFileHashes($path);
+        
+        // If no cached hashes exist for this path, return empty array
+        if (empty($cachedHashes)) {
             return [];
         }
 
         /** @var array<string, string> $currentHashes */
         $currentHashes = $this->getCurrentFileHashes($path);
-        /** @var array<string, string> $cachedHashes */
-        $cachedHashes = $cachedResults['file_hashes'] ?? [];
 
         $changedFiles = [];
 
@@ -340,6 +334,31 @@ class FileCacheManager
 
         /** @var array<string, array<string, string>> $data */
         return $data[$path] ?? [];
+    }
+
+    /**
+     * Store file hashes for the given path
+     */
+    private function storeFileHashes(string $path, array $fileHashes): void
+    {
+        $data = [];
+
+        if (file_exists($this->fileHashesFile)) {
+            $content = file_get_contents($this->fileHashesFile);
+            if ($content !== false) {
+                /** @var array<string, mixed>|null $decodedData */
+                $decodedData = json_decode($content, true);
+                $data = $decodedData ?? [];
+            }
+        }
+
+        $data[$path] = $fileHashes;
+
+        /** @var string $jsonData */
+        $jsonData = json_encode($data, JSON_PRETTY_PRINT);
+        if (file_put_contents($this->fileHashesFile, $jsonData) === false) {
+            throw new RuntimeException("Failed to write file hashes: {$this->fileHashesFile}");
+        }
     }
 
     /**
