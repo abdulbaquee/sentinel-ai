@@ -21,6 +21,7 @@
             "Sentinel\\": "src/"
         }
     },
+    "license": "MIT",
     "config": {
         "sort-packages": true
     },
