@@ -7,6 +7,7 @@ use Symfony\Component\Process\Process;
 class PsalmRunner extends BaseRunner
 {
     // Property inherited from ProjectRootTrait via BaseRunner
+    protected string $projectRoot;
 
     public function __construct(string $projectRoot)
     {

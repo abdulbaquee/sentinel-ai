@@ -10,7 +10,7 @@ class IssueCategorizerService
     /**
      * Issue categories with risk levels and patterns
      */
-    private const AUTOFIX_CATEGORIES = [
+    private const array AUTOFIX_CATEGORIES = [
         'formatting' => [
             'label' => 'Code Formatting & Spacing',
             'risk' => 'low',
@@ -113,14 +113,15 @@ class IssueCategorizerService
         ];
 
         foreach ($issues as $issue) {
-            $source = $issue['source'] ?? '';
+            /** @var array<string, mixed> $issue */
+            $source = (string) ($issue['source'] ?? '');
             $categorized_issue = false;
 
             foreach (self::AUTOFIX_CATEGORIES as $categoryKey => $categoryData) {
                 if ($this->matchesPattern($source, $categoryData['patterns'])) {
                     $categorized[$categoryKey]['issues'][] = $issue;
                     $categorized[$categoryKey]['total_count']++;
-                    if ($issue['fixable'] ?? false) {
+                    if ((bool) ($issue['fixable'] ?? false)) {
                         $categorized[$categoryKey]['fixable_count']++;
                     }
                     $categorized_issue = true;
@@ -132,7 +133,7 @@ class IssueCategorizerService
             if (!$categorized_issue) {
                 $categorized['uncategorized']['issues'][] = $issue;
                 $categorized['uncategorized']['total_count']++;
-                if ($issue['fixable'] ?? false) {
+                if ((bool) ($issue['fixable'] ?? false)) {
                     $categorized['uncategorized']['fixable_count']++;
                 }
             }
@@ -157,8 +158,9 @@ class IssueCategorizerService
         $fixable = [];
 
         foreach ($categorizedIssues as $categoryKey => $categoryData) {
-            $fixable[$categoryKey] = array_filter($categoryData['issues'], function ($issue) {
-                return $issue['fixable'] ?? false;
+            /** @var array<string, mixed> $categoryData */
+            $fixable[$categoryKey] = array_filter($categoryData['issues'], function (array $issue) {
+                return (bool) ($issue['fixable'] ?? false);
             });
         }
 
@@ -191,8 +193,9 @@ class IssueCategorizerService
 
         $filtered = [];
 
-        foreach ($categorizedIssues as $categoryKey => $categoryData) {
-            $categoryRisk = $riskLevels[$categoryData['risk']] ?? 3;
+        foreach ($categorizedIssues as $_categoryKey => $categoryData) {
+            /** @var array<string, mixed> $categoryData */
+            $categoryRisk = $riskLevels[(string) ($categoryData['risk'] ?? 'high')] ?? 3;
             if ($categoryRisk <= $maxRisk) {
                 $filtered = array_merge($filtered, $categoryData['issues']);
             }
@@ -207,7 +210,8 @@ class IssueCategorizerService
     private function matchesPattern(string $source, array $patterns): bool
     {
         foreach ($patterns as $pattern) {
-            if (fnmatch($pattern, $source)) {
+            /** @var string $pattern */
+            if (fnmatch((string) $pattern, $source)) {
                 return true;
             }
         }
@@ -227,11 +231,12 @@ class IssueCategorizerService
         ];
 
         foreach ($categorizedIssues as $categoryData) {
-            $risk = $categoryData['risk'];
-            $stats['total_issues'] += $categoryData['total_count'];
-            $stats['total_fixable'] += $categoryData['fixable_count'];
-            $stats['by_risk'][$risk] += $categoryData['total_count'];
-            $stats['by_risk_fixable'][$risk] += $categoryData['fixable_count'];
+            /** @var array<string, mixed> $categoryData */
+            $risk = (string) ($categoryData['risk'] ?? 'high');
+            $stats['total_issues'] += (int) ($categoryData['total_count'] ?? 0);
+            $stats['total_fixable'] += (int) ($categoryData['fixable_count'] ?? 0);
+            $stats['by_risk'][$risk] += (int) ($categoryData['total_count'] ?? 0);
+            $stats['by_risk_fixable'][$risk] += (int) ($categoryData['fixable_count'] ?? 0);
         }
 
         return $stats;

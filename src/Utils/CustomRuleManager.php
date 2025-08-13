@@ -8,8 +8,8 @@ use Symfony\Component\Finder\Finder;
 
 class CustomRuleManager
 {
-    private const CUSTOM_RULES_FILE = '.sentinel/custom-rules.json';
-    private const CUSTOM_RULES_DIR = '.sentinel/rules';
+    private const string CUSTOM_RULES_FILE = '.sentinel/custom-rules.json';
+    private const string CUSTOM_RULES_DIR = '.sentinel/rules';
 
     private string $projectRoot;
     private string $rulesFile;
@@ -35,8 +35,8 @@ class CustomRuleManager
         if (file_exists($this->rulesFile)) {
             $content = file_get_contents($this->rulesFile);
             if ($content !== false) {
+                /** @var array<string, mixed>|null $data */
                 $data = json_decode($content, true);
-                /** @var array<string, mixed> $data */
                 if (json_last_error() === JSON_ERROR_NONE && is_array($data)) {
                     $rules = array_merge($rules, $data);
                 }
@@ -51,8 +51,8 @@ class CustomRuleManager
             foreach ($finder as $file) {
                 $content = file_get_contents($file->getRealPath());
                 if ($content !== false) {
+                    /** @var array<string, mixed>|null $data */
                     $data = json_decode($content, true);
-                    /** @var array<string, mixed> $data */
                     if (json_last_error() === JSON_ERROR_NONE && is_array($data)) {
                         $rules = array_merge($rules, $data);
                     }
@@ -93,14 +93,14 @@ class CustomRuleManager
                 continue;
             }
 
-            $ruleType = $rule['type'] ?? 'pattern';
+            $ruleType = (string) ($rule['type'] ?? 'pattern');
             $ruleIssues = match ($ruleType) {
-                'regex' => $this->applyRegexRule($rule, $content, $filePath, $ruleName),
-                'function' => $this->applyFunctionRule($rule, $content, $filePath, $ruleName),
-                'class' => $this->applyClassRule($rule, $content, $filePath, $ruleName),
-                'method' => $this->applyMethodRule($rule, $content, $filePath, $ruleName),
-                'variable' => $this->applyVariableRule($rule, $content, $filePath, $ruleName),
-                'constant' => $this->applyConstantRule($rule, $content, $filePath, $ruleName),
+                'regex' => $this->applyRegexRule($rule, $content, $filePath, (string) $ruleName),
+                'function' => $this->applyFunctionRule($rule, $content, $filePath, (string) $ruleName),
+                'class' => $this->applyClassRule($rule, $content, $filePath, (string) $ruleName),
+                'method' => $this->applyMethodRule($rule, $content, $filePath, (string) $ruleName),
+                'variable' => $this->applyVariableRule($rule, $content, $filePath, (string) $ruleName),
+                'constant' => $this->applyConstantRule($rule, $content, $filePath, (string) $ruleName),
                 default => [],
             };
 
@@ -121,10 +121,9 @@ class CustomRuleManager
             return $issues;
         }
 
-        /** @var string $pattern */
         $pattern = $rule['pattern'];
 
-        $result = preg_match_all($pattern, $content, $matches, PREG_OFFSET_CAPTURE);
+        $result = preg_match_all((string) $pattern, $content, $matches, PREG_OFFSET_CAPTURE);
         if ($result !== false && $result > 0) {
             foreach ($matches[0] as $match) {
                 $lineNumber = $this->findLineNumberFromOffset($content, (int) $match[1]);
@@ -155,7 +154,6 @@ class CustomRuleManager
             return $issues;
         }
 
-        /** @var string $functionName */
         $functionName = $rule['pattern'];
 
         // Look for function calls
@@ -191,7 +189,6 @@ class CustomRuleManager
             return $issues;
         }
 
-        /** @var string $className */
         $className = $rule['pattern'];
 
         // Look for class usage (new, extends, implements, instanceof)
@@ -227,7 +224,6 @@ class CustomRuleManager
             return $issues;
         }
 
-        /** @var string $methodName */
         $methodName = $rule['pattern'];
 
         // Look for method calls
@@ -263,7 +259,6 @@ class CustomRuleManager
             return $issues;
         }
 
-        /** @var string $variableName */
         $variableName = $rule['pattern'];
 
         // Look for variable usage
@@ -299,7 +294,6 @@ class CustomRuleManager
             return $issues;
         }
 
-        /** @var string $constantName */
         $constantName = $rule['pattern'];
 
         // Look for constant usage

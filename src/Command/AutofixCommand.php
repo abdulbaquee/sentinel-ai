@@ -21,9 +21,9 @@ use Symfony\Component\Process\Process;
 )]
 class AutofixCommand extends BaseCommand
 {
-    private const PHPCBF_VIOLATIONS_FIXED_EXIT_CODE = 1;
-    private const PHPCBF_NO_VIOLATIONS_EXIT_CODE = 0;
-    private const PHPCBF_VIOLATIONS_FOUND_EXIT_CODE = 2;
+    private const int PHPCBF_VIOLATIONS_FIXED_EXIT_CODE = 1;
+    private const int PHPCBF_NO_VIOLATIONS_EXIT_CODE = 0;
+    private const int PHPCBF_VIOLATIONS_FOUND_EXIT_CODE = 2;
 
     protected function configure(): void
     {
@@ -94,7 +94,7 @@ class AutofixCommand extends BaseCommand
         }
 
         // Handle direct category/risk-level options (non-interactive)
-        if ($categories || $riskLevel) {
+        if (($categories !== null && $categories !== '') || ($riskLevel !== null && $riskLevel !== '')) {
             return $this->handleCategorizedAutofix($input, $output, $realpath, $options, $dryRun, $force);
         }
 
@@ -126,7 +126,7 @@ class AutofixCommand extends BaseCommand
 
         // Parse JSON output
         $cleanJsonOutput = $this->extractFirstJsonObject($output);
-        if (empty(trim($cleanJsonOutput))) {
+        if ($cleanJsonOutput === '' || empty(trim($cleanJsonOutput))) {
             if ($dryRun) {
                 $io->success('No code style issues found that need fixing.');
             } else {
@@ -260,7 +260,6 @@ class AutofixCommand extends BaseCommand
         // Categorize issues
         $categorizerService = new IssueCategorizerService();
         $categorizedIssues = $categorizerService->categorizeIssues($results);
-        $categoryStats = $categorizerService->getSummaryStats($categorizedIssues);
 
         // Step 2: Show selection menu with issue counts
         return $this->showDefaultSelectionMenu($io, $realpath, $options, $dryRun, $force, $categorizedIssues);
@@ -281,9 +280,10 @@ class AutofixCommand extends BaseCommand
         $lowRiskCount = 0;
         $mediumRiskCount = 0;
 
-        foreach ($categorizedIssues as $categoryName => $categoryData) {
-            $fixableCount = $categoryData['fixable_count'] ?? 0;
-            $risk = $categoryData['risk'] ?? '';
+        foreach ($categorizedIssues as $_categoryName => $categoryData) {
+            /** @var array<string, mixed> $categoryData */
+            $fixableCount = (int) ($categoryData['fixable_count'] ?? 0);
+            $risk = (string) ($categoryData['risk'] ?? '');
 
             if ($risk === 'low') {
                 $lowRiskCount += $fixableCount;
@@ -296,9 +296,10 @@ class AutofixCommand extends BaseCommand
 
         // Calculate total fixable issues across all categories
         $totalFixableIssues = 0;
-        foreach ($categorizedIssues as $category => $issues) {
-            $fixableCount = count(array_filter($issues, function ($issue) {
-                return $issue['fixable'] ?? false;
+        foreach ($categorizedIssues as $_category => $issues) {
+            /** @var array<int, array<string, mixed>> $issues */
+            $fixableCount = count(array_filter($issues, function (array $issue) {
+                return (bool) ($issue['fixable'] ?? false);
             }));
             $totalFixableIssues += $fixableCount;
         }
@@ -513,9 +514,9 @@ class AutofixCommand extends BaseCommand
                 $io->info('Auto-fix cancelled by user.');
                 return Command::SUCCESS;
             }
-        } elseif ($categories) {
+        } elseif ($categories !== null && $categories !== '') {
             $selectedCategories = array_map('trim', explode(',', $categories));
-        } elseif ($riskLevel) {
+        } elseif ($riskLevel !== null && $riskLevel !== '') {
             $selectedCategories = $this->getCategoriesByRiskLevel($categorizedIssues, $riskLevel);
         }
 
@@ -552,8 +553,9 @@ class AutofixCommand extends BaseCommand
 
         $selectedCategories = [];
         foreach ($categorizedIssues as $categoryKey => $categoryData) {
-            $categoryRisk = $riskLevels[$categoryData['risk']] ?? 3;
-            if ($categoryRisk <= $maxRisk && $categoryData['fixable_count'] > 0) {
+            /** @var array<string, mixed> $categoryData */
+            $categoryRisk = $riskLevels[(string) ($categoryData['risk'] ?? 'high')] ?? 3;
+            if ($categoryRisk <= $maxRisk && (int) ($categoryData['fixable_count'] ?? 0) > 0) {
                 $selectedCategories[] = $categoryKey;
             }
         }
@@ -592,7 +594,7 @@ class AutofixCommand extends BaseCommand
         // Extract sniff codes from sources (remove message codes)
         // Convert "PSR2.Classes.ClassDeclaration.SpaceAfterKeyword" to "PSR2.Classes.ClassDeclaration"
         if (!empty($sources)) {
-            $sniffCodes = array_unique(array_map(function ($source) {
+            $sniffCodes = array_unique(array_map(function (string $source) {
                 $parts = explode('.', $source);
                 if (count($parts) >= 3) {
                     return implode('.', array_slice($parts, 0, 3));
@@ -600,6 +602,7 @@ class AutofixCommand extends BaseCommand
                 return $source;
             }, $sources));
 
+            /** @var array<string> $sniffCodes */
             $sniffsFilter = implode(',', $sniffCodes);
             $commandArgs[] = '--sniffs=' . $sniffsFilter;
         }

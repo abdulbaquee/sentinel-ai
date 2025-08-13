@@ -21,7 +21,7 @@ class AnalysisService
     use ProjectRootTrait;
     use InputOptionsTrait;
 
-    private const PSALM_ISSUES_FOUND_EXIT_CODE = 2;
+    private const int PSALM_ISSUES_FOUND_EXIT_CODE = 2;
 
     public function __construct(string $projectRoot)
     {
@@ -503,7 +503,7 @@ class AnalysisService
         $i = 0;
 
         while ($i < count($lines)) {
-            $line = trim($lines[$i]);
+            $line = trim((string) $lines[$i]);
 
             // Look for ERROR: or WARNING: patterns with the complete format
             // Pattern: ERROR: ErrorType - filepath:line:column - message
@@ -604,7 +604,7 @@ class AnalysisService
         // First, collect all consecutive non-empty lines that could be part of this issue
         $issueLines = [];
         while ($i < count($lines)) {
-            $line = trim($lines[$i]);
+            $line = trim((string) $lines[$i]);
 
             // Stop if we hit another ERROR/WARNING or an empty line followed by ERROR/WARNING
             if (preg_match('/^(ERROR|WARNING):\s+/', $line)) {
@@ -616,7 +616,7 @@ class AnalysisService
             } elseif (
                 empty($line) &&
                 isset($lines[$i + 1]) &&
-                preg_match('/^(ERROR|WARNING):\s+/', trim($lines[$i + 1]))
+                preg_match('/^(ERROR|WARNING):\s+/', trim((string) $lines[$i + 1]))
             ) {
                 break;
             }
@@ -647,7 +647,7 @@ class AnalysisService
 
             // Clean up the message (remove URLs and extra whitespace)
             $message = preg_replace('/\s*\(see https:\/\/psalm\.dev\/\d+\)\s*$/', '', $message);
-            $message = preg_replace('/\s+/', ' ', trim($message ?? ''));
+            $message = preg_replace('/\s+/', ' ', trim((string) $message));
 
             return [
                 'file' => $filePath,
@@ -672,7 +672,7 @@ class AnalysisService
             }
 
             $message = preg_replace('/\s*\(see https:\/\/psalm\.dev\/\d+\)\s*$/', '', $allText);
-            $message = preg_replace('/\s+/', ' ', trim($message ?? ''));
+            $message = preg_replace('/\s+/', ' ', trim((string) $message));
 
             return [
                 'file' => $filePath,
@@ -693,7 +693,7 @@ class AnalysisService
     private function findNextIssueLineIndex(array $lines, int $startIndex): int
     {
         for ($i = $startIndex; $i < count($lines); $i++) {
-            $line = trim($lines[$i]);
+            $line = trim((string) $lines[$i]);
             if (preg_match('/^(ERROR|WARNING):\s+/', $line)) {
                 return $i;
             }
@@ -730,27 +730,24 @@ class AnalysisService
      */
     private function stripAnsiCodes(string $text): string
     {
-        if ($text === null) {
-            return '';
-        }
 
         // Remove ANSI color codes like [0;31m, [0m, [1;31m, etc.
-        $text = preg_replace('/\033\[[0-9;]*m/', '', $text ?? '');
-        $text = preg_replace('/\x1b\[[0-9;]*m/', '', $text ?? '');
+        $text = preg_replace('/\033\[[0-9;]*m/', '', $text);
+        $text = preg_replace('/\x1b\[[0-9;]*m/', '', $text);
 
         // Remove terminal hyperlink escape sequences like ]8;;file://...\
-        $text = preg_replace('/\033]8;;[^\\\\]*\\\\/', '', $text ?? '');
-        $text = preg_replace('/\x1b]8;;[^\\\\]*\\\\/', '', $text ?? '');
+        $text = preg_replace('/\033]8;;[^\\\\]*\\\\/', '', $text);
+        $text = preg_replace('/\x1b]8;;[^\\\\]*\\\\/', '', $text);
 
         // Remove any remaining escape sequences
-        $text = preg_replace('/\033\[[0-9;]*[a-zA-Z]/', '', $text ?? '');
-        $text = preg_replace('/\x1b\[[0-9;]*[a-zA-Z]/', '', $text ?? '');
+        $text = preg_replace('/\033\[[0-9;]*[a-zA-Z]/', '', $text);
+        $text = preg_replace('/\x1b\[[0-9;]*[a-zA-Z]/', '', $text);
 
         // Remove square bracket sequences that might be left over
-        $text = preg_replace('/\[[0-9;]*m/', '', $text ?? '');
-        $text = preg_replace('/]8;;[^\\\\]*\\\\/', '', $text ?? '');
+        $text = preg_replace('/\[[0-9;]*m/', '', $text);
+        $text = preg_replace('/]8;;[^\\\\]*\\\\/', '', $text);
 
-        return $text ?? '';
+        return $text;
     }
 
     /**
@@ -781,7 +778,7 @@ class AnalysisService
         $foundComplexity = false;
         $foundFunctions = false;
 
-        foreach ($lines as $lineNum => $line) {
+        foreach ($lines as $line) {
             $line = trim($line);
 
             // Look for complexity metric (should be in the Complexity section)

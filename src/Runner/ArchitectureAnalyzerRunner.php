@@ -284,7 +284,7 @@ class ArchitectureAnalyzerRunner extends BaseRunner
         $maxDepth = 5; // Configurable threshold
 
         /** @var array<string, array<string>> $dependencyGraph */
-        foreach ($dependencyGraph as $className => $dependencies) {
+        foreach ($dependencyGraph as $className => $_dependencies) {
             // @phpcs:ignore UnusedForeachValue - only className is needed for depth calculation
             $depth = $this->calculateInheritanceDepth($className, $dependencyGraph);
             if ($depth > $maxDepth) {

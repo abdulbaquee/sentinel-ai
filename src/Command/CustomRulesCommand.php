@@ -343,7 +343,6 @@ class CustomRulesCommand extends BaseCommand
             }
 
             // Handle both new format (with rule name as key) and old format (with name in rule)
-            /** @var string $actualRuleName */
             if (is_string($ruleName) && !is_numeric($ruleName)) {
                 // New format: rule name is the key
                 $actualRuleName = $ruleName;
