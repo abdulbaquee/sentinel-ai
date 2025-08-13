@@ -1,44 +1,40 @@
-# Sentinel AI v1.0.0
+# Sentinel AI v1.0.0 - Initial Production Release
 
-## 🎉 Production Ready Release
+## 🎉 Initial Production Release
 
-This release marks the production readiness of Sentinel AI with comprehensive improvements and documentation.
+This is the first production release of Sentinel AI, marking the debut of our intelligent AI-powered code review system for PHP projects.
 
 ## ✨ What's New
 
-### 🧪 Test Infrastructure
-- Added PHPUnit configuration for proper test execution
-- Fixed test failures and improved test reliability
-- Enhanced test coverage and maintainability
+### 🚀 Core Features
+- **Multi-Tool Integration**: Combines PHP_CodeSniffer, Psalm, PhpMetrics, and custom duplicate detection
+- **Real-time Analysis**: Instant feedback on code quality issues
+- **Configurable Standards**: Support for PSR12, PSR2, Squiz, PEAR, Zend, MySource, and custom standards
+- **Project-wide Scanning**: Analyze entire projects or specific directories
 
-### 🎨 Code Quality
-- Fixed all PSR-12 code style violations
-- Resolved line length warnings in HTML generation
-- Improved code formatting and readability
+### 🔒 Security & Quality
+- **Static Analysis**: Detect type errors, security vulnerabilities, and code quality issues
+- **Complexity Metrics**: Measure cyclomatic complexity and maintainability
+- **Duplicate Detection**: Find and eliminate code duplication with configurable sensitivity
+- **Best Practices**: Ensure adherence to PHP coding standards and industry best practices
 
-### 🔧 Technical Improvements
-- Enhanced FileCacheManager with getCacheDir() method
-- Improved cache invalidation logic
-- Better file path handling for cross-platform compatibility
+### ⚡ Performance & Flexibility
+- **Configurable Timeouts**: Control analysis duration for different project sizes
+- **Selective Analysis**: Ignore specific directories and file patterns
+- **Verbosity Control**: Adjust output detail from quiet to debug mode
+- **Cross-Platform**: Works on macOS, Linux, and Windows
 
-### 📚 Documentation
-- Comprehensive production deployment guide
-- Detailed production readiness checklist
-- CI/CD integration examples (GitHub Actions, GitLab CI, Jenkins)
-- Troubleshooting and performance optimization guides
-
-### 🚀 Production Features
-- Reliable PHAR build system (93.42MB)
-- Incremental analysis caching
-- Auto-fix code style functionality
-- HTML report generation
-- Multi-tool integration (PHP_CodeSniffer, Psalm, PhpMetrics, PHPCpd)
+### 🛠️ Developer Experience
+- **Global Installation**: Install once, use anywhere on your system
+- **Simple Commands**: Intuitive CLI interface with helpful options
+- **Rich Output**: Color-coded results with detailed error reporting
+- **Integration Ready**: Perfect for CI/CD pipelines and development workflows
 
 ## 📋 System Requirements
 
 - **PHP**: 8.2 or higher
-- **Memory**: Minimum 256MB RAM (recommended 512MB+)
-- **Disk Space**: ~100MB for installation + cache space
+- **Memory**: Minimum 128MB RAM (recommended 256MB+)
+- **Disk Space**: ~100MB for installation
 - **Extensions**: PHAR (built-in with PHP 5.3+)
 
 ## 🛠️ Installation
@@ -54,6 +50,15 @@ curl -L https://github.com/abdulbaquee/sentinel-ai/releases/download/v1.0.0/sent
 chmod +x /usr/local/bin/sentinel
 ```
 
+### Local Development
+```bash
+git clone https://github.com/abdulbaquee/sentinel-ai.git
+cd sentinel-ai
+composer install
+composer build
+./sentinel.phar analyze src
+```
+
 ## 🎯 Quick Start
 
 ```bash
@@ -65,6 +70,9 @@ sentinel autofix src --standard=PSR12
 
 # Generate HTML report
 sentinel analyze . --html-report
+
+# Check available commands
+sentinel list
 ```
 
 ## 📊 Quality Metrics
@@ -73,18 +81,67 @@ sentinel analyze . --html-report
 - **Code Quality**: PSR-12 compliant
 - **Static Analysis**: 61 minor issues (non-critical)
 - **Performance**: Optimized for production workloads
+- **PHAR Size**: 93.42MB (includes all dependencies)
+
+## 🔧 Available Commands
+
+- **`analyze`**: Comprehensive code analysis with multiple tools
+- **`autofix`**: Automatically fix code style issues
+- **`cache`**: Manage incremental analysis cache
+- **`custom-rules`**: Manage custom analysis rules
+
+## 🎨 Supported Standards
+
+- **PSR-12**: PHP Standards Recommendations 12
+- **PSR-2**: PHP Standards Recommendations 2
+- **Squiz**: Squiz coding standards
+- **PEAR**: PEAR coding standards
+- **Zend**: Zend Framework coding standards
+- **MySource**: MySource coding standards
+- **Custom**: Define your own coding standards
+
+## 🔍 Analysis Tools
+
+- **PHP_CodeSniffer**: Code style and quality analysis
+- **Psalm**: Static analysis and type checking
+- **PhpMetrics**: Code complexity and maintainability metrics
+- **PHPCpd**: Duplicate code detection
+- **Custom Rules**: User-defined analysis patterns
+
+## 📚 Documentation
+
+- [Full Documentation](README.md)
+- [Installation Guide](docs/GLOBAL_INSTALLATION.md)
+- [PHAR Quick Reference](docs/PHAR_QUICK_REFERENCE.md)
+- [PHP Settings for PHAR](docs/PHP_SETTINGS_PHAR.md)
 
 ## 🔗 Links
 
-- [Production Deployment Guide](docs/PRODUCTION_DEPLOYMENT.md)
-- [Production Checklist](docs/PRODUCTION_CHECKLIST.md)
-- [Full Documentation](README.md)
 - [GitHub Repository](https://github.com/abdulbaquee/sentinel-ai)
+- [Issues & Bug Reports](https://github.com/abdulbaquee/sentinel-ai/issues)
+- [Feature Requests](https://github.com/abdulbaquee/sentinel-ai/issues)
 
 ## 🐛 Bug Reports & Feature Requests
 
 Please use the [GitHub Issues](https://github.com/abdulbaquee/sentinel-ai/issues) page to report bugs or request new features.
 
+## 🤝 Contributing
+
+We welcome contributions! Please see our [Contributing Guide](CONTRIBUTING.md) for details.
+
+## 📄 License
+
+This project is licensed under the MIT License - see the [LICENSE](LICENSE) file for details.
+
 ---
 
-**Note**: This is the first production-ready release of Sentinel AI. The tool is now ready for enterprise deployment and CI/CD integration.
+**Note**: This is the initial production release of Sentinel AI. The tool is ready for enterprise deployment and CI/CD integration. We're excited to see how it helps improve code quality in your PHP projects!
+
+## 🎊 Release Highlights
+
+- **First Production Release**: Ready for real-world use
+- **Comprehensive Tool Integration**: Multiple analysis tools in one
+- **Professional Quality**: PSR-12 compliant, well-tested
+- **Cross-Platform**: Works on all major operating systems
+- **Developer-Friendly**: Simple installation and usage
+- **CI/CD Ready**: Perfect for automated workflows
