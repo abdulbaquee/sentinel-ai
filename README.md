@@ -161,6 +161,15 @@ See [CONTRIBUTING.md](CONTRIBUTING.md) for detailed guidelines.
 - **Impact**: No functional impact, cosmetic warnings only during development
 - **Status**: External dependency issue, will be resolved when thecodingmachine/safe releases PHP 8.4 compatibility update
 
+### Static Analysis Limitations
+- **Issue**: Psalm static analysis crashes due to thecodingmachine/safe package deprecation warnings in PHP 8.4
+- **Error**: `Safe\gmdate(): Implicitly marking parameter $timestamp as nullable is deprecated`
+- **Root Cause**: Psalm's error handler treats deprecation warnings as fatal errors during autoload
+- **Impact**: Static analysis step in CI/CD pipeline is temporarily disabled
+- **Workaround**: Manual static analysis can be performed locally with deprecation warnings suppressed
+- **Status**: Temporary - will be re-enabled once vendor dependencies are updated
+- **Timeline**: Fix planned when thecodingmachine/safe package releases PHP 8.4 compatibility update
+
 ## 🌐 Official Website & Planning
 
 - **Website Development**: [sentinel-ai-planning](https://github.com/abdulbaquee/sentinel-ai-planning)

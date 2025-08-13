@@ -1,0 +1,28 @@
+#!/usr/bin/env php
+<?php
+
+// Suppress deprecation warnings before any autoloading happens
+error_reporting(E_ALL & ~E_DEPRECATED & ~E_STRICT);
+
+// Set a custom error handler to catch and suppress deprecation warnings
+set_error_handler(function($severity, $message, $file, $line) {
+    if ($severity === E_DEPRECATED || $severity === E_STRICT) {
+        return true; // Suppress the warning
+    }
+    return false; // Let other errors through
+});
+
+// Include the vendor autoloader
+require_once __DIR__ . '/../vendor/autoload.php';
+
+// Run Psalm with the provided arguments
+$args = array_slice($argv, 1);
+$psalmArgs = implode(' ', array_map('escapeshellarg', $args));
+
+// Execute Psalm
+passthru("vendor/bin/psalm $psalmArgs", $exitCode);
+
+// Restore original error handler
+restore_error_handler();
+
+exit($exitCode);
