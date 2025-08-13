@@ -394,7 +394,11 @@ class AnalysisService
         $errorOutput = $process->getErrorOutput();
 
         // Check for deprecation warning crash (thecodingmachine/safe package compatibility issue)
-        if (!$process->isSuccessful() && strpos($errorOutput, 'thecodingmachine/safe') !== false && strpos($errorOutput, 'deprecated') !== false) {
+        if (
+            !$process->isSuccessful()
+            && strpos($errorOutput, 'thecodingmachine/safe') !== false
+            && strpos($errorOutput, 'deprecated') !== false
+        ) {
             $io->warning([
                 'Psalm analysis skipped due to dependency compatibility issue',
                 '',

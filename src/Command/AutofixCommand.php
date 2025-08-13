@@ -326,7 +326,15 @@ class AutofixCommand extends BaseCommand
                 return $this->applyRiskLevelFixes($io, $realpath, $options, $dryRun, $force, 'low', $categorizedIssues);
 
             case 1: // Fix LOW + MEDIUM risk
-                return $this->applyRiskLevelFixes($io, $realpath, $options, $dryRun, $force, 'medium', $categorizedIssues);
+                return $this->applyRiskLevelFixes(
+                    $io,
+                    $realpath,
+                    $options,
+                    $dryRun,
+                    $force,
+                    'medium',
+                    $categorizedIssues
+                );
 
             case 2: // Custom category selection
                 $interactiveHandler = new InteractiveAutofixHandler();
@@ -335,12 +343,27 @@ class AutofixCommand extends BaseCommand
                     $io->text('No categories selected. Auto-fix cancelled.');
                     return Command::SUCCESS;
                 }
-                return $this->applyCategoryFixes($io, $realpath, $options, $dryRun, $force, $selectedCategories, $categorizedIssues);
+                return $this->applyCategoryFixes(
+                    $io,
+                    $realpath,
+                    $options,
+                    $dryRun,
+                    $force,
+                    $selectedCategories,
+                    $categorizedIssues
+                );
 
             case 3: // Show detailed breakdown
                 $this->showDetailedBreakdown($io, $categorizedIssues);
                 // Return to menu after showing breakdown
-                return $this->showDefaultSelectionMenu($io, $realpath, $options, $dryRun, $force, $categorizedIssues);
+                return $this->showDefaultSelectionMenu(
+                    $io,
+                    $realpath,
+                    $options,
+                    $dryRun,
+                    $force,
+                    $categorizedIssues
+                );
 
             case 4: // Cancel
             default:
