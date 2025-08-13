@@ -44,13 +44,15 @@ sentinel --version
 
 #### Linux/macOS
 ```bash
-# Download the latest release
+# Download the latest release (after creating a GitHub release)
 curl -L https://github.com/abdulbaquee/sentinel-ai/releases/latest/download/sentinel.phar -o /usr/local/bin/sentinel
 chmod +x /usr/local/bin/sentinel
 
 # Verify installation
 sentinel --version
 ```
+
+**Note**: If the download URL returns "not found", you need to create a GitHub release first. See the [Release Process](#release-process) section below.
 
 #### Windows
 ```cmd
@@ -449,6 +451,42 @@ tar -xzf sentinel-cache-backup-20250101.tar.gz -C /
 # Reinstall Sentinel AI if needed
 curl -sSL https://raw.githubusercontent.com/abdulbaquee/sentinel-ai/main/install.sh | bash
 ```
+
+## Release Process
+
+### Creating a GitHub Release
+
+Before users can download the PHAR file, you need to create a GitHub release:
+
+1. **Build the PHAR file**:
+   ```bash
+   composer build
+   ```
+
+2. **Run the release script**:
+   ```bash
+   ./scripts/create-release.sh
+   ```
+
+3. **Create the GitHub release**:
+   - Go to: https://github.com/abdulbaquee/sentinel-ai/releases
+   - Click "Edit" on the created tag
+   - Copy the release notes from the generated file
+   - Upload the `sentinel.phar` file as an attachment
+   - Mark as "Latest release"
+   - Publish the release
+
+4. **Verify the download URL**:
+   ```bash
+   curl -I https://github.com/abdulbaquee/sentinel-ai/releases/latest/download/sentinel.phar
+   ```
+
+### Release URLs
+
+After creating a release, these URLs will be available:
+
+- **Latest release**: `https://github.com/abdulbaquee/sentinel-ai/releases/latest/download/sentinel.phar`
+- **Specific version**: `https://github.com/abdulbaquee/sentinel-ai/releases/download/v1.0.0/sentinel.phar`
 
 ## Support and Maintenance
 
