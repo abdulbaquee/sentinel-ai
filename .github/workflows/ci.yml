@@ -169,12 +169,16 @@ jobs:
             echo "Using local Box (Windows)..."
             echo "Setting up Windows-specific Box environment..."
 
-            # For Windows, use more aggressive bypass of composer checks
+            # Ensure we're using Git Bash for better compatibility
+            echo "Current shell: $0"
+            echo "Path separator handling: Using forward slashes for Box"
+
+            # For Windows, use more aggressive bypass of composer checks with no compression
             if ! BOX_ALLOW_XDEBUG=1 php -d phar.readonly=0 vendor/bin/box.bat compile --config=box.json --no-config; then
               echo "❌ First attempt failed, trying with different approach..."
               if ! BOX_ALLOW_XDEBUG=1 php -d phar.readonly=0 vendor/bin/box.bat compile --config=box.json --dev --allow-composer-check-failure; then
                 echo "❌ Second attempt failed, trying minimal config..."
-                # Create a minimal box config for Windows
+                # Create a Windows-optimized box config
                 cat > box-minimal.json << 'EOF'
           {
             "main": "bin/sentinel",
@@ -182,7 +186,10 @@ jobs:
             "files": ["LICENSE"],
             "exclude-composer-files": false,
             "output": "sentinel.phar",
-            "compression": "GZ",
+            "compression": "NONE",
+            "compactors": ["KevinGH\\Box\\Compactor\\Php"],
+            "shebang": "#!/usr/bin/env php",
+            "chmod": "0755",
             "check-requirements": false,
             "force-autodiscovery": false
           }
