@@ -31,6 +31,19 @@ class ProcessBuilder
      */
     public static function validateBinary(string $binaryPath, string $toolName): void
     {
+        // Check if we're dealing with a PHAR binary
+        if (str_starts_with($binaryPath, 'phar://')) {
+            // For PHAR binaries, just check if the file exists
+            if (!is_file($binaryPath)) {
+                throw new RuntimeException(
+                    "{$toolName} binary not found at path: {$binaryPath}. "
+                    . 'Please ensure dependencies are installed: composer install'
+                );
+            }
+            return;
+        }
+        
+        // For regular files, check both existence and executability
         if (!is_file($binaryPath) || !is_executable($binaryPath)) {
             throw new RuntimeException(
                 "{$toolName} binary not found or not executable at path: {$binaryPath}. "

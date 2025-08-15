@@ -20,19 +20,21 @@ class PhpcsRunner extends BaseRunner
 
         $this->validateBinary($phpcsPath, 'PHP_CodeSniffer');
 
-        $processArgs = [
-            $phpcsPath,
+        $baseArgs = [
             '--standard=' . $standard,
             '--report=json',
             '--no-colors'
         ];
 
         // Add analysis paths
-        $this->addAnalysisPathsToArgs($processArgs, $path);
+        $this->addAnalysisPathsToArgs($baseArgs, $path);
 
         if ($ignore !== null && $ignore !== '') {
-            $processArgs[] = '--ignore=' . $ignore;
+            $baseArgs[] = '--ignore=' . $ignore;
         }
+
+        // Build process arguments handling PHAR binaries
+        $processArgs = $this->buildProcessArgs($phpcsPath, $baseArgs);
 
         $process = $this->createProcess($processArgs, $timeout);
         $process->setWorkingDirectory($this->projectRoot);

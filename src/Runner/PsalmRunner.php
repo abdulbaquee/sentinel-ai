@@ -22,15 +22,20 @@ class PsalmRunner extends BaseRunner
         $this->validateBinary($psalmPath, 'Psalm');
         $this->validateConfigFile($configPath, 'Psalm');
 
-        $processArgs = [
-            $psalmPath,
+        // Extract config file if it's inside PHAR (for temp binary execution)
+        $actualConfigPath = $this->extractConfigIfNeeded($configPath);
+
+        $baseArgs = [
             '--no-progress',
             '--no-cache',
-            '--config=' . $configPath
+            '--config=' . $actualConfigPath
         ];
 
         // Add analysis paths
-        $this->addAnalysisPathsToArgs($processArgs, $path);
+        $this->addAnalysisPathsToArgs($baseArgs, $path);
+
+        // Build process arguments handling PHAR binaries
+        $processArgs = $this->buildProcessArgs($psalmPath, $baseArgs);
 
         $process = $this->createProcess($processArgs, $timeout);
         $process->setWorkingDirectory($this->projectRoot);

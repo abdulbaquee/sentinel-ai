@@ -1,29 +1,17 @@
 {
   "main": "bin/sentinel",
-  "directories": ["src"],
+  "directories": ["src", "config"],
   "files": ["LICENSE"],
   "finder": [
     {
-      "name": ["*.php", "*.json", "functions.php", "PhpStormStubsMap.php"],
-      "in": "vendor"
-    },
-    {
-      "name": ["*.php", "*.json", "*.bash", "*.fish", "*.zsh", "*.txt", "*.md"],
+      "name": "*",
       "in": "vendor",
-      "path": "Resources"
-    },
-    {
-      "name": ["*.php", "*.json", "*.txt", "*.md"],
-      "in": "vendor",
-      "path": "stubs"
-    },
-    {
-      "name": ["*.php", "*.json"],
-      "in": "vendor",
-      "path": "src"
+      "notPath": ["vendor-hotfix", "*/tests/*", "*/test/*", "*/Test/*", "*/Tests/*", "*/doc/*", "*/docs/*", "*/example/*", "*/examples/*", "*/demo/*", "*/Demo/*", "*/benchmark/*", "*/Benchmark/*"]
     }
   ],
   "exclude-composer-files": false,
+  "exclude-dev-files": false,
+  "dump-autoload": false,
   "output": "sentinel.phar",
   "compression": "NONE",
   "compactors": ["KevinGH\\Box\\Compactor\\Php"],

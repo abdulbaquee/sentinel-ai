@@ -20,12 +20,13 @@ class PhpMetricsRunner extends BaseRunner
 
         $this->validateBinary($phpmetricsPath, 'PhpMetrics');
 
-        $processArgs = [
-            $phpmetricsPath
-        ];
+        $baseArgs = [];
 
         // Add analysis paths
-        $this->addAnalysisPathsToArgs($processArgs, $path);
+        $this->addAnalysisPathsToArgs($baseArgs, $path);
+
+        // Build process arguments handling PHAR binaries
+        $processArgs = $this->buildProcessArgs($phpmetricsPath, $baseArgs);
 
         $process = $this->createProcess($processArgs, $timeout);
         $process->setWorkingDirectory($this->projectRoot);
