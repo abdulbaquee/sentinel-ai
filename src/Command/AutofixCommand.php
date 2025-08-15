@@ -279,7 +279,7 @@ class AutofixCommand extends BaseCommand
 
     /**
      * Show the default selection menu for interactive mode
-     * 
+     *
      * @param array<string, mixed> $options
      * @param array<string, array{
      *     total_count: int,
@@ -400,7 +400,7 @@ class AutofixCommand extends BaseCommand
 
     /**
      * Apply fixes based on risk level
-     * 
+     *
      * @param array<string, mixed> $options
      * @param array<string, array{
      *     total_count: int,
@@ -444,7 +444,7 @@ class AutofixCommand extends BaseCommand
 
     /**
      * Apply fixes based on selected categories
-     * 
+     *
      * @param array<string, mixed> $options
      * @param array<string> $selectedCategories
      * @param array<string, array{
@@ -488,7 +488,7 @@ class AutofixCommand extends BaseCommand
 
     /**
      * Show detailed breakdown of issues by category
-     * 
+     *
      * @param array<string, array{
      *     total_count: int,
      *     fixable_count: int,
