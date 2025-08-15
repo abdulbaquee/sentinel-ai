@@ -262,7 +262,7 @@ class AutofixCommand extends BaseCommand
 
         // Categorize issues
         $categorizerService = new IssueCategorizerService();
-        
+
         // Ensure $results has the expected structure for categorizeIssues
         $phpcsResults = is_array($results) && isset($results['issues']) ? $results : ['issues' => []];
         /** @var array{issues?: array<int, array<string, mixed>>} $phpcsResults */
@@ -484,7 +484,12 @@ class AutofixCommand extends BaseCommand
 
         // Categorize the issues
         $categorizer = new IssueCategorizerService();
-        $categorizedIssues = $categorizer->categorizeIssues($phpcsResults);
+
+        // Ensure the results have the expected structure
+        $formattedResults = [
+            'issues' => $phpcsResults['issues'] ?? []
+        ];
+        $categorizedIssues = $categorizer->categorizeIssues($formattedResults);
 
         /** @var string|null $categories */
         $categories = $input->getOption('categories');

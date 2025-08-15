@@ -231,7 +231,6 @@ HTML;
                 '<th>Message</th></tr></thead><tbody>';
             /** @psalm-suppress MixedAssignment */
             foreach ($issueDetails as $issue) {
-
                 $issuesHtml .= "<tr><td>{$issue['file']}</td><td>{$issue['line']}</td>" .
                     "<td><span class='error'>{$issue['severity']}</span></td>" .
                     "<td>{$issue['message']}</td></tr>";
@@ -328,7 +327,6 @@ HTML;
                 '<th>File B</th></tr></thead><tbody>';
             /** @psalm-suppress MixedAssignment */
             foreach ($duplicates as $duplicate) {
-
                 $duplicatesHtml .= "<tr><td>{$duplicate['lines']} lines duplicated</td>" .
                     "<td>{$duplicate['file1']}:{$duplicate['startLine1']}</td>" .
                     "<td>{$duplicate['file2']}:{$duplicate['startLine2']}</td></tr>";

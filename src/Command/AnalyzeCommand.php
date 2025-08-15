@@ -50,7 +50,7 @@ class AnalyzeCommand extends BaseCommand
             null,
             InputOption::VALUE_REQUIRED,
             'Generate additional HTML report at custom location ' .
-            '(reports are automatically generated in sentinel-ai-reports/YYYY-MM-DD/).'
+                '(reports are automatically generated in sentinel-ai-reports/YYYY-MM-DD/).'
         );
         $this->addOption(
             'security',
@@ -127,7 +127,7 @@ class AnalyzeCommand extends BaseCommand
             if ($cachedResults !== null) {
                 $io->text('Using cached PHP_CodeSniffer results');
                 /** @var array{errors: int, warnings: int, issues: array} $phpcsResults */
-                                $phpcsResults = $cachedResults['results'];
+                $phpcsResults = $cachedResults['results'];
 
                 // Display summary for cached results
                 $errors = $phpcsResults['errors'] ?? 0;
@@ -155,7 +155,7 @@ class AnalyzeCommand extends BaseCommand
             if ($cachedResults !== null) {
                 $io->text('Using cached Psalm results');
                 /** @var array{issues: int, issueDetails: array} $psalmResults */
-                                $psalmResults = $cachedResults['results'];
+                $psalmResults = $cachedResults['results'];
 
                 // Display summary for cached results
                 $issues = $psalmResults['issues'] ?? 0;
@@ -181,7 +181,7 @@ class AnalyzeCommand extends BaseCommand
             if ($cachedResults !== null) {
                 $io->text('Using cached PhpMetrics results');
                 /** @var array{complexity: float, functions: int} $phpMetricsResults */
-                                $phpMetricsResults = $cachedResults['results'];
+                $phpMetricsResults = $cachedResults['results'];
 
                 // Display summary for cached results
                 $complexity = $phpMetricsResults['complexity'] ?? 0.0;
@@ -209,7 +209,7 @@ class AnalyzeCommand extends BaseCommand
             if ($cachedResults !== null) {
                 $io->text('Using cached PHPCpd results');
                 /** @var array{duplicates: array} $phpcpdResults */
-                                $phpcpdResults = $cachedResults['results'];
+                $phpcpdResults = $cachedResults['results'];
 
                 // Display summary for cached results
                 $duplicates = $phpcpdResults['duplicates'] ?? [];
@@ -392,10 +392,14 @@ class AnalyzeCommand extends BaseCommand
         $this->generateHtmlReport(
             $io,
             $realpath,
-            /** @var array{errors: int, warnings: int, issues: array} */ $phpcsResults,
-            /** @var array{issues: int, issueDetails: array} */ $psalmResults,
-            /** @var array{complexity: float, functions: int} */ $phpMetricsResults,
-            /** @var array{duplicates: array} */ $phpcpdResults,
+            /** @var array{errors: int, warnings: int, issues: array} */
+            $phpcsResults,
+            /** @var array{issues: int, issueDetails: array} */
+            $psalmResults,
+            /** @var array{complexity: float, functions: int} */
+            $phpMetricsResults,
+            /** @var array{duplicates: array} */
+            $phpcpdResults,
             $htmlReportPath
         );
 
