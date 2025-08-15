@@ -10,10 +10,10 @@
     ignoreDeprecations="true"
 >
     <projectFiles>
-        <directory name="src" />
-        <directory name="bin" />
+        <directory name="../src" />
+        <directory name="../bin" />
         <ignoreFiles>
-            <directory name="vendor" />
+            <directory name="../vendor" />
         </ignoreFiles>
     </projectFiles>
     

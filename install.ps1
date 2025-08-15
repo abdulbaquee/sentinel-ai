@@ -1,20 +1,17 @@
-# Sentinel AI Global Installation Script for Windows
+# Sentinel AI Native Binary Installer for Windows
 # This script installs Sentinel AI globally on Windows systems
 
 param(
     [switch]$Help,
-    [switch]$Version,
-    [string]$InstallPath = "C:\tools"
+    [switch]$Version
 )
 
 # Configuration
-$SENTINEL_VERSION = "1.0.0"
-$SENTINEL_BINARY = "sentinel"
 $GITHUB_REPO = "abdulbaquee/sentinel-ai"
-$PHAR_FILENAME = "sentinel.phar"
-$RELEASE_URL = "https://github.com/$GITHUB_REPO/releases/latest/download/$PHAR_FILENAME"
+$INSTALL_DIR = "C:\Program Files\Sentinel AI"
+$SENTINEL_BINARY = "sentinel.exe"
 
-# Function to write colored output
+# Function to print colored output
 function Write-Status {
     param([string]$Message)
     Write-Host "[INFO] $Message" -ForegroundColor Blue
@@ -47,35 +44,19 @@ function Test-Command {
     }
 }
 
-# Function to check PHP requirements
-function Test-PhpRequirements {
-    Write-Status "Checking PHP requirements..."
+# Function to detect platform
+function Get-Platform {
+    $arch = $env:PROCESSOR_ARCHITECTURE.ToLower()
     
-    if (-not (Test-Command "php")) {
-        Write-Error "PHP is not installed or not in PATH"
-        Write-Host "Please install PHP 8.2 or higher and try again."
-        exit 1
+    switch ($arch) {
+        "amd64" { return "x86_64" }
+        "arm64" { return "aarch64" }
+        default {
+            Write-Error "Unsupported architecture: $arch"
+            Write-Host "Supported architectures: AMD64, ARM64"
+            exit 1
+        }
     }
-    
-    $phpVersion = php -r "echo PHP_VERSION;"
-    Write-Status "PHP version: $phpVersion"
-    
-    # Check PHP version (8.2+)
-    $versionCheck = php -r "exit(version_compare(PHP_VERSION, '8.2.0', '<') ? 1 : 0);"
-    if ($LASTEXITCODE -ne 0) {
-        Write-Error "PHP 8.2 or higher is required. Current version: $phpVersion"
-        exit 1
-    }
-    
-    # Check PHAR extension
-    $pharCheck = php -r "exit(extension_loaded('phar') ? 0 : 1);"
-    if ($LASTEXITCODE -ne 0) {
-        Write-Error "PHP PHAR extension is not enabled"
-        Write-Host "Please enable the PHAR extension in your php.ini file."
-        exit 1
-    }
-    
-    Write-Success "PHP requirements met"
 }
 
 # Function to check if Sentinel AI is already installed
@@ -100,52 +81,51 @@ function Test-ExistingInstallation {
 
 # Function to validate release URL
 function Test-ReleaseUrl {
+    param([string]$Url)
+    
     Write-Status "Validating release URL..."
     
     try {
-        $response = Invoke-WebRequest -Uri $RELEASE_URL -Method Head -UseBasicParsing
+        $response = Invoke-WebRequest -Uri $Url -Method Head -UseBasicParsing
         if ($response.StatusCode -eq 200) {
             Write-Success "Release URL is accessible"
         }
         else {
-            Write-Error "Release URL is not accessible (HTTP $($response.StatusCode))"
-            Write-Error "URL: $RELEASE_URL"
-            Write-Error "Please check if the release exists and try again."
+            Write-Error "Release URL returned HTTP $($response.StatusCode)"
+            Write-Host "This might indicate that no release is available yet."
+            Write-Host "Please check: https://github.com/$GITHUB_REPO/releases"
             exit 1
         }
     }
     catch {
-        Write-Error "Release URL is not accessible"
-        Write-Error "URL: $RELEASE_URL"
-        Write-Error "Please check if the release exists and try again."
-        exit 1
+        Write-Warning "Cannot validate URL. Proceeding with download..."
     }
 }
 
 # Function to download Sentinel AI
 function Download-Sentinel {
-    Write-Status "Downloading Sentinel AI..."
+    param([string]$Url, [string]$OutputPath)
     
-    # Validate release URL first
-    Test-ReleaseUrl
-    
-    # Create temporary directory
-    $tempDir = New-TemporaryFile | ForEach-Object { Remove-Item $_; New-Item -ItemType Directory -Path $_ }
-    Set-Location $tempDir
+    Write-Status "Downloading Sentinel AI for Windows..."
     
     try {
-        # Download the PHAR file
-        Write-Status "Downloading from: $RELEASE_URL"
-        Invoke-WebRequest -Uri $RELEASE_URL -OutFile $PHAR_FILENAME -UseBasicParsing
+        # Create temporary directory
+        $tempDir = New-TemporaryFile | ForEach-Object { Remove-Item $_; New-Item -ItemType Directory -Path $_ }
+        Set-Location $tempDir.FullName
         
-        # Check if download was successful
-        if (-not (Test-Path $PHAR_FILENAME)) {
-            Write-Error "Failed to download Sentinel AI"
-            Write-Error "Expected file: $PHAR_FILENAME"
+        # Download the binary
+        Invoke-WebRequest -Uri $Url -OutFile $SENTINEL_BINARY -UseBasicParsing
+        
+        # Test the binary
+        Write-Status "Testing Sentinel AI..."
+        $testResult = & ".\$SENTINEL_BINARY" --version 2>$null
+        if ($LASTEXITCODE -ne 0) {
+            Write-Error "Failed to test Sentinel AI. The binary might be corrupted."
             exit 1
         }
         
-        Write-Success "Download completed"
+        Write-Success "Download completed successfully"
+        return $tempDir.FullName
     }
     catch {
         Write-Error "Failed to download Sentinel AI: $($_.Exception.Message)"
@@ -155,42 +135,29 @@ function Download-Sentinel {
 
 # Function to install Sentinel AI
 function Install-Sentinel {
-    Write-Status "Installing Sentinel AI..."
-    
-    # Test the PHAR file
-    Write-Status "Testing Sentinel AI..."
-    $testResult = php $PHAR_FILENAME --version 2>$null
-    if ($LASTEXITCODE -ne 0) {
-        Write-Error "Failed to test Sentinel AI. The PHAR file might be corrupted."
-        exit 1
-    }
+    param([string]$TempDir)
     
     # Create installation directory if it doesn't exist
-    if (-not (Test-Path $InstallPath)) {
-        Write-Status "Creating installation directory: $InstallPath"
-        New-Item -ItemType Directory -Path $InstallPath -Force | Out-Null
+    if (-not (Test-Path $INSTALL_DIR)) {
+        Write-Status "Creating installation directory: $INSTALL_DIR"
+        New-Item -ItemType Directory -Path $INSTALL_DIR -Force | Out-Null
     }
     
-    # Copy PHAR file to installation directory
-    Write-Status "Installing to: $InstallPath"
-    Copy-Item $PHAR_FILENAME "$InstallPath\$SENTINEL_BINARY.phar" -Force
+    # Move to installation directory
+    Write-Status "Installing to: $INSTALL_DIR"
+    Move-Item -Path "$TempDir\$SENTINEL_BINARY" -Destination "$INSTALL_DIR\$SENTINEL_BINARY" -Force
     
-    # Create batch file wrapper
-    $batchContent = @"
-@echo off
-php "%~dp0$SENTINEL_BINARY.phar" %*
-"@
-    $batchContent | Out-File -FilePath "$InstallPath\$SENTINEL_BINARY.bat" -Encoding ASCII
-    
-    # Create PowerShell wrapper
-    $psContent = @"
-#!/usr/bin/env pwsh
-php "`$PSScriptRoot\$SENTINEL_BINARY.phar" `$args
-"@
-    $psContent | Out-File -FilePath "$InstallPath\$SENTINEL_BINARY.ps1" -Encoding UTF8
+    # Add to PATH
+    $currentPath = [Environment]::GetEnvironmentVariable("PATH", "Machine")
+    if ($currentPath -notlike "*$INSTALL_DIR*") {
+        Write-Status "Adding to system PATH..."
+        $newPath = "$currentPath;$INSTALL_DIR"
+        [Environment]::SetEnvironmentVariable("PATH", $newPath, "Machine")
+        $env:PATH = "$env:PATH;$INSTALL_DIR"
+    }
     
     # Verify installation
-    if (Test-Path "$InstallPath\$SENTINEL_BINARY.phar") {
+    if (Test-Path "$INSTALL_DIR\$SENTINEL_BINARY") {
         Write-Success "Sentinel AI installed successfully"
     }
     else {
@@ -199,39 +166,19 @@ php "`$PSScriptRoot\$SENTINEL_BINARY.phar" `$args
     }
 }
 
-# Function to add to PATH
-function Add-ToPath {
-    Write-Status "Adding to PATH..."
-    
-    $currentPath = [Environment]::GetEnvironmentVariable("PATH", [EnvironmentVariableTarget]::User)
-    
-    if ($currentPath -notlike "*$InstallPath*") {
-        $newPath = "$currentPath;$InstallPath"
-        [Environment]::SetEnvironmentVariable("PATH", $newPath, [EnvironmentVariableTarget]::User)
-        Write-Success "Added $InstallPath to PATH"
-        
-        # Update current session
-        $env:PATH += ";$InstallPath"
-    }
-    else {
-        Write-Status "PATH already contains installation directory"
-    }
-}
-
 # Function to verify installation
 function Test-Installation {
     Write-Status "Verifying installation..."
     
-    # Test batch file
-    if (Test-Path "$InstallPath\$SENTINEL_BINARY.bat") {
+    if (Test-Command $SENTINEL_BINARY) {
         try {
-            $version = & "$InstallPath\$SENTINEL_BINARY.bat" --version 2>$null
+            $version = & $SENTINEL_BINARY --version 2>$null
             Write-Success "Sentinel AI is now available as '$SENTINEL_BINARY'"
             Write-Status "Version: $version"
             
             # Test basic functionality
             Write-Status "Testing basic functionality..."
-            $helpResult = & "$InstallPath\$SENTINEL_BINARY.bat" --help 2>$null
+            $helpResult = & $SENTINEL_BINARY --help 2>$null
             if ($LASTEXITCODE -eq 0) {
                 Write-Success "Installation verified successfully"
             }
@@ -240,7 +187,7 @@ function Test-Installation {
             }
         }
         catch {
-            Write-Error "Installation verification failed: $($_.Exception.Message)"
+            Write-Error "Installation verification failed"
             exit 1
         }
     }
@@ -262,74 +209,78 @@ function Show-UsageInfo {
     Write-Status "For more information, visit:"
     Write-Host "  https://github.com/$GITHUB_REPO"
     Write-Host ""
-    Write-Warning "Note: You may need to restart your terminal or PowerShell session for PATH changes to take effect."
 }
 
 # Function to clean up
-function Cleanup {
-    if ($tempDir -and (Test-Path $tempDir)) {
-        Remove-Item $tempDir -Recurse -Force -ErrorAction SilentlyContinue
+function Remove-TempFiles {
+    param([string]$TempDir)
+    if ($TempDir -and (Test-Path $TempDir)) {
+        Remove-Item -Path $TempDir -Recurse -Force
     }
 }
 
 # Main installation process
 function Main {
-    Write-Host "Sentinel AI Global Installation Script for Windows"
+    Write-Host "🚀 Sentinel AI Native Binary Installer for Windows"
     Write-Host "=================================================="
     Write-Host ""
     
     # Check if running as Administrator
-    $isAdmin = ([Security.Principal.WindowsPrincipal] [Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole([Security.Principal.WindowsBuiltInRole] "Administrator")
-    if ($isAdmin) {
-        Write-Warning "Running as Administrator. This is not required for user-level installation."
+    if (-not ([Security.Principal.WindowsPrincipal] [Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole([Security.Principal.WindowsBuiltInRole] "Administrator")) {
+        Write-Warning "This script requires Administrator privileges to install globally."
+        Write-Host "Please run PowerShell as Administrator and try again."
+        exit 1
     }
     
-    # Check requirements
-    Test-PhpRequirements
+    # Detect platform
+    $arch = Get-Platform
+    $binary = "sentinel-windows-$arch"
+    $releaseUrl = "https://github.com/$GITHUB_REPO/releases/latest/download/$binary"
+    
+    Write-Status "Detected platform: windows-$arch"
     
     # Check existing installation
     Test-ExistingInstallation
     
+    # Validate release URL
+    Test-ReleaseUrl -Url $releaseUrl
+    
     # Download and install
-    Download-Sentinel
-    Install-Sentinel
-    
-    # Add to PATH
-    Add-ToPath
-    
-    # Verify installation
-    Test-Installation
-    
-    # Show usage information
-    Show-UsageInfo
-    
-    Write-Success "Installation completed successfully!"
+    $tempDir = Download-Sentinel -Url $releaseUrl
+    try {
+        Install-Sentinel -TempDir $tempDir
+        
+        # Verify installation
+        Test-Installation
+        
+        # Show usage information
+        Show-UsageInfo
+    }
+    finally {
+        # Clean up
+        Remove-TempFiles -TempDir $tempDir
+    }
 }
 
 # Handle command line arguments
 if ($Help) {
-    Write-Host "Sentinel AI Global Installation Script for Windows"
+    Write-Host "Sentinel AI Native Binary Installer for Windows"
     Write-Host ""
     Write-Host "Usage: .\install.ps1 [OPTIONS]"
     Write-Host ""
     Write-Host "Options:"
-    Write-Host "  -Help         Show this help message"
-    Write-Host "  -Version      Show version information"
-    Write-Host "  -InstallPath  Custom installation path (default: C:\tools)"
+    Write-Host "  -Help     Show this help message"
+    Write-Host "  -Version  Show version information"
     Write-Host ""
     Write-Host "This script installs Sentinel AI globally on your Windows system."
+    Write-Host "Requires Administrator privileges."
     exit 0
 }
 
 if ($Version) {
-    Write-Host "Sentinel AI Installation Script v$SENTINEL_VERSION"
+    Write-Host "Sentinel AI Windows Installer v1.0.3"
     exit 0
 }
 
-# Set up cleanup on exit
-try {
-    Main
-}
-finally {
-    Cleanup
-} 
+# Run main function
+Main 

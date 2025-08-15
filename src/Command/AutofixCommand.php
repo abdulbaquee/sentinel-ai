@@ -7,6 +7,7 @@ use Sentinel\Utils\AnalysisService;
 use Sentinel\Utils\FileCacheManager;
 use Sentinel\Utils\IssueCategorizerService;
 use Sentinel\Utils\InteractiveAutofixHandler;
+use Sentinel\Utils\PharAwareTrait;
 use Symfony\Component\Console\Attribute\AsCommand;
 use Symfony\Component\Console\Command\Command;
 use Symfony\Component\Console\Input\InputInterface;
@@ -21,9 +22,11 @@ use Symfony\Component\Process\Process;
 )]
 class AutofixCommand extends BaseCommand
 {
-    private const PHPCBF_VIOLATIONS_FIXED_EXIT_CODE = 1;
-    private const PHPCBF_NO_VIOLATIONS_EXIT_CODE = 0;
-    private const PHPCBF_VIOLATIONS_FOUND_EXIT_CODE = 2;
+    use PharAwareTrait;
+
+    private const int PHPCBF_VIOLATIONS_FIXED_EXIT_CODE = 1;
+    private const int PHPCBF_NO_VIOLATIONS_EXIT_CODE = 0;
+    private const int PHPCBF_VIOLATIONS_FOUND_EXIT_CODE = 2;
 
     protected function configure(): void
     {
@@ -111,9 +114,9 @@ class AutofixCommand extends BaseCommand
         // Check for process errors
         if (
             !$process->isSuccessful() && !in_array($exitCode, [
-            self::PHPCBF_VIOLATIONS_FIXED_EXIT_CODE,
-            self::PHPCBF_NO_VIOLATIONS_EXIT_CODE,
-            self::PHPCBF_VIOLATIONS_FOUND_EXIT_CODE
+                self::PHPCBF_VIOLATIONS_FIXED_EXIT_CODE,
+                self::PHPCBF_NO_VIOLATIONS_EXIT_CODE,
+                self::PHPCBF_VIOLATIONS_FOUND_EXIT_CODE
             ])
         ) {
             $io->error('PHPCBF process failed with exit code: ' . (string) $exitCode);
@@ -298,8 +301,8 @@ class AutofixCommand extends BaseCommand
         $totalFixableIssues = 0;
         foreach ($categorizedIssues as $_category => $issues) {
             /** @var array<int, array<string, mixed>> $issues */
-            $fixableCount = count(array_filter($issues, function (array $issue) {
-                return (bool) ($issue['fixable'] ?? false);
+            $fixableCount = count(array_filter($issues, function ($issue) {
+                return is_array($issue) && (bool) ($issue['fixable'] ?? false);
             }));
             $totalFixableIssues += $fixableCount;
         }
@@ -397,7 +400,7 @@ class AutofixCommand extends BaseCommand
         $riskCategories = $categorizerService->getCategoriesByRiskLevel($riskLevel);
         $filteredIssues = $categorizerService->filterIssuesByCategories($categorizedIssues, $riskCategories);
 
-        $fixableCount = count(array_filter($filteredIssues, fn($issue) => $issue['fixable'] ?? false));
+        $fixableCount = count(array_filter($filteredIssues, fn($issue) => is_array($issue) && ($issue['fixable'] ?? false)));
 
         if ($fixableCount === 0) {
             $io->warning('No fixable issues found in the selected risk level.');
@@ -428,7 +431,7 @@ class AutofixCommand extends BaseCommand
         $categorizerService = new IssueCategorizerService();
         $filteredIssues = $categorizerService->filterIssuesByCategories($categorizedIssues, $selectedCategories);
 
-        $fixableCount = count(array_filter($filteredIssues, fn($issue) => $issue['fixable'] ?? false));
+        $fixableCount = count(array_filter($filteredIssues, fn($issue) => is_array($issue) && ($issue['fixable'] ?? false)));
 
         if ($fixableCount === 0) {
             $io->warning('No fixable issues found in the selected categories.');
@@ -528,7 +531,7 @@ class AutofixCommand extends BaseCommand
         // Filter issues by selected categories
         $issuesToFix = $categorizer->filterIssuesByCategories($categorizedIssues, $selectedCategories);
         $fixableIssues = array_filter($issuesToFix, function ($issue) {
-            return $issue['fixable'] ?? false;
+            return is_array($issue) && ($issue['fixable'] ?? false);
         });
 
         if (empty($fixableIssues)) {
@@ -575,7 +578,7 @@ class AutofixCommand extends BaseCommand
         bool $force
     ): int {
         // Check if PHPCBF is available
-        $phpcbfPath = $this->projectRoot . '/vendor/bin/phpcbf';
+        $phpcbfPath = $this->resolveBinaryPath($this->projectRoot, 'vendor/bin/phpcbf');
         if (!is_file($phpcbfPath) || !is_executable($phpcbfPath)) {
             $io->error('PHPCBF is not available. Please ensure squizlabs/php_codesniffer is installed.');
             $io->text('Install with: composer require --dev squizlabs/php_codesniffer');

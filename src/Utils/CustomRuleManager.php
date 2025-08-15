@@ -8,8 +8,8 @@ use Symfony\Component\Finder\Finder;
 
 class CustomRuleManager
 {
-    private const CUSTOM_RULES_FILE = '.sentinel/custom-rules.json';
-    private const CUSTOM_RULES_DIR = '.sentinel/rules';
+    private const string CUSTOM_RULES_FILE = '.sentinel/custom-rules.json';
+    private const string CUSTOM_RULES_DIR = '.sentinel/rules';
 
     private string $projectRoot;
     private string $rulesFile;
@@ -123,7 +123,11 @@ class CustomRuleManager
 
         $pattern = $rule['pattern'];
 
-        $result = preg_match_all((string) $pattern, $content, $matches, PREG_OFFSET_CAPTURE);
+        $patternString = (string) $pattern;
+        if ($patternString === '') {
+            return [];
+        }
+        $result = preg_match_all($patternString, $content, $matches, PREG_OFFSET_CAPTURE);
         if ($result !== false && $result > 0) {
             foreach ($matches[0] as $match) {
                 $lineNumber = $this->findLineNumberFromOffset($content, (int) $match[1]);
@@ -345,7 +349,11 @@ class CustomRuleManager
      */
     public function validatePattern(string $pattern): bool
     {
-        return @preg_match($pattern, '') !== false;
+        $patternString = (string) $pattern;
+        if ($patternString === '') {
+            return false;
+        }
+        return @preg_match($patternString, '') !== false;
     }
 
     /**

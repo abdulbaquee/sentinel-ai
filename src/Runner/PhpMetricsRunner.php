@@ -2,10 +2,13 @@
 
 namespace Sentinel\Runner;
 
+use Sentinel\Utils\PharAwareTrait;
 use Symfony\Component\Process\Process;
 
 class PhpMetricsRunner extends BaseRunner
 {
+    use PharAwareTrait;
+
     public function __construct(string $projectRoot)
     {
         $this->projectRoot = $projectRoot;
@@ -13,7 +16,7 @@ class PhpMetricsRunner extends BaseRunner
 
     public function run(string $path, int $timeout): Process
     {
-        $phpmetricsPath = $this->projectRoot . '/vendor/bin/phpmetrics';
+        $phpmetricsPath = $this->resolveBinaryPath($this->projectRoot, 'vendor/bin/phpmetrics');
 
         $this->validateBinary($phpmetricsPath, 'PhpMetrics');
 

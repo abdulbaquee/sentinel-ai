@@ -1,0 +1,364 @@
+# 🛡️ Sentinel AI - Cursor Rules
+
+## 📁 **Project Structure & Organization**
+
+### **File and Folder Structure**
+
+- **ALWAYS** maintain the professional project structure:
+  ```
+  sentinel-ai/
+  ├── 📁 .github/          # GitHub workflows and templates
+  ├── 📁 bin/              # Development binary (bin/sentinel)
+  ├── 📁 config/           # Configuration files (box.json, phpcs.xml, etc.)
+  ├── 📁 docs/             # All documentation
+  │   ├── 📁 user-guides/   # End-user documentation
+  │   ├── 📁 developer/     # Developer documentation
+  │   ├── 📁 releases/      # Release notes
+  │   └── README.md         # Documentation index
+  ├── 📁 scripts/          # Build and deployment scripts
+  ├── 📁 src/              # Source code
+  │   ├── 📁 Command/       # CLI commands
+  │   ├── 📁 Report/        # Report generation
+  │   ├── 📁 Runner/        # Analysis runners
+  │   ├── 📁 Utils/         # Utility classes
+  │   └── Version.php       # Version information
+  ├── 📁 tests/            # Test files
+  ├── 📁 dist/             # Build outputs (gitignored)
+  ├── 📁 .sentinel/        # Cache and reports (gitignored)
+  ├── 📄 README.md         # Main project README
+  ├── 📄 composer.json     # Dependencies
+  ├── 📄 install.sh        # Linux/macOS installer (ROOT)
+  ├── 📄 install.ps1       # Windows installer (ROOT)
+  └── 📄 uninstall.sh      # Uninstaller (ROOT)
+  ```
+
+### **File Naming Conventions**
+
+- **PHP Classes**: PascalCase (e.g., `AnalyzeCommand.php`, `PsalmRunner.php`)
+- **PHP Files**: PascalCase for classes, camelCase for utilities
+- **Directories**: lowercase with hyphens (e.g., `user-guides/`, `release-notes/`)
+- **Scripts**: lowercase with hyphens (e.g., `build-binaries.sh`, `create-release.sh`)
+- **Configuration**: lowercase with dots (e.g., `box.json`, `phpcs.xml`)
+- **Documentation**: UPPERCASE with underscores (e.g., `USER_GUIDE.md`, `FILE_USAGE_GUIDE.md`)
+
+## 🐘 **PHP Coding Standards**
+
+### **General PHP Rules**
+
+- **ALWAYS** use PHP 8.2+ features and syntax
+- **ALWAYS** declare strict types: `declare(strict_types=1);`
+- **ALWAYS** use proper namespacing: `namespace Sentinel\Command;`
+- **ALWAYS** use type hints for all parameters and return types
+- **ALWAYS** use constructor property promotion when possible
+- **ALWAYS** use readonly properties when appropriate
+- **NEVER** use global variables or functions
+- **NEVER** use deprecated PHP features
+
+### **Class Structure**
+
+```php
+<?php
+
+declare(strict_types=1);
+
+namespace Sentinel\Command;
+
+use Symfony\Component\Console\Command\Command;
+use Symfony\Component\Console\Input\InputInterface;
+use Symfony\Component\Console\Output\OutputInterface;
+
+class ExampleCommand extends Command
+{
+    public function __construct(
+        private readonly SomeService $service
+    ) {
+        parent::__construct();
+    }
+
+    protected function configure(): void
+    {
+        $this->setName('example')
+             ->setDescription('Example command description');
+    }
+
+    protected function execute(InputInterface $input, OutputInterface $output): int
+    {
+        // Implementation
+        return Command::SUCCESS;
+    }
+}
+```
+
+### **Error Handling**
+
+- **ALWAYS** use proper exception handling
+- **ALWAYS** provide meaningful error messages
+- **ALWAYS** log errors appropriately
+- **NEVER** suppress errors with `@` operator
+- **USE** custom exceptions for domain-specific errors
+
+## 🏗️ **Architecture Patterns**
+
+### **Command Pattern**
+
+- **ALWAYS** extend `Symfony\Component\Console\Command\Command`
+- **ALWAYS** implement `configure()` and `execute()` methods
+- **ALWAYS** return proper exit codes (`Command::SUCCESS`, `Command::FAILURE`)
+- **ALWAYS** use dependency injection for services
+
+### **Service Pattern**
+
+- **ALWAYS** create service classes for business logic
+- **ALWAYS** use dependency injection
+- **ALWAYS** make services testable
+- **ALWAYS** follow single responsibility principle
+
+### **Runner Pattern**
+
+- **ALWAYS** extend `BaseRunner` for analysis tools
+- **ALWAYS** implement consistent interface
+- **ALWAYS** handle tool-specific configuration
+- **ALWAYS** provide meaningful output
+
+## 📝 **Documentation Standards**
+
+### **Code Documentation**
+
+- **ALWAYS** add PHPDoc blocks for public methods
+- **ALWAYS** document parameters, return types, and exceptions
+- **ALWAYS** use descriptive method and variable names
+- **ALWAYS** add inline comments for complex logic
+
+### **User Documentation**
+
+- **ALWAYS** write user-friendly documentation
+- **ALWAYS** include practical examples
+- **ALWAYS** provide troubleshooting sections
+- **ALWAYS** keep documentation up-to-date with code changes
+
+### **Documentation Structure**
+
+- **User Guides**: Place in `docs/user-guides/`
+- **Developer Docs**: Place in `docs/developer/`
+- **Release Notes**: Place in `docs/releases/`
+- **Technical Docs**: Place in `docs/` (legacy)
+
+## 🧪 **Testing Standards**
+
+### **Test Organization**
+
+- **ALWAYS** place tests in `tests/` directory
+- **ALWAYS** mirror source directory structure
+- **ALWAYS** use descriptive test method names
+- **ALWAYS** test both success and failure scenarios
+
+### **Test Naming**
+
+- Test classes: `{ClassName}Test.php`
+- Test methods: `test{Scenario}_{ExpectedResult}()`
+- Example: `testAnalyzeCommand_WithValidPath_ReturnsSuccess()`
+
+### **Test Coverage**
+
+- **ALWAYS** aim for 90%+ test coverage
+- **ALWAYS** test public methods
+- **ALWAYS** test error conditions
+- **ALWAYS** use mocks for external dependencies
+
+## 🔧 **Build and Deployment**
+
+### **Script Standards**
+
+- **ALWAYS** place build scripts in `scripts/` directory
+- **ALWAYS** make scripts executable (`chmod +x`)
+- **ALWAYS** add proper error handling
+- **ALWAYS** provide clear output and progress indicators
+
+### **Configuration Files**
+
+- **ALWAYS** place config files in `config/` directory
+- **ALWAYS** use relative paths from project root
+- **ALWAYS** validate configuration files
+- **ALWAYS** provide default configurations
+
+### **PHAR Building**
+
+- **ALWAYS** use `humbug/box` for PHAR compilation
+- **ALWAYS** test PHAR files before distribution
+- **ALWAYS** update version numbers in `src/Version.php`
+- **ALWAYS** create native-like wrappers for distribution
+
+## 🚀 **Performance and Security**
+
+### **Performance**
+
+- **ALWAYS** use caching for expensive operations
+- **ALWAYS** implement incremental analysis
+- **ALWAYS** set appropriate timeouts
+- **ALWAYS** optimize for large codebases
+
+### **Security**
+
+- **ALWAYS** validate user input
+- **ALWAYS** use secure file operations
+- **ALWAYS** avoid command injection
+- **ALWAYS** sanitize output
+
+## 📦 **Dependency Management**
+
+### **Composer**
+
+- **ALWAYS** specify exact version constraints for production
+- **ALWAYS** use `^` for development dependencies
+- **ALWAYS** keep dependencies up-to-date
+- **ALWAYS** audit dependencies for security issues
+
+### **Version Management**
+
+- **ALWAYS** update version in `src/Version.php`
+- **ALWAYS** create release notes for new versions
+- **ALWAYS** tag releases in Git
+- **ALWAYS** update documentation for new features
+
+## 🔍 **Code Quality Tools**
+
+### **Static Analysis**
+
+- **ALWAYS** use PHP_CodeSniffer with PSR-12 standard
+- **ALWAYS** use Psalm for static analysis
+- **ALWAYS** use PhpMetrics for complexity analysis
+- **ALWAYS** use PHPCpd for duplicate detection
+
+### **Code Quality Checks**
+
+- **ALWAYS** run tests before committing
+- **ALWAYS** check code style with PHP_CodeSniffer
+- **ALWAYS** run static analysis with Psalm
+- **ALWAYS** ensure no critical issues
+
+## 🌐 **Git and Version Control**
+
+### **Commit Messages**
+
+- **ALWAYS** use conventional commit format
+- **ALWAYS** write descriptive commit messages
+- **ALWAYS** reference issues when applicable
+- **ALWAYS** keep commits focused and atomic
+
+### **Branch Strategy**
+
+- **ALWAYS** use feature branches for new development
+- **ALWAYS** use descriptive branch names
+- **ALWAYS** create pull requests for code review
+- **ALWAYS** squash commits before merging
+
+## 📋 **File-Specific Rules**
+
+### **Configuration Files**
+
+- **box.json**: Place in `config/box.json`
+- **phpcs.xml**: Place in `config/phpcs.xml`
+- **phpunit.xml**: Place in `config/phpunit.xml`
+- **psalm.xml**: Place in `config/psalm.xml`
+
+### **Installation Scripts**
+
+- **install.sh**: Place in root directory
+- **install.ps1**: Place in root directory
+- **uninstall.sh**: Place in root directory
+- **ALWAYS** make installation scripts executable
+
+### **Documentation Files**
+
+- **README.md**: Main project documentation
+- **USER_GUIDE.md**: Complete user guide
+- **QUICK_REFERENCE.md**: Essential commands
+- **FILE_USAGE_GUIDE.md**: File usage guide
+
+## 🎯 **Project-Specific Guidelines**
+
+### **Sentinel AI Specific**
+
+- **ALWAYS** maintain backward compatibility for CLI interface
+- **ALWAYS** provide helpful error messages for users
+- **ALWAYS** support both interactive and non-interactive modes
+- **ALWAYS** implement proper caching for performance
+- **ALWAYS** provide HTML reports for analysis results
+- **ALWAYS** support custom rules and configurations
+- **ALWAYS** implement auto-fix functionality safely
+
+### **CLI Best Practices**
+
+- **ALWAYS** provide clear command descriptions
+- **ALWAYS** use consistent option naming
+- **ALWAYS** provide help text for all commands
+- **ALWAYS** implement proper exit codes
+- **ALWAYS** support verbose and quiet modes
+
+## 🔄 **Maintenance and Updates**
+
+### **Regular Tasks**
+
+- **ALWAYS** update dependencies monthly
+- **ALWAYS** review and update documentation
+- **ALWAYS** run full test suite before releases
+- **ALWAYS** check for security vulnerabilities
+- **ALWAYS** monitor performance metrics
+
+### **Release Process**
+
+- **ALWAYS** update version numbers
+- **ALWAYS** create comprehensive release notes
+- **ALWAYS** test all distribution methods
+- **ALWAYS** update documentation for new features
+- **ALWAYS** create GitHub releases with proper tags
+
+---
+
+## 📚 **Quick Reference**
+
+### **Essential Commands**
+
+```bash
+# Development
+./bin/sentinel analyze src/
+./bin/sentinel autofix src/ --force
+
+# Production
+./dist/sentinel analyze /path/to/project/
+./dist/sentinel autofix /path/to/project/ --force
+
+# Testing
+composer test
+composer test:coverage
+composer cs:check
+composer psalm
+
+# Building
+composer build:phar
+./scripts/build-binaries.sh
+```
+
+### **File Locations**
+
+- **Source Code**: `src/`
+- **Tests**: `tests/`
+- **Documentation**: `docs/`
+- **Configuration**: `config/`
+- **Scripts**: `scripts/`
+- **Build Outputs**: `dist/`
+- **Installation**: Root directory
+
+### **Key Principles**
+
+1. **Maintain Professional Structure**: Keep files organized and well-structured
+2. **Follow PHP Best Practices**: Use modern PHP features and standards
+3. **Write Comprehensive Tests**: Ensure code quality and reliability
+4. **Document Everything**: Keep documentation up-to-date and user-friendly
+5. **Optimize for Performance**: Implement caching and efficient algorithms
+6. **Ensure Security**: Validate input and handle errors properly
+7. **Support Users**: Provide clear error messages and helpful documentation
+
+---
+
+**Remember**: These rules are designed to maintain the high quality and professional standards of the Sentinel AI project. Follow them consistently to ensure the project remains maintainable, reliable, and user-friendly.

@@ -21,7 +21,7 @@ class AnalysisService
     use ProjectRootTrait;
     use InputOptionsTrait;
 
-    private const PSALM_ISSUES_FOUND_EXIT_CODE = 2;
+    private const int PSALM_ISSUES_FOUND_EXIT_CODE = 2;
 
     public function __construct(string $projectRoot)
     {
@@ -614,7 +614,6 @@ class AnalysisService
             if (!empty($line)) {
                 $issueLines[] = $line;
             } elseif (
-                empty($line) &&
                 isset($lines[$i + 1]) &&
                 preg_match('/^(ERROR|WARNING):\s+/', trim((string) $lines[$i + 1]))
             ) {

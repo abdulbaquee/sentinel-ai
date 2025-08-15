@@ -96,8 +96,8 @@ class HtmlReportGenerator
     <div class="container">
         <header class="header">
             <h1>
-                <svg xmlns="http://www.w3.org/2000/svg" width="36" height="36" viewBox="0 0 24 24" 
-                     fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" 
+                <svg xmlns="http://www.w3.org/2000/svg" width="36" height="36" viewBox="0 0 24 24"
+                     fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"
                      stroke-linejoin="round">
                     <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path>
                 </svg>
@@ -149,7 +149,7 @@ HTML;
                 <strong>Project:</strong> {$this->projectName}<br>
                 <strong>Analyzed Path:</strong> {$this->analysisPath}<br>
                 <strong>Analysis Date:</strong> {$this->timestamp}<br>
-                <strong>Overall Status:</strong> 
+                <strong>Overall Status:</strong>
                 <span class="status-badge {$overallStatus['overall']}">Action Required</span>
             </div>
         </section>
@@ -171,16 +171,16 @@ HTML;
         /** @psalm-suppress RiskyTruthyFalsyComparison */
         if (!empty($issues)) {
             $issuesHtml = '<input type="text" class="search-box" onkeyup="filterTable(\'phpcs-table\', this.value)" ' .
-                         'placeholder="Filter issues by file or message...">';
+                'placeholder="Filter issues by file or message...">';
             $issuesHtml .= '<table id="phpcs-table"><thead><tr><th>File</th><th>Line</th><th>Type</th>' .
-                          '<th>Message</th></tr></thead><tbody>';
+                '<th>Message</th></tr></thead><tbody>';
             /** @psalm-suppress MixedAssignment */
             foreach ($issues as $issue) {
                 /** @var array{type: string, file: string, line: int, message: string} $issue */
                 $typeClass = $issue['type'] === 'ERROR' ? 'error' : 'warning';
                 $issuesHtml .= "<tr><td>{$issue['file']}</td><td>{$issue['line']}</td>" .
-                              "<td><span class='{$typeClass}'>{$issue['type']}</span></td>" .
-                              "<td>{$issue['message']}</td></tr>";
+                    "<td><span class='{$typeClass}'>{$issue['type']}</span></td>" .
+                    "<td>{$issue['message']}</td></tr>";
             }
             $issuesHtml .= '</tbody></table>';
         }
@@ -192,8 +192,8 @@ HTML;
         <section class="section">
             <div class="section-header" onclick="toggleSection('phpcs-content')">
                 <h2>
-                    <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" 
-                         fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" 
+                    <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24"
+                         fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"
                          stroke-linejoin="round">
                         <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path>
                         <polyline points="22 4 12 14.01 9 11.01"></polyline>
@@ -226,15 +226,15 @@ HTML;
         /** @psalm-suppress RiskyTruthyFalsyComparison */
         if (!empty($issueDetails)) {
             $issuesHtml = '<input type="text" class="search-box" onkeyup="filterTable(\'psalm-table\', this.value)" ' .
-                         'placeholder="Filter issues by file or message...">';
+                'placeholder="Filter issues by file or message...">';
             $issuesHtml .= '<table id="psalm-table"><thead><tr><th>File</th><th>Line</th><th>Severity</th>' .
-                          '<th>Message</th></tr></thead><tbody>';
+                '<th>Message</th></tr></thead><tbody>';
             /** @psalm-suppress MixedAssignment */
             foreach ($issueDetails as $issue) {
-                /** @var array{file: string, line: int, severity: string, message: string} $issue */
+
                 $issuesHtml .= "<tr><td>{$issue['file']}</td><td>{$issue['line']}</td>" .
-                              "<td><span class='error'>{$issue['severity']}</span></td>" .
-                              "<td>{$issue['message']}</td></tr>";
+                    "<td><span class='error'>{$issue['severity']}</span></td>" .
+                    "<td>{$issue['message']}</td></tr>";
             }
             $issuesHtml .= '</tbody></table>';
         }
@@ -245,8 +245,8 @@ HTML;
         <section class="section">
             <div class="section-header" onclick="toggleSection('psalm-content')">
                 <h2>
-                    <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" 
-                         fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" 
+                    <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24"
+                         fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"
                          stroke-linejoin="round">
                         <path d="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z"></path>
                     </svg>
@@ -281,7 +281,7 @@ HTML;
         <section class="section">
             <div class="section-header" onclick="toggleSection('phpmetrics-content')">
                 <h2>
-                    <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" 
+                    <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none"
                         stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                         <path d="M21.21 15.89A10 10 0 1 1 8 2.83"></path>
                         <path d="M22 12A10 10 0 0 0 12 2v10z"></path>
@@ -321,17 +321,17 @@ HTML;
         $duplicatesHtml = '';
         /** @psalm-suppress RiskyTruthyFalsyComparison */
         if (!empty($duplicates)) {
-                        $duplicatesHtml = '<input type="text" class="search-box" ' .
+            $duplicatesHtml = '<input type="text" class="search-box" ' .
                 'onkeyup="filterTable(\'phpcpd-table\', this.value)" ' .
                 'placeholder="Filter duplicates by file...">';
             $duplicatesHtml .= '<table id="phpcpd-table"><thead><tr><th>Duplication</th><th>File A</th>' .
-                              '<th>File B</th></tr></thead><tbody>';
+                '<th>File B</th></tr></thead><tbody>';
             /** @psalm-suppress MixedAssignment */
             foreach ($duplicates as $duplicate) {
-                /** @var array{lines: int, file1: string, file2: string, startLine1: int, startLine2: int} $duplicate */
+
                 $duplicatesHtml .= "<tr><td>{$duplicate['lines']} lines duplicated</td>" .
-                                  "<td>{$duplicate['file1']}:{$duplicate['startLine1']}</td>" .
-                                  "<td>{$duplicate['file2']}:{$duplicate['startLine2']}</td></tr>";
+                    "<td>{$duplicate['file1']}:{$duplicate['startLine1']}</td>" .
+                    "<td>{$duplicate['file2']}:{$duplicate['startLine2']}</td></tr>";
             }
             $duplicatesHtml .= '</tbody></table>';
         }
@@ -342,7 +342,7 @@ HTML;
         <section class="section">
             <div class="section-header" onclick="toggleSection('phpcpd-content')">
                 <h2>
-                    <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" 
+                    <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none"
                         stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                         <path d="M3 12a9 9 0 1 0 18 0a9 9 0 0 0-18 0Z"></path>
                         <path d="M8 8.5a.5.5 0 1 0-1 0a.5.5 0 0 0 1 0Z"></path>

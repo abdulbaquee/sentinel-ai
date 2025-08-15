@@ -21,8 +21,15 @@ logs/
 .phpunit.result.cache
 .phpunit.cache/
 
-# PHAR files
+# Build artifacts
 *.phar
+/dist/
+/build/
+
+# Static PHP CLI build tool (no longer used)
+static-php-cli.phar
+static-php-cli.tar.gz
+spc
 
 # OS generated files
 .DS_Store
@@ -49,4 +56,7 @@ analysis-*.html
 # Test coverage reports
 coverage/
 htmlcov/
-.coverage 
+.coverage
+
+# Configuration overrides
+config/local.*
