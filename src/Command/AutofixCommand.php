@@ -24,9 +24,12 @@ class AutofixCommand extends BaseCommand
 {
     use PharAwareTrait;
 
-    private const int PHPCBF_VIOLATIONS_FIXED_EXIT_CODE = 1;
-    private const int PHPCBF_NO_VIOLATIONS_EXIT_CODE = 0;
-    private const int PHPCBF_VIOLATIONS_FOUND_EXIT_CODE = 2;
+    /** @var int */
+    private const PHPCBF_VIOLATIONS_FIXED_EXIT_CODE = 1;
+    /** @var int */
+    private const PHPCBF_NO_VIOLATIONS_EXIT_CODE = 0;
+    /** @var int */
+    private const PHPCBF_VIOLATIONS_FOUND_EXIT_CODE = 2;
 
     protected function configure(): void
     {

@@ -9,8 +9,9 @@ class IssueCategorizerService
 {
     /**
      * Issue categories with risk levels and patterns
+     * @var array<string, array<string, mixed>>
      */
-    private const array AUTOFIX_CATEGORIES = [
+    private const AUTOFIX_CATEGORIES = [
         'formatting' => [
             'label' => 'Code Formatting & Spacing',
             'risk' => 'low',

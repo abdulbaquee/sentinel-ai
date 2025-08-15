@@ -8,8 +8,10 @@ use Symfony\Component\Finder\Finder;
 
 class CustomRuleManager
 {
-    private const string CUSTOM_RULES_FILE = '.sentinel/custom-rules.json';
-    private const string CUSTOM_RULES_DIR = '.sentinel/rules';
+    /** @var string */
+    private const CUSTOM_RULES_FILE = '.sentinel/custom-rules.json';
+    /** @var string */
+    private const CUSTOM_RULES_DIR = '.sentinel/rules';
 
     private string $projectRoot;
     private string $rulesFile;

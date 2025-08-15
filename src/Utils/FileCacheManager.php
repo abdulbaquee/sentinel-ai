@@ -7,10 +7,14 @@ use Symfony\Component\Finder\Finder;
 
 class FileCacheManager
 {
-    private const string CACHE_DIR = '.sentinel/cache';
-    private const string CACHE_METADATA_FILE = 'metadata.json';
-    private const string FILE_HASHES_FILE = 'file_hashes.json';
-    private const string RULES_HASH_FILE = 'rules_hash.json';
+    /** @var string */
+    private const CACHE_DIR = '.sentinel/cache';
+    /** @var string */
+    private const CACHE_METADATA_FILE = 'metadata.json';
+    /** @var string */
+    private const FILE_HASHES_FILE = 'file_hashes.json';
+    /** @var string */
+    private const RULES_HASH_FILE = 'rules_hash.json';
 
     private string $projectRoot;
     private string $cacheDir;
