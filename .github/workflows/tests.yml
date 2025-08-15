@@ -2,9 +2,9 @@ name: Tests
 
 on:
   push:
-    branches: [ main, develop, 'release/*' ]
+    branches: [main, develop, "release/*"]
   pull_request:
-    branches: [ main, develop ]
+    branches: [main, develop]
 
 jobs:
   test:
@@ -15,49 +15,59 @@ jobs:
         php: [8.2, 8.3, 8.4]
 
     steps:
-    - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
 
-    - name: Setup PHP
-      uses: shivammathur/setup-php@v2
-      with:
-        php-version: ${{ matrix.php }}
-        extensions: mbstring, xml, ctype, iconv, intl, pcre, session, simplexml, tokenizer, phar
-        coverage: none
+      - name: Setup PHP
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: ${{ matrix.php }}
+          extensions: mbstring, xml, ctype, iconv, intl, pcre, session, simplexml, tokenizer, phar, json
+          coverage: none
+          ini-values: memory_limit=512M
 
-    - name: Validate composer.json and composer.lock
-      run: composer validate --strict
+      - name: Validate composer.json and composer.lock
+        run: composer validate --strict
 
-    - name: Cache Composer packages
-      id: composer-cache
-      uses: actions/cache@v3
-      with:
-        path: vendor
-        key: ${{ runner.os }}-php-${{ hashFiles('**/composer.lock') }}
-        restore-keys: |
-          ${{ runner.os }}-php-
+      - name: Cache Composer packages
+        id: composer-cache
+        uses: actions/cache@v3
+        with:
+          path: vendor
+          key: ${{ runner.os }}-php-${{ matrix.php }}-${{ hashFiles('**/composer.lock') }}
+          restore-keys: |
+            ${{ runner.os }}-php-${{ matrix.php }}-
+            ${{ runner.os }}-php-
 
-    - name: Install dependencies
-      run: composer install --prefer-dist --no-progress
+      - name: Install dependencies
+        run: composer install --prefer-dist --no-progress --no-interaction
 
-    - name: Run tests
-      run: composer test
+      - name: Debug environment
+        run: |
+          php --version
+          php -m | grep -E "(json|phar|mbstring)"
+          ls -la config/
+          ls -la tests/
+          pwd
 
-    - name: Run code style check
-      run: composer cs:check
-      continue-on-error: true
+      - name: Run tests
+        run: composer test
 
-    - name: Run static analysis
-      run: composer psalm
-      continue-on-error: true
+      - name: Run code style check
+        run: composer cs:check
+        continue-on-error: true
 
-    - name: Test Sentinel AI functionality
-      run: |
-        chmod +x bin/sentinel
-        php bin/sentinel --version
-        php bin/sentinel analyze src/Version.php --timeout=30
+      - name: Run static analysis
+        run: composer psalm
+        continue-on-error: true
 
-    - name: Build PHAR (Skipped - Known Issues)
-      run: |
-        echo "PHAR build skipped due to known Symfony Console compatibility issues"
-        echo "See README.md for details about PHAR distribution limitations"
-        echo "Source installation is recommended and fully functional"
+      - name: Test Sentinel AI functionality
+        run: |
+          chmod +x bin/sentinel
+          php bin/sentinel --version
+          php bin/sentinel analyze src/Version.php --timeout=30
+
+      - name: Build PHAR (Skipped - Known Issues)
+        run: |
+          echo "PHAR build skipped due to known Symfony Console compatibility issues"
+          echo "See README.md for details about PHAR distribution limitations"
+          echo "Source installation is recommended and fully functional"

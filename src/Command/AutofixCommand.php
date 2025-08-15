@@ -262,7 +262,11 @@ class AutofixCommand extends BaseCommand
 
         // Categorize issues
         $categorizerService = new IssueCategorizerService();
-        $categorizedIssues = $categorizerService->categorizeIssues($results);
+        
+        // Ensure $results has the expected structure for categorizeIssues
+        $phpcsResults = is_array($results) && isset($results['issues']) ? $results : ['issues' => []];
+        /** @var array{issues?: array<int, array<string, mixed>>} $phpcsResults */
+        $categorizedIssues = $categorizerService->categorizeIssues($phpcsResults);
 
         // Step 2: Show selection menu with issue counts
         return $this->showDefaultSelectionMenu($io, $realpath, $options, $dryRun, $force, $categorizedIssues);
@@ -299,12 +303,9 @@ class AutofixCommand extends BaseCommand
 
         // Calculate total fixable issues across all categories
         $totalFixableIssues = 0;
-        foreach ($categorizedIssues as $_category => $issues) {
-            /** @var array<int, array<string, mixed>> $issues */
-            $fixableCount = count(array_filter($issues, function ($issue) {
-                return is_array($issue) && (bool) ($issue['fixable'] ?? false);
-            }));
-            $totalFixableIssues += $fixableCount;
+        foreach ($categorizedIssues as $_category => $categoryData) {
+            /** @var array{issues: array<int, array<string, mixed>>, fixable_count: int} $categoryData */
+            $totalFixableIssues += (int) ($categoryData['fixable_count'] ?? 0);
         }
 
         $io->newLine();
