@@ -35,10 +35,10 @@
     "build:phar": "php -d phar.readonly=0 vendor/bin/box compile",
     "build:local": "./scripts/build-binaries.sh",
     "build": "vendor/bin/box compile",
-    "test": "phpunit",
-    "test:coverage": "phpunit --coverage-html coverage",
+    "test": "phpunit --configuration=config/phpunit.xml",
+    "test:coverage": "phpunit --configuration=config/phpunit.xml --coverage-html coverage",
     "cs:check": "phpcs --standard=PSR12 src/",
     "cs:fix": "phpcbf --standard=PSR12 src/",
-    "psalm": "psalm --show-info=false"
+    "psalm": "psalm --config=config/psalm.xml --show-info=false"
   }
 }

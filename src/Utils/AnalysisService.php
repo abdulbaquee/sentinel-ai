@@ -21,7 +21,7 @@ class AnalysisService
     use ProjectRootTrait;
     use InputOptionsTrait;
 
-    private const int PSALM_ISSUES_FOUND_EXIT_CODE = 2;
+    private const PSALM_ISSUES_FOUND_EXIT_CODE = 2;
 
     public function __construct(string $projectRoot)
     {
