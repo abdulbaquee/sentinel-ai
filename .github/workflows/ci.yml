@@ -113,9 +113,21 @@ jobs:
         shell: bash
         run: |
           echo "Installing dependencies..."
-          if ! composer install --prefer-dist --no-progress --optimize-autoloader; then
-            echo "⚠️ Standard install failed, trying with platform requirements ignored..."
-            composer install --prefer-dist --no-progress --optimize-autoloader --ignore-platform-req=ext-sodium
+          if [ "$RUNNER_OS" = "Windows" ]; then
+            echo "Windows: Installing with platform requirements handling..."
+            if ! composer install --prefer-dist --no-progress --optimize-autoloader; then
+              echo "⚠️ Standard install failed, trying with platform requirements ignored..."
+              composer install --prefer-dist --no-progress --optimize-autoloader --ignore-platform-reqs
+            fi
+            # Ensure Box is explicitly installed on Windows
+            echo "Ensuring Box is available on Windows..."
+            composer require --dev humbug/box --no-interaction
+          else
+            echo "Unix/Linux/macOS: Standard installation..."
+            if ! composer install --prefer-dist --no-progress --optimize-autoloader; then
+              echo "⚠️ Standard install failed, trying with platform requirements ignored..."
+              composer install --prefer-dist --no-progress --optimize-autoloader --ignore-platform-req=ext-sodium
+            fi
           fi
           echo "✅ Dependencies installed successfully"
 
@@ -123,30 +135,33 @@ jobs:
         shell: bash
         run: |
           echo "Checking for Box..."
-          if [ ! -f "vendor/bin/box" ] && [ ! -f "vendor/bin/box.bat" ]; then
-            echo "❌ Box not found in vendor/bin/"
-            echo "Attempting to install Box globally..."
-            composer global require humbug/box
-            # Add composer global bin to PATH for different OS
-            if [ "$RUNNER_OS" = "Windows" ]; then
+          if [ "$RUNNER_OS" = "Windows" ]; then
+            echo "Windows: Checking for box.bat..."
+            if [ ! -f "vendor/bin/box.bat" ]; then
+              echo "❌ box.bat not found in vendor/bin/"
+              echo "Attempting to install Box globally..."
+              composer global require humbug/box
               echo "$APPDATA/Composer/vendor/bin" >> $GITHUB_PATH
             else
-              echo "$HOME/.config/composer/vendor/bin" >> $GITHUB_PATH
-              echo "$HOME/.composer/vendor/bin" >> $GITHUB_PATH
+              echo "✅ box.bat found in vendor/bin/"
+              vendor/bin/box.bat --version
             fi
           else
-            echo "✅ Box found in vendor/bin/"
-            if [ -f "vendor/bin/box" ]; then
+            echo "Unix/Linux/macOS: Checking for box..."
+            if [ ! -f "vendor/bin/box" ]; then
+              echo "❌ Box not found in vendor/bin/"
+              echo "Attempting to install Box globally..."
+              composer global require humbug/box
+              echo "$HOME/.config/composer/vendor/bin" >> $GITHUB_PATH
+              echo "$HOME/.composer/vendor/bin" >> $GITHUB_PATH
+            else
+              echo "✅ Box found in vendor/bin/"
               vendor/bin/box --version
-            elif [ -f "vendor/bin/box.bat" ]; then
-              vendor/bin/box.bat --version
             fi
           fi
 
           echo "Checking composer lockfile..."
-          composer show humbug/box || echo "Box not in lockfile"
-
-      - name: Build PHAR
+          composer show humbug/box || echo "Box not in lockfile"      - name: Build PHAR
         shell: bash
         run: |
           echo "Starting PHAR build..."
@@ -158,56 +173,79 @@ jobs:
           echo "Current directory contents:"
           ls -la
 
-          # Try vendor/bin/box first (Unix/Linux/macOS), then .bat (Windows), then global box
-          if [ -f "vendor/bin/box" ]; then
-            echo "Using local Box (Unix)..."
-            if ! php -d phar.readonly=0 vendor/bin/box compile --config=box.json --allow-composer-check-failure; then
-              echo "❌ Box compile failed, trying with no requirements check..."
-              php -d phar.readonly=0 vendor/bin/box compile --config=box.json --allow-composer-check-failure --no-config || php -d phar.readonly=0 vendor/bin/box compile --config=box.json --dev
+          if [ "$RUNNER_OS" = "Windows" ]; then
+            echo "=== Windows PHAR Build ==="
+
+            # Check for box.bat existence
+            if [ ! -f "vendor/bin/box.bat" ]; then
+              echo "❌ vendor/bin/box.bat not found!"
+              echo "Available files in vendor/bin/:"
+              ls -la vendor/bin/ || echo "vendor/bin/ not found"
+              exit 1
             fi
-          elif [ -f "vendor/bin/box.bat" ]; then
-            echo "Using local Box (Windows)..."
-            echo "Setting up Windows-specific Box environment..."
 
-            # Ensure we're using Git Bash for better compatibility
-            echo "Current shell: $0"
-            echo "Path separator handling: Using forward slashes for Box"
+            echo "✅ Using vendor/bin/box.bat for Windows..."
 
-            # For Windows, use more aggressive bypass of composer checks with no compression
-            if ! BOX_ALLOW_XDEBUG=1 php -d phar.readonly=0 vendor/bin/box.bat compile --config=box.json --no-config; then
-              echo "❌ First attempt failed, trying with different approach..."
-              if ! BOX_ALLOW_XDEBUG=1 php -d phar.readonly=0 vendor/bin/box.bat compile --config=box.json --dev --allow-composer-check-failure; then
-                echo "❌ Second attempt failed, trying minimal config..."
-                # Create a Windows-optimized box config
-                cat > box-minimal.json << 'EOF'
+            # Create Windows-specific box config without Unix settings
+            cat > box-windows.json << 'EOF'
           {
             "main": "bin/sentinel",
             "directories": ["src"],
             "files": ["LICENSE"],
+            "finder": [
+              {
+                "name": ["*.php", "*.json", "functions.php", "PhpStormStubsMap.php"],
+                "in": "vendor"
+              },
+              {
+                "name": ["*.php", "*.json", "*.bash", "*.fish", "*.zsh", "*.txt", "*.md"],
+                "in": "vendor",
+                "path": "Resources"
+              },
+              {
+                "name": ["*.php", "*.json", "*.txt", "*.md"],
+                "in": "vendor",
+                "path": "stubs"
+              },
+              {
+                "name": ["*.php", "*.json"],
+                "in": "vendor",
+                "path": "src"
+              }
+            ],
             "exclude-composer-files": false,
             "output": "sentinel.phar",
             "compression": "NONE",
             "compactors": ["KevinGH\\Box\\Compactor\\Php"],
-            "shebang": "#!/usr/bin/env php",
-            "chmod": "0755",
             "check-requirements": false,
             "force-autodiscovery": false
           }
           EOF
-                BOX_ALLOW_XDEBUG=1 php -d phar.readonly=0 vendor/bin/box.bat compile --config=box-minimal.json --no-config
-              fi
-            fi
-          elif command -v box >/dev/null 2>&1; then
-            echo "Using global Box..."
-            if ! php -d phar.readonly=0 box compile --config=box.json --allow-composer-check-failure; then
-              echo "❌ Box compile failed, trying with no requirements check..."
-              php -d phar.readonly=0 box compile --config=box.json --allow-composer-check-failure --no-config || php -d phar.readonly=0 box compile --config=box.json --dev
-            fi
+
+            # Build with Windows-specific config
+            php -d phar.readonly=0 vendor/bin/box.bat compile --config=box-windows.json --allow-composer-check-failure
+
           else
-            echo "❌ Box not found anywhere"
-            echo "Available files in vendor/bin/:"
-            ls -la vendor/bin/ || echo "vendor/bin/ not found"
-            exit 1
+            echo "=== Unix/Linux/macOS PHAR Build ==="
+
+            if [ -f "vendor/bin/box" ]; then
+              echo "✅ Using vendor/bin/box for Unix/Linux/macOS..."
+              if ! php -d phar.readonly=0 vendor/bin/box compile --config=box.json --allow-composer-check-failure; then
+                echo "❌ Box compile failed, trying with no requirements check..."
+                php -d phar.readonly=0 vendor/bin/box compile --config=box.json --allow-composer-check-failure --no-config || php -d phar.readonly=0 vendor/bin/box compile --config=box.json --dev
+              fi
+            elif command -v box >/dev/null 2>&1; then
+              echo "✅ Using global Box..."
+              if ! php -d phar.readonly=0 box compile --config=box.json --allow-composer-check-failure; then
+                echo "❌ Box compile failed, trying with no requirements check..."
+                php -d phar.readonly=0 box compile --config=box.json --allow-composer-check-failure --no-config || php -d phar.readonly=0 box compile --config=box.json --dev
+              fi
+            else
+              echo "❌ Box not found anywhere"
+              echo "Available files in vendor/bin/:"
+              ls -la vendor/bin/ || echo "vendor/bin/ not found"
+              exit 1
+            fi
           fi
 
       - name: Verify PHAR was created
