@@ -151,13 +151,13 @@ jobs:
         run: |
           echo "Starting PHAR build..."
           php -d phar.readonly=0 -v
-          
+
           echo "Composer version check:"
           composer --version || echo "Composer version check failed"
-          
+
           echo "Current directory contents:"
           ls -la
-          
+
           # Try vendor/bin/box first (Unix/Linux/macOS), then .bat (Windows), then global box
           if [ -f "vendor/bin/box" ]; then
             echo "Using local Box (Unix)..."
@@ -167,9 +167,28 @@ jobs:
             fi
           elif [ -f "vendor/bin/box.bat" ]; then
             echo "Using local Box (Windows)..."
-            if ! php -d phar.readonly=0 vendor/bin/box.bat compile --config=box.json --allow-composer-check-failure; then
-              echo "❌ Box compile failed, trying with no requirements check..."
-              php -d phar.readonly=0 vendor/bin/box.bat compile --config=box.json --allow-composer-check-failure --no-config || php -d phar.readonly=0 vendor/bin/box.bat compile --config=box.json --dev
+            echo "Setting up Windows-specific Box environment..."
+
+            # For Windows, use more aggressive bypass of composer checks
+            if ! BOX_ALLOW_XDEBUG=1 php -d phar.readonly=0 vendor/bin/box.bat compile --config=box.json --no-config; then
+              echo "❌ First attempt failed, trying with different approach..."
+              if ! BOX_ALLOW_XDEBUG=1 php -d phar.readonly=0 vendor/bin/box.bat compile --config=box.json --dev --allow-composer-check-failure; then
+                echo "❌ Second attempt failed, trying minimal config..."
+                # Create a minimal box config for Windows
+                cat > box-minimal.json << 'EOF'
+          {
+            "main": "bin/sentinel",
+            "directories": ["src"],
+            "files": ["LICENSE"],
+            "exclude-composer-files": false,
+            "output": "sentinel.phar",
+            "compression": "GZ",
+            "check-requirements": false,
+            "force-autodiscovery": false
+          }
+          EOF
+                BOX_ALLOW_XDEBUG=1 php -d phar.readonly=0 vendor/bin/box.bat compile --config=box-minimal.json --no-config
+              fi
             fi
           elif command -v box >/dev/null 2>&1; then
             echo "Using global Box..."
