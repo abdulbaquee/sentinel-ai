@@ -76,7 +76,9 @@ jobs:
     name: Build Native-like Binaries
     runs-on: ${{ matrix.os }}
     needs: test
+    timeout-minutes: 30
     strategy:
+      fail-fast: false
       matrix:
         os: [ubuntu-latest, macos-latest, windows-latest]
         include:
@@ -97,12 +99,82 @@ jobs:
           php-version: "8.2"
           extensions: mbstring, json, phar
           ini-values: phar.readonly=0
+          coverage: none
+        timeout-minutes: 5
 
-      - name: Install dependencies
-        run: composer install --prefer-dist --no-progress --no-dev --optimize-autoloader
+      - name: Validate PHP setup
+        run: |
+          php --version
+          php -m | grep -E "(phar|mbstring|json)" || echo "Extensions check"
+
+      - name: Install dependencies (with dev for Box)
+        run: composer install --prefer-dist --no-progress --optimize-autoloader
+
+      - name: Verify and Setup Box
+        shell: bash
+        run: |
+          echo "Checking for Box..."
+          if [ ! -f "vendor/bin/box" ] && [ ! -f "vendor/bin/box.bat" ]; then
+            echo "❌ Box not found in vendor/bin/"
+            echo "Attempting to install Box globally..."
+            composer global require humbug/box
+            # Add composer global bin to PATH for different OS
+            if [ "$RUNNER_OS" = "Windows" ]; then
+              echo "$APPDATA/Composer/vendor/bin" >> $GITHUB_PATH
+            else
+              echo "$HOME/.config/composer/vendor/bin" >> $GITHUB_PATH
+              echo "$HOME/.composer/vendor/bin" >> $GITHUB_PATH
+            fi
+          else
+            echo "✅ Box found in vendor/bin/"
+            if [ -f "vendor/bin/box" ]; then
+              vendor/bin/box --version
+            elif [ -f "vendor/bin/box.bat" ]; then
+              vendor/bin/box.bat --version
+            fi
+          fi
+
+          echo "Checking composer lockfile..."
+          composer show humbug/box || echo "Box not in lockfile"
 
       - name: Build PHAR
-        run: composer run build:phar
+        shell: bash
+        run: |
+          echo "Starting PHAR build..."
+          php -d phar.readonly=0 -v
+
+          # Try vendor/bin/box first (Unix/Linux/macOS), then .bat (Windows), then global box
+          if [ -f "vendor/bin/box" ]; then
+            echo "Using local Box (Unix)..."
+            php -d phar.readonly=0 vendor/bin/box compile
+          elif [ -f "vendor/bin/box.bat" ]; then
+            echo "Using local Box (Windows)..."
+            php -d phar.readonly=0 vendor/bin/box.bat compile
+          elif command -v box >/dev/null 2>&1; then
+            echo "Using global Box..."
+            php -d phar.readonly=0 box compile
+          else
+            echo "❌ Box not found anywhere"
+            echo "Available files in vendor/bin/:"
+            ls -la vendor/bin/ || echo "vendor/bin/ not found"
+            exit 1
+          fi
+
+      - name: Verify PHAR was created
+        shell: bash
+        run: |
+          if [ ! -f "sentinel.phar" ]; then
+            echo "❌ PHAR file not created"
+            echo "Current directory contents:"
+            ls -la
+            exit 1
+          fi
+          echo "✅ PHAR created successfully"
+          ls -la sentinel.phar
+          php sentinel.phar --version
+
+      - name: Remove dev dependencies after build
+        run: composer install --prefer-dist --no-progress --no-dev --optimize-autoloader
 
       - name: Create native-like wrapper
         run: |
