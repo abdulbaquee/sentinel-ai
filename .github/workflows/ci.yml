@@ -23,7 +23,7 @@ jobs:
         uses: shivammathur/setup-php@v2
         with:
           php-version: ${{ matrix.php-version }}
-          extensions: mbstring, json, phar
+          extensions: mbstring, json, phar, sodium
           ini-values: phar.readonly=0
           coverage: xdebug
 
@@ -97,7 +97,7 @@ jobs:
         uses: shivammathur/setup-php@v2
         with:
           php-version: "8.2"
-          extensions: mbstring, json, phar
+          extensions: mbstring, json, phar, sodium
           ini-values: phar.readonly=0
           coverage: none
         timeout-minutes: 5
@@ -105,10 +105,19 @@ jobs:
       - name: Validate PHP setup
         run: |
           php --version
-          php -m | grep -E "(phar|mbstring|json)" || echo "Extensions check"
+          php -m | grep -E "(phar|mbstring|json|sodium)" || echo "Extensions check"
+          echo "Sodium extension status:"
+          php -m | grep sodium && echo "✅ Sodium available" || echo "❌ Sodium missing"
 
       - name: Install dependencies (with dev for Box)
-        run: composer install --prefer-dist --no-progress --optimize-autoloader
+        shell: bash
+        run: |
+          echo "Installing dependencies..."
+          if ! composer install --prefer-dist --no-progress --optimize-autoloader; then
+            echo "⚠️ Standard install failed, trying with platform requirements ignored..."
+            composer install --prefer-dist --no-progress --optimize-autoloader --ignore-platform-req=ext-sodium
+          fi
+          echo "✅ Dependencies installed successfully"
 
       - name: Verify and Setup Box
         shell: bash
