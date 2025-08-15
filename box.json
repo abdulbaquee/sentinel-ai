@@ -26,5 +26,7 @@
   "exclude-composer-files": false,
   "output": "sentinel.phar",
   "compression": "GZ",
-  "compactors": ["KevinGH\\Box\\Compactor\\Php"]
+  "compactors": ["KevinGH\\Box\\Compactor\\Php"],
+  "check-requirements": false,
+  "force-autodiscovery": false
 }
