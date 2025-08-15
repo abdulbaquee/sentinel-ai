@@ -60,3 +60,28 @@ htmlcov/
 
 # Configuration overrides
 config/local.*
+
+# Distribution and build artifacts
+/dist/
+sentinel.phar
+*.phar
+
+# Analysis reports
+sentinel-ai-reports/
+.sentinel/
+
+# Temporary files
+PUBLIC_INSTALL.sh
+RELEASES_REPO_README.md
+install-public.sh
+test_constants.php
+
+# IDE and editor files
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# OS generated files
+.DS_Store
+Thumbs.db

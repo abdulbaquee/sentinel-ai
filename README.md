@@ -6,42 +6,41 @@
 [![PHP Version](https://img.shields.io/badge/php-%3E%3D8.2-blue.svg)](https://php.net/)
 [![Build Status](https://img.shields.io/badge/build-passing-brightgreen.svg)]()
 
-## ✨ **NEW: Native Binary Distribution (v1.0.3)**
+## ✨ **Official Release Distribution (v1.0.4)**
 
-🎉 **No PHP required!** Sentinel AI now ships as native binaries for Linux, macOS, and Windows:
+🎉 **Get Sentinel AI from our official releases repository:**
+
+**[📦 Download from sentinel-ai-releases](https://github.com/abdulbaquee/sentinel-ai-releases)**
 
 ```bash
-# Linux/macOS - One command installation
-curl -sSL https://raw.githubusercontent.com/abdulbaquee/sentinel-ai/main/install.sh | bash
-
-# Windows - PowerShell (run as Administrator)
-Invoke-Expression (Invoke-WebRequest -Uri "https://raw.githubusercontent.com/abdulbaquee/sentinel-ai/main/install.ps1" -UseBasicParsing).Content
+# One-line installation (Linux/macOS/Windows)
+curl -sSL https://raw.githubusercontent.com/abdulbaquee/sentinel-ai-releases/main/install.sh | bash
 ```
 
-**🚀 Benefits:**
-- ⚡ **Faster startup** - No PHP process spawning overhead
-- 🔒 **Better security** - Native executables pass corporate policies
-- 🌍 **Cross-platform** - One binary per OS/architecture
-- 📦 **No dependencies** - No PHP installation required
+**🚀 Features:**
+- ⚡ **Cross-platform binaries** - Native executables for all OS
+- 🔒 **Secure distribution** - SHA256 checksums and signed releases
+- 🌍 **Global availability** - Public repository with easy access
+- 📦 **Professional packaging** - Complete documentation and support
 
 ## 🚀 Quick Start
 
 ### Installation
 
-#### Option 1: Native Binary (Recommended - No PHP Required)
+#### Option 1: Official Releases (Recommended)
 
-**Linux/macOS:**
+**[📦 Get from releases repository](https://github.com/abdulbaquee/sentinel-ai-releases)**
+
 ```bash
-curl -sSL https://raw.githubusercontent.com/abdulbaquee/sentinel-ai/main/install.sh | bash
+# Automated installation
+curl -sSL https://raw.githubusercontent.com/abdulbaquee/sentinel-ai-releases/main/install.sh | bash
+
+# Manual download
+curl -L https://github.com/abdulbaquee/sentinel-ai-releases/releases/latest/download/sentinel.phar -o sentinel
+chmod +x sentinel && ./sentinel --version
 ```
 
-**Windows:**
-```powershell
-# Run PowerShell as Administrator
-Invoke-Expression (Invoke-WebRequest -Uri "https://raw.githubusercontent.com/abdulbaquee/sentinel-ai/main/install.ps1" -UseBasicParsing).Content
-```
-
-#### Option 2: Source Installation (For Developers)
+#### Option 2: Development Installation (For Contributors)
 ```bash
 git clone https://github.com/abdulbaquee/sentinel-ai.git
 cd sentinel-ai
