@@ -404,7 +404,10 @@ class AutofixCommand extends BaseCommand
         $riskCategories = $categorizerService->getCategoriesByRiskLevel($riskLevel);
         $filteredIssues = $categorizerService->filterIssuesByCategories($categorizedIssues, $riskCategories);
 
-        $fixableCount = count(array_filter($filteredIssues, fn($issue) => is_array($issue) && ($issue['fixable'] ?? false)));
+        $fixableCount = count(array_filter(
+            $filteredIssues,
+            fn($issue) => is_array($issue) && ($issue['fixable'] ?? false)
+        ));
 
         if ($fixableCount === 0) {
             $io->warning('No fixable issues found in the selected risk level.');
@@ -435,7 +438,10 @@ class AutofixCommand extends BaseCommand
         $categorizerService = new IssueCategorizerService();
         $filteredIssues = $categorizerService->filterIssuesByCategories($categorizedIssues, $selectedCategories);
 
-        $fixableCount = count(array_filter($filteredIssues, fn($issue) => is_array($issue) && ($issue['fixable'] ?? false)));
+        $fixableCount = count(array_filter(
+            $filteredIssues,
+            fn($issue) => is_array($issue) && ($issue['fixable'] ?? false)
+        ));
 
         if ($fixableCount === 0) {
             $io->warning('No fixable issues found in the selected categories.');

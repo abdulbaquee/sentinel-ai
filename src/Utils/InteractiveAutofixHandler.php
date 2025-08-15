@@ -73,7 +73,13 @@ class InteractiveAutofixHandler
      * Show category table
      */
     /**
-     * @param array<string, array{total_count: int, fixable_count: int, risk: string, label: string, issues: array<int, array<string, mixed>>}> $categorizedIssues
+     * @param array<string, array{
+     *     total_count: int,
+     *     fixable_count: int,
+     *     risk: string,
+     *     label: string,
+     *     issues: array<int, array<string, mixed>>
+     * }> $categorizedIssues
      */
     private function showCategoryTable(SymfonyStyle $io, array $categorizedIssues): void
     {
@@ -107,7 +113,13 @@ class InteractiveAutofixHandler
      * Show custom category selection
      */
     /**
-     * @param array<string, array{total_count: int, fixable_count: int, risk: string, label: string, issues: array<int, array<string, mixed>>}> $categorizedIssues
+     * @param array<string, array{
+     *     total_count: int,
+     *     fixable_count: int,
+     *     risk: string,
+     *     label: string,
+     *     issues: array<int, array<string, mixed>>
+     * }> $categorizedIssues
      * @return array<string>
      */
     private function showCustomCategorySelection(SymfonyStyle $io, array $categorizedIssues): array
@@ -153,7 +165,13 @@ class InteractiveAutofixHandler
      * Get selected categories by risk level
      */
     /**
-     * @param array<string, array{total_count: int, fixable_count: int, risk: string, label: string, issues: array<int, array<string, mixed>>}> $categorizedIssues
+     * @param array<string, array{
+     *     total_count: int,
+     *     fixable_count: int,
+     *     risk: string,
+     *     label: string,
+     *     issues: array<int, array<string, mixed>>
+     * }> $categorizedIssues
      * @return array<string>
      */
     private function getSelectedCategoriesByRisk(array $categorizedIssues, string $maxRiskLevel): array
@@ -176,7 +194,13 @@ class InteractiveAutofixHandler
      * Show detailed breakdown by category
      */
     /**
-     * @param array<string, array{total_count: int, fixable_count: int, risk: string, label: string, issues: array<int, array<string, mixed>>}> $categorizedIssues
+     * @param array<string, array{
+     *     total_count: int,
+     *     fixable_count: int,
+     *     risk: string,
+     *     label: string,
+     *     issues: array<int, array<string, mixed>>
+     * }> $categorizedIssues
      */
     public function showDetailedBreakdown(SymfonyStyle $io, array $categorizedIssues): void
     {
@@ -216,7 +240,13 @@ class InteractiveAutofixHandler
      */
     /**
      * @param array<string> $selectedCategories
-     * @param array<string, array{total_count: int, fixable_count: int, risk: string, label: string, issues: array<int, array<string, mixed>>}> $categorizedIssues
+     * @param array<string, array{
+     *     total_count: int,
+     *     fixable_count: int,
+     *     risk: string,
+     *     label: string,
+     *     issues: array<int, array<string, mixed>>
+     * }> $categorizedIssues
      */
     public function confirmSelection(SymfonyStyle $io, array $selectedCategories, array $categorizedIssues): bool
     {
