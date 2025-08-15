@@ -2,10 +2,13 @@
 
 namespace Sentinel\Runner;
 
+use Sentinel\Utils\PharAwareTrait;
 use Symfony\Component\Process\Process;
 
 class PhpcsRunner extends BaseRunner
 {
+    use PharAwareTrait;
+
     public function __construct(string $projectRoot)
     {
         $this->projectRoot = $projectRoot;
@@ -13,7 +16,7 @@ class PhpcsRunner extends BaseRunner
 
     public function run(string $path, string $standard, ?string $ignore, int $timeout): Process
     {
-        $phpcsPath = $this->projectRoot . '/vendor/bin/phpcs';
+        $phpcsPath = $this->resolveBinaryPath($this->projectRoot, 'vendor/bin/phpcs');
 
         $this->validateBinary($phpcsPath, 'PHP_CodeSniffer');
 

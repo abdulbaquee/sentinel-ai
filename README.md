@@ -3,46 +3,45 @@
 **Automated PHP code analysis tool with intelligent reporting and categorized auto-fix capabilities.**
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
-[![PHP Version](https://img.shields.io/badge/php-%3E%3D8.1-blue.svg)](https://php.net/)
+[![PHP Version](https://img.shields.io/badge/php-%3E%3D8.2-blue.svg)](https://php.net/)
 [![Build Status](https://img.shields.io/badge/build-passing-brightgreen.svg)]()
 
-## ✨ **NEW: Categorized Auto-Fix System (v1.0.2)**
+## ✨ **NEW: Native Binary Distribution (v1.0.3)**
 
-🎉 **The most awaited feature is here!** Granular control over auto-fixing with risk-based categorization:
+🎉 **No PHP required!** Sentinel AI now ships as native binaries for Linux, macOS, and Windows:
 
 ```bash
-# Interactive auto-fix with category selection
-sentinel autofix src/
+# Linux/macOS - One command installation
+curl -sSL https://raw.githubusercontent.com/abdulbaquee/sentinel-ai/main/install.sh | bash
 
-# Fix only low-risk issues (recommended)
-sentinel autofix src/ --risk-level=low
-
-# Preview changes without applying
-sentinel autofix src/ --dry-run
-
-# Advanced interactive mode
-sentinel autofix src/ --interactive
+# Windows - PowerShell (run as Administrator)
+Invoke-Expression (Invoke-WebRequest -Uri "https://raw.githubusercontent.com/abdulbaquee/sentinel-ai/main/install.ps1" -UseBasicParsing).Content
 ```
 
-**🎛️ 5 Auto-Fix Categories:**
-- 🎨 **Code Formatting & Spacing** (LOW risk) - Safe spacing and indentation fixes
-- 🔗 **Brackets & Braces Placement** (LOW risk) - Brace positioning standards  
-- 📝 **Naming Conventions** (MEDIUM risk) - Variable and method naming
-- 🏗️ **Code Structure & Organization** (MEDIUM risk) - Class and method structure
-- ⚡ **Logic & Flow Changes** (HIGH risk) - Requires manual review
-
-**🛡️ Smart Workflow:**
-1. Initial confirmation (skip with `--force`)
-2. Risk-based recommendations (LOW risk recommended)
-3. Custom category selection with issue counts
-4. Detailed breakdown with navigation
-5. Cancel at any stage
+**🚀 Benefits:**
+- ⚡ **Faster startup** - No PHP process spawning overhead
+- 🔒 **Better security** - Native executables pass corporate policies
+- 🌍 **Cross-platform** - One binary per OS/architecture
+- 📦 **No dependencies** - No PHP installation required
 
 ## 🚀 Quick Start
 
 ### Installation
 
-#### Option 1: Source Installation (Recommended)
+#### Option 1: Native Binary (Recommended - No PHP Required)
+
+**Linux/macOS:**
+```bash
+curl -sSL https://raw.githubusercontent.com/abdulbaquee/sentinel-ai/main/install.sh | bash
+```
+
+**Windows:**
+```powershell
+# Run PowerShell as Administrator
+Invoke-Expression (Invoke-WebRequest -Uri "https://raw.githubusercontent.com/abdulbaquee/sentinel-ai/main/install.ps1" -UseBasicParsing).Content
+```
+
+#### Option 2: Source Installation (For Developers)
 ```bash
 git clone https://github.com/abdulbaquee/sentinel-ai.git
 cd sentinel-ai
@@ -51,15 +50,6 @@ chmod +x bin/sentinel
 
 # Add to PATH (optional)
 sudo ln -s $(pwd)/bin/sentinel /usr/local/bin/sentinel
-```
-
-#### Option 2: PHAR Distribution (⚠️ Currently Unavailable)
-```bash
-# PHAR distribution is currently unavailable due to compatibility issues between 
-# Humbug Box and Symfony Console's resource structure (polyfill-intl-normalizer).
-# This is a known upstream issue affecting PHAR compilation with Symfony dependencies.
-# Please use source installation (Option 1) for now - it provides full functionality.
-# We'll provide PHAR distribution once this compatibility issue is resolved.
 ```
 
 #### Verify Installation
@@ -79,6 +69,17 @@ sentinel analyze src/Command/AnalyzeCommand.php
 sentinel analyze --output=html --output-dir=reports/
 ```
 
+### 📁 **Which Sentinel File to Use?**
+
+| Use Case | Command | Description |
+|----------|---------|-------------|
+| **Daily use** | `sentinel analyze` | After global installation |
+| **Quick testing** | `./dist/sentinel analyze` | Direct use, no installation |
+| **Development** | `./bin/sentinel analyze` | For development work |
+| **Direct PHAR** | `./dist/sentinel.phar analyze` | Advanced users |
+
+**📖 [See File Usage Guide](docs/user-guides/FILE_USAGE_GUIDE.md) for detailed comparison**
+
 ## 🔧 Features
 
 ### 🎯 **Categorized Auto-Fix System** *(NEW in v1.0.2)*
@@ -97,12 +98,21 @@ sentinel analyze --output=html --output-dir=reports/
 
 ## 📖 Documentation
 
+### **📚 User Documentation**
+- **[Complete User Guide](docs/user-guides/USER_GUIDE.md)** - Everything you need to know to use Sentinel AI
+- **[Quick Reference](docs/user-guides/QUICK_REFERENCE.md)** - Essential commands and workflows
+- **[File Usage Guide](docs/user-guides/FILE_USAGE_GUIDE.md)** - Which Sentinel file to use and when
+- **[Implementation Summary](docs/developer/IMPLEMENTATION_SUMMARY.md)** - Technical details and architecture
+- **[Test Results](docs/developer/TEST_RESULTS.md)** - Comprehensive testing and verification
+
+### **🔧 Developer Documentation**
+
 | Resource | Description |
 |----------|-------------|
-| [Installation Guide](docs/installation.md) | Detailed installation instructions |
-| [Usage Examples](docs/usage.md) | Common use cases and examples |
-| [Configuration](docs/configuration.md) | Customization options |
-| [API Reference](docs/api.md) | Command line interface documentation |
+| [Installation Guide](docs/GLOBAL_INSTALLATION.md) | Detailed installation instructions |
+| [Usage Examples](docs/user-guides/USER_GUIDE.md) | Common use cases and examples |
+| [Configuration](docs/PHP_SETTINGS_PHAR.md) | Customization options |
+| [API Reference](docs/PHAR_QUICK_REFERENCE.md) | Command line interface documentation |
 
 ## 🛠️ Development
 

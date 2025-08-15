@@ -72,6 +72,9 @@ class InteractiveAutofixHandler
     /**
      * Show category table
      */
+    /**
+     * @param array<string, array{total_count: int, fixable_count: int, risk: string, label: string, issues: array<int, array<string, mixed>>}> $categorizedIssues
+     */
     private function showCategoryTable(SymfonyStyle $io, array $categorizedIssues): void
     {
         $headers = ['Category', 'Count', 'Risk', 'Fixable', 'Examples'];
@@ -102,6 +105,10 @@ class InteractiveAutofixHandler
 
     /**
      * Show custom category selection
+     */
+    /**
+     * @param array<string, array{total_count: int, fixable_count: int, risk: string, label: string, issues: array<int, array<string, mixed>>}> $categorizedIssues
+     * @return array<string>
      */
     private function showCustomCategorySelection(SymfonyStyle $io, array $categorizedIssues): array
     {
@@ -145,6 +152,10 @@ class InteractiveAutofixHandler
     /**
      * Get selected categories by risk level
      */
+    /**
+     * @param array<string, array{total_count: int, fixable_count: int, risk: string, label: string, issues: array<int, array<string, mixed>>}> $categorizedIssues
+     * @return array<string>
+     */
     private function getSelectedCategoriesByRisk(array $categorizedIssues, string $maxRiskLevel): array
     {
         $riskLevels = ['low' => 1, 'medium' => 2, 'high' => 3];
@@ -164,6 +175,9 @@ class InteractiveAutofixHandler
     /**
      * Show detailed breakdown by category
      */
+    /**
+     * @param array<string, array{total_count: int, fixable_count: int, risk: string, label: string, issues: array<int, array<string, mixed>>}> $categorizedIssues
+     */
     public function showDetailedBreakdown(SymfonyStyle $io, array $categorizedIssues): void
     {
         $io->section('📊 Detailed Breakdown by Category');
@@ -178,7 +192,7 @@ class InteractiveAutofixHandler
 
             $io->writeln(
                 "\n<options=bold>{$icon} {$categoryData['label']}</options=bold> " .
-                "(<{$riskColor}>" . strtoupper($categoryData['risk']) . " risk</{$riskColor}>)"
+                    "(<{$riskColor}>" . strtoupper($categoryData['risk']) . " risk</{$riskColor}>)"
             );
 
             $io->writeln("Total: {$categoryData['total_count']}, Fixable: {$categoryData['fixable_count']}");
@@ -199,6 +213,10 @@ class InteractiveAutofixHandler
 
     /**
      * Confirm selection before applying fixes
+     */
+    /**
+     * @param array<string> $selectedCategories
+     * @param array<string, array{total_count: int, fixable_count: int, risk: string, label: string, issues: array<int, array<string, mixed>>}> $categorizedIssues
      */
     public function confirmSelection(SymfonyStyle $io, array $selectedCategories, array $categorizedIssues): bool
     {
@@ -293,6 +311,7 @@ class InteractiveAutofixHandler
     private function extractRuleName(string $source): string
     {
         $parts = explode('.', $source);
-        return end($parts) ?? 'Unknown';
+        $lastPart = end($parts);
+        return $lastPart !== false ? $lastPart : 'Unknown';
     }
 }

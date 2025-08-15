@@ -9,6 +9,7 @@ class IssueCategorizerService
 {
     /**
      * Issue categories with risk levels and patterns
+     * @var array<string, array<string, mixed>>
      */
     private const AUTOFIX_CATEGORIES = [
         'formatting' => [
@@ -87,6 +88,10 @@ class IssueCategorizerService
     /**
      * Categorize PHPCS issues by type and risk level
      */
+    /**
+     * @param array{issues?: array<int, array<string, mixed>>} $phpcsResults
+     * @return array<string, array{total_count: int, fixable_count: int, risk: string, label: string, issues: array<int, array<string, mixed>>}>
+     */
     public function categorizeIssues(array $phpcsResults): array
     {
         $issues = $phpcsResults['issues'] ?? [];
@@ -153,6 +158,10 @@ class IssueCategorizerService
     /**
      * Get fixable issues by category
      */
+    /**
+     * @param array<string, array{total_count: int, fixable_count: int, risk: string, label: string, issues: array<int, array<string, mixed>>}> $categorizedIssues
+     * @return array<string, array<int, array<string, mixed>>>
+     */
     public function getFixableByCategory(array $categorizedIssues): array
     {
         $fixable = [];
@@ -170,6 +179,11 @@ class IssueCategorizerService
     /**
      * Filter issues by selected categories
      */
+    /**
+     * @param array<string, array{total_count: int, fixable_count: int, risk: string, label: string, issues: array<int, array<string, mixed>>}> $categorizedIssues
+     * @param array<string> $selectedCategories
+     * @return array<int, array<string, mixed>>
+     */
     public function filterIssuesByCategories(array $categorizedIssues, array $selectedCategories): array
     {
         $filtered = [];
@@ -185,6 +199,10 @@ class IssueCategorizerService
 
     /**
      * Filter issues by maximum risk level
+     */
+    /**
+     * @param array<string, array{total_count: int, fixable_count: int, risk: string, label: string, issues: array<int, array<string, mixed>>}> $categorizedIssues
+     * @return array<int, array<string, mixed>>
      */
     public function filterIssuesByRiskLevel(array $categorizedIssues, string $maxRiskLevel): array
     {
@@ -211,7 +229,7 @@ class IssueCategorizerService
     {
         foreach ($patterns as $pattern) {
             /** @var string $pattern */
-            if (fnmatch((string) $pattern, $source)) {
+            if (fnmatch($pattern, $source)) {
                 return true;
             }
         }
@@ -220,6 +238,10 @@ class IssueCategorizerService
 
     /**
      * Get summary statistics for categorized issues
+     */
+    /**
+     * @param array<string, array{total_count: int, fixable_count: int, risk: string, label: string, issues: array<int, array<string, mixed>>}> $categorizedIssues
+     * @return array{total_issues: int, total_fixable: int, by_risk_fixable: array<string, int>, by_risk: array<string, int>}
      */
     public function getSummaryStats(array $categorizedIssues): array
     {

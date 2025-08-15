@@ -9,7 +9,9 @@ class SimpleDuplicateDetector
 {
     private int $minLines;
 
+    /** @var int */
     private const BOILERPLATE_PATTERN_THRESHOLD = 2;
+    /** @var int */
     private const MIN_NON_BOILERPLATE_LENGTH = 30;
 
     public function __construct(int $minLines = 5)

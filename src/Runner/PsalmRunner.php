@@ -2,12 +2,12 @@
 
 namespace Sentinel\Runner;
 
+use Sentinel\Utils\PharAwareTrait;
 use Symfony\Component\Process\Process;
 
 class PsalmRunner extends BaseRunner
 {
-    // Property inherited from ProjectRootTrait via BaseRunner
-    protected string $projectRoot;
+    use PharAwareTrait;
 
     public function __construct(string $projectRoot)
     {
@@ -16,8 +16,8 @@ class PsalmRunner extends BaseRunner
 
     public function run(string $path, int $timeout): Process
     {
-        $psalmPath = $this->projectRoot . '/vendor/bin/psalm';
-        $configPath = $this->projectRoot . '/psalm.xml';
+        $psalmPath = $this->resolveBinaryPath($this->projectRoot, 'vendor/bin/psalm');
+        $configPath = $this->resolveConfigPath($this->projectRoot, 'config/psalm.xml');
 
         $this->validateBinary($psalmPath, 'Psalm');
         $this->validateConfigFile($configPath, 'Psalm');

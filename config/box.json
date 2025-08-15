@@ -1,0 +1,30 @@
+{
+  "main": "../bin/sentinel",
+  "directories": ["../src"],
+  "files": ["../LICENSE"],
+  "finder": [
+    {
+      "name": ["*.php", "*.json", "functions.php", "PhpStormStubsMap.php"],
+      "in": "../vendor"
+    },
+    {
+      "name": ["*.php", "*.json", "*.bash", "*.fish", "*.zsh", "*.txt", "*.md"],
+      "in": "../vendor",
+      "path": "Resources"
+    },
+    {
+      "name": ["*.php", "*.json", "*.txt", "*.md"],
+      "in": "../vendor",
+      "path": "stubs"
+    },
+    {
+      "name": ["*.php", "*.json"],
+      "in": "../vendor",
+      "path": "src"
+    }
+  ],
+  "exclude-composer-files": false,
+  "output": "../sentinel.phar",
+  "compression": "GZ",
+  "compactors": ["KevinGH\\Box\\Compactor\\Php"]
+}

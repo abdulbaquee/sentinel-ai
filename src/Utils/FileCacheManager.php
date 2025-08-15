@@ -7,9 +7,13 @@ use Symfony\Component\Finder\Finder;
 
 class FileCacheManager
 {
+    /** @var string */
     private const CACHE_DIR = '.sentinel/cache';
+    /** @var string */
     private const CACHE_METADATA_FILE = 'metadata.json';
+    /** @var string */
     private const FILE_HASHES_FILE = 'file_hashes.json';
+    /** @var string */
     private const RULES_HASH_FILE = 'rules_hash.json';
 
     private string $projectRoot;
@@ -366,12 +370,12 @@ class FileCacheManager
     private function getCurrentRulesHash(): string
     {
         $rulesFiles = [
-            'phpcs.xml',
-            'psalm.xml',
-            'phpcs.xml.dist',
-            'psalm.xml.dist',
-            'phpunit.xml',
-            'phpunit.xml.dist'
+            'config/phpcs.xml',
+            'config/psalm.xml',
+            'config/phpcs.xml.dist',
+            'config/psalm.xml.dist',
+            'config/phpunit.xml',
+            'config/phpunit.xml.dist'
         ];
 
         $rulesContent = '';

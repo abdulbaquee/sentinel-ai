@@ -336,7 +336,7 @@ class CustomRulesCommand extends BaseCommand
 
         foreach ($rulesToImport as $ruleName => $rule) {
             // Ensure $rule is an array
-            if (!is_array($rule)) {
+            if (!is_array($rule) || !isset($rule['pattern'])) {
                 $io->text("Skipping invalid rule (not an array)");
                 $errorCount++;
                 continue;
@@ -387,7 +387,7 @@ class CustomRulesCommand extends BaseCommand
                 'severity' => $rule['severity'],
                 'message' => $rule['message'],
                 'file_types' => isset($rule['file_types']) && is_array($rule['file_types']) ?
-                               $rule['file_types'] : ['php']
+                    $rule['file_types'] : ['php']
             ];
 
             if ($this->ruleManager->saveRule($actualRuleName, $typedRule)) {

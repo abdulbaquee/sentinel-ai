@@ -1,6 +1,6 @@
 #!/bin/bash
 
-# Sentinel AI Global Installation Script
+# Sentinel AI Native Binary Installer
 # This script installs Sentinel AI globally on Unix-like systems (Linux, macOS)
 
 set -e
@@ -13,12 +13,9 @@ BLUE='\033[0;34m'
 NC='\033[0m' # No Color
 
 # Configuration
-SENTINEL_VERSION="1.0.0"
+GITHUB_REPO="abdulbaquee/sentinel-ai"
 INSTALL_DIR="/usr/local/bin"
 SENTINEL_BINARY="sentinel"
-GITHUB_REPO="abdulbaquee/sentinel-ai"
-PHAR_FILENAME="sentinel.phar"
-RELEASE_URL="https://github.com/${GITHUB_REPO}/releases/latest/download/${PHAR_FILENAME}"
 
 # Function to print colored output
 print_status() {
@@ -42,33 +39,35 @@ command_exists() {
     command -v "$1" >/dev/null 2>&1
 }
 
-# Function to check PHP requirements
-check_php_requirements() {
-    print_status "Checking PHP requirements..."
+# Function to detect OS and architecture
+detect_platform() {
+    OS=$(uname -s | tr '[:upper:]' '[:lower:]')
+    ARCH=$(uname -m)
+
+    case $ARCH in
+        x86_64) ARCH="x86_64" ;;
+        aarch64|arm64) ARCH="aarch64" ;;
+        *) 
+            print_error "Unsupported architecture: $ARCH"
+            echo "Supported architectures: x86_64, aarch64/arm64"
+            exit 1 
+            ;;
+    esac
+
+    case $OS in
+        linux) OS="linux" ;;
+        darwin) OS="macos" ;;
+        *) 
+            print_error "Unsupported OS: $OS"
+            echo "Supported operating systems: Linux, macOS"
+            exit 1 
+            ;;
+    esac
+
+    BINARY="sentinel-${OS}-${ARCH}"
+    RELEASE_URL="https://github.com/${GITHUB_REPO}/releases/latest/download/${BINARY}"
     
-    if ! command_exists php; then
-        print_error "PHP is not installed or not in PATH"
-        echo "Please install PHP 8.2 or higher and try again."
-        exit 1
-    fi
-    
-    PHP_VERSION=$(php -r "echo PHP_VERSION;")
-    print_status "PHP version: $PHP_VERSION"
-    
-    # Check PHP version (8.2+)
-    if php -r "exit(version_compare(PHP_VERSION, '8.2.0', '<') ? 1 : 0);"; then
-        print_error "PHP 8.2 or higher is required. Current version: $PHP_VERSION"
-        exit 1
-    fi
-    
-    # Check PHAR extension
-    if ! php -r "exit(extension_loaded('phar') ? 0 : 1);"; then
-        print_error "PHP PHAR extension is not enabled"
-        echo "Please enable the PHAR extension in your php.ini file."
-        exit 1
-    fi
-    
-    print_success "PHP requirements met"
+    print_status "Detected platform: ${OS}-${ARCH}"
 }
 
 # Function to check if Sentinel AI is already installed
@@ -104,58 +103,52 @@ validate_release_url() {
     if [ "$HTTP_CODE" = "200" ]; then
         print_success "Release URL is accessible"
     else
-        print_error "Release URL is not accessible (HTTP $HTTP_CODE)"
-        print_error "URL: $RELEASE_URL"
-        print_error "Please check if the release exists and try again."
+        print_error "Release URL returned HTTP $HTTP_CODE"
+        echo "This might indicate that no release is available yet."
+        echo "Please check: https://github.com/$GITHUB_REPO/releases"
         exit 1
     fi
 }
 
 # Function to download Sentinel AI
 download_sentinel() {
-    print_status "Downloading Sentinel AI..."
-    
-    # Validate release URL first
-    validate_release_url
+    print_status "Downloading Sentinel AI for ${OS}-${ARCH}..."
     
     # Create temporary directory
     TEMP_DIR=$(mktemp -d)
     cd "$TEMP_DIR"
     
-    # Download the PHAR file
+    # Download the binary
     if command_exists curl; then
-        curl -L -o "$PHAR_FILENAME" "$RELEASE_URL"
+        if ! curl -L -o "$BINARY" "$RELEASE_URL"; then
+            print_error "Failed to download Sentinel AI"
+            exit 1
+        fi
     elif command_exists wget; then
-        wget -O "$PHAR_FILENAME" "$RELEASE_URL"
+        if ! wget -O "$BINARY" "$RELEASE_URL"; then
+            print_error "Failed to download Sentinel AI"
+            exit 1
+        fi
     else
         print_error "Neither curl nor wget is available. Please install one of them."
         exit 1
     fi
     
-    # Check if download was successful
-    if [ ! -f "$PHAR_FILENAME" ]; then
-        print_error "Failed to download Sentinel AI"
-        print_error "Expected file: $PHAR_FILENAME"
+    # Make executable
+    chmod +x "$BINARY"
+    
+    # Test the binary
+    print_status "Testing Sentinel AI..."
+    if ! ./"$BINARY" --version >/dev/null 2>&1; then
+        print_error "Failed to test Sentinel AI. The binary might be corrupted."
         exit 1
     fi
     
-    print_success "Download completed"
+    print_success "Download completed successfully"
 }
 
 # Function to install Sentinel AI
 install_sentinel() {
-    print_status "Installing Sentinel AI..."
-    
-    # Make the PHAR file executable
-    chmod +x "$PHAR_FILENAME"
-    
-    # Test the PHAR file
-    print_status "Testing Sentinel AI..."
-    if ! php "$PHAR_FILENAME" --version >/dev/null 2>&1; then
-        print_error "Failed to test Sentinel AI. The PHAR file might be corrupted."
-        exit 1
-    fi
-    
     # Create installation directory if it doesn't exist
     if [ ! -d "$INSTALL_DIR" ]; then
         print_status "Creating installation directory: $INSTALL_DIR"
@@ -164,7 +157,7 @@ install_sentinel() {
     
     # Move to installation directory
     print_status "Installing to: $INSTALL_DIR"
-    sudo mv "$PHAR_FILENAME" "$INSTALL_DIR/$SENTINEL_BINARY"
+    sudo mv "$BINARY" "$INSTALL_DIR/$SENTINEL_BINARY"
     
     # Verify installation
     if [ -f "$INSTALL_DIR/$SENTINEL_BINARY" ]; then
@@ -220,7 +213,7 @@ cleanup() {
 
 # Main installation process
 main() {
-    echo "Sentinel AI Global Installation Script"
+    echo "🚀 Sentinel AI Native Binary Installer"
     echo "======================================"
     echo
     
@@ -232,11 +225,14 @@ main() {
         print_warning "Running as root. This is not recommended for security reasons."
     fi
     
-    # Check requirements
-    check_php_requirements
+    # Detect platform
+    detect_platform
     
     # Check existing installation
     check_existing_installation
+    
+    # Validate release URL
+    validate_release_url
     
     # Download and install
     download_sentinel
@@ -247,34 +243,7 @@ main() {
     
     # Show usage information
     show_usage_info
-    
-    print_success "Installation completed successfully!"
 }
 
-# Handle command line arguments
-case "${1:-}" in
-    --help|-h)
-        echo "Sentinel AI Global Installation Script"
-        echo
-        echo "Usage: $0 [OPTIONS]"
-        echo
-        echo "Options:"
-        echo "  --help, -h    Show this help message"
-        echo "  --version     Show version information"
-        echo
-        echo "This script installs Sentinel AI globally on your system."
-        exit 0
-        ;;
-    --version)
-        echo "Sentinel AI Installation Script v$SENTINEL_VERSION"
-        exit 0
-        ;;
-    "")
-        main
-        ;;
-    *)
-        print_error "Unknown option: $1"
-        echo "Use --help for usage information"
-        exit 1
-        ;;
-esac 
+# Run main function
+main "$@" 
