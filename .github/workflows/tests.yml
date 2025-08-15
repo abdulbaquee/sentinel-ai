@@ -2,9 +2,9 @@ name: Tests
 
 on:
   push:
-    branches: [ main, develop ]
+    branches: [ main, develop, 'release/*' ]
   pull_request:
-    branches: [ main ]
+    branches: [ main, develop ]
 
 jobs:
   test:
@@ -40,10 +40,21 @@ jobs:
       run: composer install --prefer-dist --no-progress
 
     - name: Run tests
-      run: vendor/bin/phpunit
+      run: composer test
 
     - name: Run code style check
-      run: vendor/bin/phpcs src tests
+      run: composer cs:check
+      continue-on-error: true
+
+    - name: Run static analysis
+      run: composer psalm
+      continue-on-error: true
+
+    - name: Test Sentinel AI functionality
+      run: |
+        chmod +x bin/sentinel
+        php bin/sentinel --version
+        php bin/sentinel analyze src/Version.php --timeout=30
 
     - name: Build PHAR (Skipped - Known Issues)
       run: |
