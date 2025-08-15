@@ -267,9 +267,11 @@ class AutofixCommand extends BaseCommand
         $categorizerService = new IssueCategorizerService();
 
         // Ensure $results has the expected structure for categorizeIssues
-        $phpcsResults = is_array($results) && isset($results['issues']) ? $results : ['issues' => []];
-        /** @var array{issues?: array<int, array<string, mixed>>} $phpcsResults */
-        $categorizedIssues = $categorizerService->categorizeIssues($phpcsResults);
+        /** @var array<int, array<string, mixed>> $phpcsResults */
+        $phpcsResults = $results['issues'] ?? [];
+        /** @var array{issues: array<int, array<string, mixed>>} $formattedResults */
+        $formattedResults = ['issues' => $phpcsResults];
+        $categorizedIssues = $categorizerService->categorizeIssues($formattedResults);
 
         // Step 2: Show selection menu with issue counts
         return $this->showDefaultSelectionMenu($io, $realpath, $options, $dryRun, $force, $categorizedIssues);
@@ -277,6 +279,15 @@ class AutofixCommand extends BaseCommand
 
     /**
      * Show the default selection menu for interactive mode
+     *
+     * @param array<string, mixed> $options
+     * @param array<string, array{
+     *     total_count: int,
+     *     fixable_count: int,
+     *     risk: string,
+     *     label: string,
+     *     issues: array<int, array<string, mixed>>
+     * }> $categorizedIssues
      */
     private function showDefaultSelectionMenu(
         SymfonyStyle $io,
@@ -291,9 +302,8 @@ class AutofixCommand extends BaseCommand
         $mediumRiskCount = 0;
 
         foreach ($categorizedIssues as $_categoryName => $categoryData) {
-            /** @var array<string, mixed> $categoryData */
-            $fixableCount = (int) ($categoryData['fixable_count'] ?? 0);
-            $risk = (string) ($categoryData['risk'] ?? '');
+            $fixableCount = $categoryData['fixable_count'] ?? 0;
+            $risk = $categoryData['risk'] ?? '';
 
             if ($risk === 'low') {
                 $lowRiskCount += $fixableCount;
@@ -307,8 +317,7 @@ class AutofixCommand extends BaseCommand
         // Calculate total fixable issues across all categories
         $totalFixableIssues = 0;
         foreach ($categorizedIssues as $_category => $categoryData) {
-            /** @var array{issues: array<int, array<string, mixed>>, fixable_count: int} $categoryData */
-            $totalFixableIssues += (int) ($categoryData['fixable_count'] ?? 0);
+            $totalFixableIssues += $categoryData['fixable_count'] ?? 0;
         }
 
         $io->newLine();
@@ -323,6 +332,7 @@ class AutofixCommand extends BaseCommand
         ];
 
         $defaultChoice = 0; // LOW risk is recommended
+        /** @var string $choice */
         $choice = $io->choice(
             sprintf('Select option [%s]', $choices[$defaultChoice]),
             $choices,
@@ -390,6 +400,15 @@ class AutofixCommand extends BaseCommand
 
     /**
      * Apply fixes based on risk level
+     *
+     * @param array<string, mixed> $options
+     * @param array<string, array{
+     *     total_count: int,
+     *     fixable_count: int,
+     *     risk: string,
+     *     label: string,
+     *     issues: array<int, array<string, mixed>>
+     * }> $categorizedIssues
      */
     private function applyRiskLevelFixes(
         SymfonyStyle $io,
@@ -404,7 +423,10 @@ class AutofixCommand extends BaseCommand
         $riskCategories = $categorizerService->getCategoriesByRiskLevel($riskLevel);
         $filteredIssues = $categorizerService->filterIssuesByCategories($categorizedIssues, $riskCategories);
 
-        $fixableCount = count(array_filter($filteredIssues, fn($issue) => is_array($issue) && ($issue['fixable'] ?? false)));
+        $fixableCount = count(array_filter(
+            $filteredIssues,
+            fn($issue) => is_array($issue) && isset($issue['fixable']) && $issue['fixable'] === true
+        ));
 
         if ($fixableCount === 0) {
             $io->warning('No fixable issues found in the selected risk level.');
@@ -422,6 +444,16 @@ class AutofixCommand extends BaseCommand
 
     /**
      * Apply fixes based on selected categories
+     *
+     * @param array<string, mixed> $options
+     * @param array<string> $selectedCategories
+     * @param array<string, array{
+     *     total_count: int,
+     *     fixable_count: int,
+     *     risk: string,
+     *     label: string,
+     *     issues: array<int, array<string, mixed>>
+     * }> $categorizedIssues
      */
     private function applyCategoryFixes(
         SymfonyStyle $io,
@@ -435,7 +467,10 @@ class AutofixCommand extends BaseCommand
         $categorizerService = new IssueCategorizerService();
         $filteredIssues = $categorizerService->filterIssuesByCategories($categorizedIssues, $selectedCategories);
 
-        $fixableCount = count(array_filter($filteredIssues, fn($issue) => is_array($issue) && ($issue['fixable'] ?? false)));
+        $fixableCount = count(array_filter(
+            $filteredIssues,
+            fn($issue) => is_array($issue) && isset($issue['fixable']) && $issue['fixable'] === true
+        ));
 
         if ($fixableCount === 0) {
             $io->warning('No fixable issues found in the selected categories.');
@@ -453,6 +488,14 @@ class AutofixCommand extends BaseCommand
 
     /**
      * Show detailed breakdown of issues by category
+     *
+     * @param array<string, array{
+     *     total_count: int,
+     *     fixable_count: int,
+     *     risk: string,
+     *     label: string,
+     *     issues: array<int, array<string, mixed>>
+     * }> $categorizedIssues
      */
     private function showDetailedBreakdown(SymfonyStyle $io, array $categorizedIssues): void
     {
@@ -540,7 +583,7 @@ class AutofixCommand extends BaseCommand
         // Filter issues by selected categories
         $issuesToFix = $categorizer->filterIssuesByCategories($categorizedIssues, $selectedCategories);
         $fixableIssues = array_filter($issuesToFix, function ($issue) {
-            return is_array($issue) && ($issue['fixable'] ?? false);
+            return is_array($issue) && isset($issue['fixable']) && $issue['fixable'] === true;
         });
 
         if (empty($fixableIssues)) {

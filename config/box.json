@@ -25,6 +25,10 @@
   ],
   "exclude-composer-files": false,
   "output": "../sentinel.phar",
-  "compression": "GZ",
-  "compactors": ["KevinGH\\Box\\Compactor\\Php"]
+  "compression": "NONE",
+  "compactors": ["KevinGH\\Box\\Compactor\\Php"],
+  "shebang": "#!/usr/bin/env php",
+  "chmod": "0755",
+  "check-requirements": false,
+  "force-autodiscovery": false
 }
