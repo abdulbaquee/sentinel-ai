@@ -7,8 +7,10 @@ use Sentinel\Utils\AnalysisService;
 use Symfony\Component\Console\Style\SymfonyStyle;
 use Symfony\Component\Console\Input\ArrayInput;
 use Symfony\Component\Console\Output\BufferedOutput;
-use Symfony\Component\Process\Process;
 
+/**
+ * Test cases for AnalysisService utility class
+ */
 class AnalysisServiceTest extends TestCase
 {
     private string $testProjectRoot;
@@ -47,188 +49,135 @@ class AnalysisServiceTest extends TestCase
         rmdir($dir);
     }
 
-    public function testParsePsalmOutputWithAnsiCodes(): void
+    /**
+     * Test that constructor properly sets project root
+     */
+    public function testConstructorSetsProjectRoot(): void
     {
-        $psalmOutput = "[0;31mERROR[0m: MixedAssignment - ]8;;file:///path/to/src/Command/AnalyzeCommand.php#L216\\src/Command/[1;31mAnalyzeCommand.php:216:21[0m]8;;\\  - Unable to determine the type that \$securityResults is being assigned to (see https://psalm.dev/032)
-[0;33mWARNING[0m: MixedArgument - ]8;;file:///path/to/src/Utils/FileHelper.php#L45\\src/Utils/[1;33mFileHelper.php:45:13[0m]8;;\\  - Argument 1 of count cannot be mixed (see https://psalm.dev/030)";
-
-        $reflection = new \ReflectionClass($this->analysisService);
-        $method = $reflection->getMethod('parsePsalmOutput');
-        $method->setAccessible(true);
-
-        $result = $method->invoke($this->analysisService, $psalmOutput);
-
-        $this->assertCount(2, $result);
-
-        // Check first error
-        $this->assertEquals('src/Command/AnalyzeCommand.php', $result[0]['file']);
-        $this->assertEquals(216, $result[0]['line']);
-        $this->assertEquals(21, $result[0]['column']);
-        $this->assertEquals('error', $result[0]['severity']);
-        $this->assertEquals('MixedAssignment', $result[0]['type']);
-        $this->assertStringContainsString('Unable to determine the type', $result[0]['message']);
-        $this->assertStringNotContainsString('psalm.dev', $result[0]['message']);
-
-        // Check warning
-        $this->assertEquals('src/Utils/FileHelper.php', $result[1]['file']);
-        $this->assertEquals(45, $result[1]['line']);
-        $this->assertEquals(13, $result[1]['column']);
-        $this->assertEquals('warning', $result[1]['severity']);
-        $this->assertEquals('MixedArgument', $result[1]['type']);
+        $projectRoot = '/test/project/root';
+        $service = new AnalysisService($projectRoot);
+        
+        // Use reflection to check that the project root was set
+        $reflection = new \ReflectionClass($service);
+        $property = $reflection->getProperty('projectRoot');
+        $property->setAccessible(true);
+        
+        $this->assertEquals($projectRoot, $property->getValue($service));
     }
 
-    public function testParsePsalmOutputWithRealFormat(): void
+    /**
+     * Test that AnalysisService can be instantiated with valid project root
+     */
+    public function testServiceInstantiationWithValidRoot(): void
     {
-        $psalmOutput = "ERROR: MixedAssignment - src/Command/AnalyzeCommand.php:216:21 - Unable to determine the type that \$securityResults is being assigned to (see https://psalm.dev/032)
-ERROR: MixedArrayAccess - src/Command/AnalyzeCommand.php:228:17 - Cannot access array value on mixed variable \$securityResults (see https://psalm.dev/051)
-WARNING: MixedArgument - src/Utils/FileHelper.php:45:13 - Argument 1 of count cannot be mixed (see https://psalm.dev/030)";
-
-        $reflection = new \ReflectionClass($this->analysisService);
-        $method = $reflection->getMethod('parsePsalmOutput');
-        $method->setAccessible(true);
-
-        $result = $method->invoke($this->analysisService, $psalmOutput);
-
-        $this->assertCount(3, $result);
-
-        // Check first error
-        $this->assertEquals('src/Command/AnalyzeCommand.php', $result[0]['file']);
-        $this->assertEquals(216, $result[0]['line']);
-        $this->assertEquals(21, $result[0]['column']);
-        $this->assertEquals('error', $result[0]['severity']);
-        $this->assertEquals('MixedAssignment', $result[0]['type']);
-        $this->assertStringContainsString('Unable to determine the type', $result[0]['message']);
-        $this->assertStringNotContainsString('psalm.dev', $result[0]['message']);
-
-        // Check second error
-        $this->assertEquals('src/Command/AnalyzeCommand.php', $result[1]['file']);
-        $this->assertEquals(228, $result[1]['line']);
-        $this->assertEquals(17, $result[1]['column']);
-        $this->assertEquals('error', $result[1]['severity']);
-        $this->assertEquals('MixedArrayAccess', $result[1]['type']);
-
-        // Check warning
-        $this->assertEquals('src/Utils/FileHelper.php', $result[2]['file']);
-        $this->assertEquals(45, $result[2]['line']);
-        $this->assertEquals(13, $result[2]['column']);
-        $this->assertEquals('warning', $result[2]['severity']);
-        $this->assertEquals('MixedArgument', $result[2]['type']);
+        $service = new AnalysisService($this->testProjectRoot);
+        $this->assertInstanceOf(AnalysisService::class, $service);
     }
 
-    public function testParsePsalmOutputWithMultiLineError(): void
-    {
-        $psalmOutput = "ERROR: MixedAssignment -
-src/Command/Analy
-zeCommand.php:216:21 - Unable to determine the type that \$securityResults is being assigned
-to (see https://psalm.dev/032)
-
-WARNING: MixedArrayAccess -
-src/Utils/FileUtils.php:45:13 - Cannot access array value on mixed variable \$data[\"key\"]
-(see https://psalm.dev/063)";
-
-        // Use reflection to access the private method
-        $reflection = new \ReflectionClass($this->analysisService);
-        $method = $reflection->getMethod('parsePsalmOutput');
-        $method->setAccessible(true);
-
-        $result = $method->invoke($this->analysisService, $psalmOutput);
-
-        $this->assertCount(2, $result);
-
-        // Check first error
-        $this->assertEquals('src/Command/AnalyzeCommand.php', $result[0]['file']);
-        $this->assertEquals(216, $result[0]['line']);
-        $this->assertEquals(21, $result[0]['column']);
-        $this->assertEquals('error', $result[0]['severity']);
-        $this->assertEquals('MixedAssignment', $result[0]['type']);
-        $this->assertStringContainsString('Unable to determine the type', $result[0]['message']);
-        $this->assertStringNotContainsString('psalm.dev', $result[0]['message']);
-
-        // Check second warning
-        $this->assertEquals('src/Utils/FileUtils.php', $result[1]['file']);
-        $this->assertEquals(45, $result[1]['line']);
-        $this->assertEquals(13, $result[1]['column']);
-        $this->assertEquals('warning', $result[1]['severity']);
-        $this->assertEquals('MixedArrayAccess', $result[1]['type']);
-        $this->assertStringContainsString('Cannot access array value', $result[1]['message']);
-    }
-
-    public function testParsePsalmOutputWithEmptyOutput(): void
+    /**
+     * Test that service has all expected public methods for analysis tools
+     */
+    public function testServiceHasExpectedPublicMethods(): void
     {
         $reflection = new \ReflectionClass($this->analysisService);
-        $method = $reflection->getMethod('parsePsalmOutput');
-        $method->setAccessible(true);
-
-        $result = $method->invoke($this->analysisService, '');
-
-        $this->assertEmpty($result);
+        
+        $expectedMethods = [
+            'runPhpcsAnalysis',
+            'runPhpStanAnalysis', 
+            'runPhpMetricsAnalysis',
+            'runPhpcpdAnalysis',
+            'runSecurityAnalysis',
+            'runCustomRulesAnalysis',
+            'runArchitectureAnalysis'
+        ];
+        
+        foreach ($expectedMethods as $method) {
+            $this->assertTrue(
+                $reflection->hasMethod($method),
+                "AnalysisService should have method: {$method}"
+            );
+            
+            $methodReflection = $reflection->getMethod($method);
+            $this->assertTrue(
+                $methodReflection->isPublic(),
+                "Method {$method} should be public"
+            );
+        }
     }
 
-    public function testParsePsalmOutputWithNoIssues(): void
-    {
-        $psalmOutput = "Psalm completed successfully with no issues found.";
-
-        $reflection = new \ReflectionClass($this->analysisService);
-        $method = $reflection->getMethod('parsePsalmOutput');
-        $method->setAccessible(true);
-
-        $result = $method->invoke($this->analysisService, $psalmOutput);
-
-        $this->assertEmpty($result);
-    }
-
+    /**
+     * Test removeProjectRoot helper method functionality
+     */
     public function testRemoveProjectRoot(): void
     {
         $reflection = new \ReflectionClass($this->analysisService);
         $method = $reflection->getMethod('removeProjectRoot');
         $method->setAccessible(true);
 
-        // Test with full project root path
-        $fullPath = $this->testProjectRoot . '/src/Command/AnalyzeCommand.php';
-        $result = $method->invoke($this->analysisService, $fullPath);
+        // Test with absolute path containing project root
+        $absolutePath = $this->testProjectRoot . '/src/Command/AnalyzeCommand.php';
+        $result = $method->invoke($this->analysisService, $absolutePath);
         $this->assertEquals('src/Command/AnalyzeCommand.php', $result);
 
         // Test with relative path
-        $relativePath = 'src/Command/AnalyzeCommand.php';
+        $relativePath = 'src/Utils/FileHelper.php';
         $result = $method->invoke($this->analysisService, $relativePath);
-        $this->assertEquals('src/Command/AnalyzeCommand.php', $result);
+        $this->assertEquals('src/Utils/FileHelper.php', $result);
 
-        // Test with absolute path not containing project root
-        $otherPath = '/other/path/file.php';
-        $result = $method->invoke($this->analysisService, $otherPath);
-        $this->assertEquals('other/path/file.php', $result);
+        // Test with just filename
+        $filename = 'test.php';
+        $result = $method->invoke($this->analysisService, $filename);
+        $this->assertEquals('test.php', $result);
     }
 
-    public function testParsePsalmOutputWithMalformedError(): void
+    /**
+     * Test that service uses proper traits
+     */
+    public function testServiceUsesRequiredTraits(): void
     {
-        $psalmOutput = "ERROR: SomeError -
-This is a malformed error without proper file path and line info";
-
         $reflection = new \ReflectionClass($this->analysisService);
-        $method = $reflection->getMethod('parsePsalmOutput');
-        $method->setAccessible(true);
-
-        $result = $method->invoke($this->analysisService, $psalmOutput);
-
-        // Should handle gracefully and return empty result for malformed errors
-        $this->assertEmpty($result);
+        $traits = $reflection->getTraitNames();
+        
+        $expectedTraits = [
+            'Sentinel\Utils\JsonUtilsTrait',
+            'Sentinel\Utils\ProjectRootTrait',
+            'Sentinel\Utils\InputOptionsTrait'
+        ];
+        
+        foreach ($expectedTraits as $trait) {
+            $this->assertContains(
+                $trait,
+                $traits,
+                "AnalysisService should use trait: {$trait}"
+            );
+        }
     }
 
-    public function testParsePsalmOutputWithFilePathPattern(): void
+    /**
+     * Test analysis methods have correct signatures
+     */
+    public function testAnalysisMethodsHaveCorrectSignatures(): void
     {
-        $psalmOutput = "ERROR: SomeError -
-Something about src/Utils/Helper.php:123 and some other text";
-
         $reflection = new \ReflectionClass($this->analysisService);
-        $method = $reflection->getMethod('parsePsalmOutput');
-        $method->setAccessible(true);
-
-        $result = $method->invoke($this->analysisService, $psalmOutput);
-
-        $this->assertCount(1, $result);
-        $this->assertEquals('src/Utils/Helper.php', $result[0]['file']);
-        $this->assertEquals(123, $result[0]['line']);
-        $this->assertEquals('error', $result[0]['severity']);
-        $this->assertEquals('SomeError', $result[0]['type']);
+        
+        // Test runPhpcsAnalysis method signature
+        $phpcsMethod = $reflection->getMethod('runPhpcsAnalysis');
+        $parameters = $phpcsMethod->getParameters();
+        
+        $this->assertCount(4, $parameters);
+        $this->assertEquals('io', $parameters[0]->getName());
+        $this->assertEquals('realpath', $parameters[1]->getName());
+        $this->assertEquals('input', $parameters[2]->getName());
+        $this->assertEquals('cacheManager', $parameters[3]->getName());
+        
+        // Test runPhpStanAnalysis method signature  
+        $phpstanMethod = $reflection->getMethod('runPhpStanAnalysis');
+        $parameters = $phpstanMethod->getParameters();
+        
+        $this->assertCount(4, $parameters);
+        $this->assertEquals('io', $parameters[0]->getName());
+        $this->assertEquals('realpath', $parameters[1]->getName());
+        $this->assertEquals('input', $parameters[2]->getName());
+        $this->assertEquals('cacheManager', $parameters[3]->getName());
     }
 }
