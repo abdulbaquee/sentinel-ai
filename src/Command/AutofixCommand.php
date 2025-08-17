@@ -154,12 +154,18 @@ class AutofixCommand extends BaseCommand
         }
 
         // Display summary
-        /** @var array<string, mixed> $data */
-        /** @var array<string, mixed> $totals */
         $totals = $data['totals'];
-        $fixedCount = (int) ($totals['fixed'] ?? 0);
-        $errorCount = (int) ($totals['errors'] ?? 0);
-        $warningCount = (int) ($totals['warnings'] ?? 0);
+        
+        // Safely extract integer values from mixed totals array
+        $fixedCount = 0;
+        $errorCount = 0;
+        $warningCount = 0;
+        
+        if (is_array($totals)) {
+            $fixedCount = isset($totals['fixed']) && is_int($totals['fixed']) ? $totals['fixed'] : 0;
+            $errorCount = isset($totals['errors']) && is_int($totals['errors']) ? $totals['errors'] : 0;
+            $warningCount = isset($totals['warnings']) && is_int($totals['warnings']) ? $totals['warnings'] : 0;
+        }
 
         if ($dryRun) {
             $io->writeln(
@@ -231,6 +237,15 @@ class AutofixCommand extends BaseCommand
 
     /**
      * Handle default interactive mode - simplified user experience
+     *
+     * @param InputInterface  $input    The console input interface
+     * @param OutputInterface $output   The console output interface
+     * @param string          $realpath The real path being analyzed
+     * @param array<string, mixed> $options   Analysis options
+     * @param bool            $dryRun   Whether to run in dry-run mode
+     * @param bool            $force    Whether to force execution
+     *
+     * @return int Command exit code
      */
     private function handleDefaultInteractiveMode(
         InputInterface $input,
@@ -302,8 +317,8 @@ class AutofixCommand extends BaseCommand
         $mediumRiskCount = 0;
 
         foreach ($categorizedIssues as $_categoryName => $categoryData) {
-            $fixableCount = $categoryData['fixable_count'] ?? 0;
-            $risk = $categoryData['risk'] ?? '';
+            $fixableCount = $categoryData['fixable_count'];
+            $risk = $categoryData['risk'];
 
             if ($risk === 'low') {
                 $lowRiskCount += $fixableCount;
@@ -317,7 +332,7 @@ class AutofixCommand extends BaseCommand
         // Calculate total fixable issues across all categories
         $totalFixableIssues = 0;
         foreach ($categorizedIssues as $_category => $categoryData) {
-            $totalFixableIssues += $categoryData['fixable_count'] ?? 0;
+            $totalFixableIssues += $categoryData['fixable_count'];
         }
 
         $io->newLine();

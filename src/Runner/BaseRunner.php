@@ -33,14 +33,25 @@ abstract class BaseRunner
 
     /**
      * Create a Process instance with common configuration
+     *
+     * @param array<string> $args             Command arguments
+     * @param int           $timeout          Process timeout
+     * @param string|null   $workingDirectory Working directory
+     *
+     * @return Process
      */
-    protected function createProcess(array $args, int $timeout): Process
-    {
-        return ProcessBuilder::buildProcess($args, $timeout);
+    protected function createProcess(
+        array $args,
+        int $timeout,
+        ?string $workingDirectory = null
+    ): Process {
+        return ProcessBuilder::buildProcess($args, $timeout, $workingDirectory);
     }
 
     /**
      * Determine the analysis path for project-wide analysis
+     *
+     * @param string $path The path to analyze
      *
      * @return list<string>
      */
@@ -56,7 +67,8 @@ abstract class BaseRunner
             $paths = ['src'];
             // Only include bin directory if it contains PHP files
             $phpFiles = glob($this->projectRoot . '/bin/*.php');
-            if (is_dir($this->projectRoot . '/bin') && $phpFiles !== false && !empty($phpFiles)) {
+            $hasBinDir = is_dir($this->projectRoot . '/bin');
+            if ($hasBinDir && $phpFiles !== false && !empty($phpFiles)) {
                 $paths[] = 'bin';
             }
             return $paths;
@@ -68,9 +80,16 @@ abstract class BaseRunner
 
     /**
      * Add analysis paths to process arguments
+     *
+     * @param array<string> $processArgs Process arguments (passed by reference)
+     * @param string        $path        The path to analyze
+     *
+     * @return void
      */
-    protected function addAnalysisPathsToArgs(array &$processArgs, string $path): void
-    {
+    protected function addAnalysisPathsToArgs(
+        array &$processArgs,
+        string $path
+    ): void {
         $analysisPaths = $this->getAnalysisPath($path);
         foreach ($analysisPaths as $analysisPath) {
             $processArgs[] = $analysisPath;

@@ -32,12 +32,14 @@ class AnalysisService
 
     /**
      * Extract common options from input interface
+     *
+     * @param InputInterface $input The console input interface
+     *
+     * @return array{standard: string, ignore: string|null, timeout: int}
      */
-    private function extractCommonOptions(InputInterface $input): array
+    private function _extractCommonOptions(InputInterface $input): array
     {
-        /** @var string $standard */
-        $standard = $input->getOption('standard');
-        /** @var string|null $ignore */
+        $standard = (string) $input->getOption('standard');
         $ignore = $input->getOption('ignore');
         $timeout = (int) $input->getOption('timeout');
 

@@ -52,6 +52,10 @@ abstract class BaseCommand extends Command
 
     /**
      * Get common options from input
+     *
+     * @param InputInterface $input The console input interface
+     *
+     * @return array{standard: string, ignore: string|null, timeout: int}
      */
     protected function getCommonOptions(InputInterface $input): array
     {
