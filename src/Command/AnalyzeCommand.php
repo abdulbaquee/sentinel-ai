@@ -378,7 +378,7 @@ class AnalyzeCommand extends BaseCommand
 
         // Always generate HTML report automatically
         $htmlReportPath = $this->generateUniqueReportPath($realpath);
-        $this->_generateHtmlReport(
+        $this->generateHtmlReport(
             $io,
             $realpath,
             /** @var array{errors: int, warnings: int, issues: array} */
@@ -401,7 +401,7 @@ class AnalyzeCommand extends BaseCommand
         /** @var string|null $customHtmlReportPath */
         $customHtmlReportPath = $input->getOption('html-report');
         if ($customHtmlReportPath !== null) {
-            $this->_generateHtmlReport(
+            $this->generateHtmlReport(
                 $io,
                 $realpath,
                 $phpcsResults,
@@ -510,7 +510,7 @@ class AnalyzeCommand extends BaseCommand
      *
      * @return void
      */
-    private function _generateHtmlReport(
+    private function generateHtmlReport(
         SymfonyStyle $io,
         string $analysisPath,
         array $phpcsResults,

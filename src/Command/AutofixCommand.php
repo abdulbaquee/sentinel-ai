@@ -548,7 +548,7 @@ class AutofixCommand extends BaseCommand
 
         // Ensure the results have the expected structure
         $formattedResults = [
-            'issues' => $phpcsResults['issues'] ?? []
+            'issues' => $phpcsResults['issues']
         ];
         $categorizedIssues = $categorizer->categorizeIssues($formattedResults);
 

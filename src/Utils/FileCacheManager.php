@@ -12,13 +12,7 @@ class FileCacheManager
     /** @var string */
     private const CACHE_METADATA_FILE = 'metadata.json';
     /** @var string */
-    private const FILE_HASHES_FILE = 'file_ha    /**
-     * Get cached file hashes for a path
-     *
-     * @param string $path File path
-     * @return array<string, string> Cached file hashes
-     */
-    private function _getCachedFileHashes(string $path): array.json';
+    private const FILE_HASHES_FILE = 'file_hashes.json';
     /** @var string */
     private const RULES_HASH_FILE = 'rules_hash.json';
 

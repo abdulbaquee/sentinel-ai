@@ -86,8 +86,8 @@ class HtmlReportGenerator
         $html .= $this->getPhpcsSection();
         $html .= $this->getPhpStanSection();
         $html .= $this->getPhpMetricsSection();
-        $html .= $this->_getPhpcpdSection();
-        $html .= $this->_getHtmlFooter();
+        $html .= $this->getPhpcpdSection();
+        $html .= $this->getHtmlFooter();
 
         return $html;
     }
@@ -167,7 +167,7 @@ HTML;
 
         $totalErrors = $phpcsErrors + $phpStanIssues;
         $formattedComplexity = number_format($complexity, 2);
-        $overallStatus = $this->_getOverallStatus($totalErrors, $totalWarnings, $complexity, $duplicates);
+        $overallStatus = $this->getOverallStatus($totalErrors, $totalWarnings, $complexity, $duplicates);
 
         return <<<HTML
         <section class="summary">
@@ -390,7 +390,7 @@ HTML;
      *
      * @return string HTML content for PHPCPD section
      */
-    private function _getPhpcpdSection(): string
+    private function getPhpcpdSection(): string
     {
         $duplicates = [];
         if (isset($this->phpcpdResults['duplicates']) && is_array($this->phpcpdResults['duplicates'])) {
@@ -459,7 +459,7 @@ HTML;
      *
      * @return string HTML footer content
      */
-    private function _getHtmlFooter(): string
+    private function getHtmlFooter(): string
     {
         return <<<HTML
         <footer class="footer">
@@ -517,7 +517,7 @@ HTML;
      * @param int $duplicates Number of code duplications
      * @return array<string, string> Status information
      */
-    private function _getOverallStatus(
+    private function getOverallStatus(
         int $errors,
         int $warnings,
         float $complexity,

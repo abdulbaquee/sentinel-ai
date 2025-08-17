@@ -37,7 +37,7 @@ class AnalysisService
      *
      * @return array{standard: string, ignore: string|null, timeout: int}
      */
-    private function _extractCommonOptions(InputInterface $input): array
+    private function extractCommonOptions(InputInterface $input): array
     {
         $standard = (string) $input->getOption('standard');
         $ignore = $input->getOption('ignore');
@@ -429,9 +429,7 @@ class AnalysisService
                 ];
             }
 
-            if (!empty($rows)) {
-                $io->table(['File', 'Line', 'Severity', 'Message'], $rows);
-            }
+            $io->table(['File', 'Line', 'Severity', 'Message'], $rows);
         }
 
         return [
