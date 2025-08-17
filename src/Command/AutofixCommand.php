@@ -154,12 +154,18 @@ class AutofixCommand extends BaseCommand
         }
 
         // Display summary
-        /** @var array<string, mixed> $data */
-        /** @var array<string, mixed> $totals */
         $totals = $data['totals'];
-        $fixedCount = (int) ($totals['fixed'] ?? 0);
-        $errorCount = (int) ($totals['errors'] ?? 0);
-        $warningCount = (int) ($totals['warnings'] ?? 0);
+
+        // Safely extract integer values from mixed totals array
+        $fixedCount = 0;
+        $errorCount = 0;
+        $warningCount = 0;
+
+        if (is_array($totals)) {
+            $fixedCount = isset($totals['fixed']) && is_int($totals['fixed']) ? $totals['fixed'] : 0;
+            $errorCount = isset($totals['errors']) && is_int($totals['errors']) ? $totals['errors'] : 0;
+            $warningCount = isset($totals['warnings']) && is_int($totals['warnings']) ? $totals['warnings'] : 0;
+        }
 
         if ($dryRun) {
             $io->writeln(
@@ -231,6 +237,15 @@ class AutofixCommand extends BaseCommand
 
     /**
      * Handle default interactive mode - simplified user experience
+     *
+     * @param InputInterface  $input    The console input interface
+     * @param OutputInterface $output   The console output interface
+     * @param string          $realpath The real path being analyzed
+     * @param array<string, mixed> $options   Analysis options
+     * @param bool            $dryRun   Whether to run in dry-run mode
+     * @param bool            $force    Whether to force execution
+     *
+     * @return int Command exit code
      */
     private function handleDefaultInteractiveMode(
         InputInterface $input,
@@ -302,8 +317,8 @@ class AutofixCommand extends BaseCommand
         $mediumRiskCount = 0;
 
         foreach ($categorizedIssues as $_categoryName => $categoryData) {
-            $fixableCount = $categoryData['fixable_count'] ?? 0;
-            $risk = $categoryData['risk'] ?? '';
+            $fixableCount = $categoryData['fixable_count'];
+            $risk = $categoryData['risk'];
 
             if ($risk === 'low') {
                 $lowRiskCount += $fixableCount;
@@ -317,7 +332,7 @@ class AutofixCommand extends BaseCommand
         // Calculate total fixable issues across all categories
         $totalFixableIssues = 0;
         foreach ($categorizedIssues as $_category => $categoryData) {
-            $totalFixableIssues += $categoryData['fixable_count'] ?? 0;
+            $totalFixableIssues += $categoryData['fixable_count'];
         }
 
         $io->newLine();
@@ -505,6 +520,14 @@ class AutofixCommand extends BaseCommand
 
     /**
      * Handle categorized auto-fix workflow
+     *
+     * @param InputInterface $input Command input interface
+     * @param OutputInterface $output Command output interface
+     * @param string $realpath Path to analyze
+     * @param array<string, mixed> $options Analysis options
+     * @param bool $dryRun Whether to run in dry-run mode
+     * @param bool $force Whether to force execution
+     * @return int Command exit code
      */
     private function handleCategorizedAutofix(
         InputInterface $input,
@@ -533,7 +556,7 @@ class AutofixCommand extends BaseCommand
 
         // Ensure the results have the expected structure
         $formattedResults = [
-            'issues' => $phpcsResults['issues'] ?? []
+            'issues' => $phpcsResults['issues']
         ];
         $categorizedIssues = $categorizer->categorizeIssues($formattedResults);
 
@@ -600,6 +623,10 @@ class AutofixCommand extends BaseCommand
 
     /**
      * Get categories by risk level
+     *
+     * @param array<string, array<string, mixed>> $categorizedIssues Categorized issues data
+     * @param string $maxRiskLevel Maximum risk level to include
+     * @return array<string, mixed> Selected categories
      */
     private function getCategoriesByRiskLevel(array $categorizedIssues, string $maxRiskLevel): array
     {
@@ -609,9 +636,13 @@ class AutofixCommand extends BaseCommand
         $selectedCategories = [];
         foreach ($categorizedIssues as $categoryKey => $categoryData) {
             /** @var array<string, mixed> $categoryData */
-            $categoryRisk = $riskLevels[(string) ($categoryData['risk'] ?? 'high')] ?? 3;
-            if ($categoryRisk <= $maxRisk && (int) ($categoryData['fixable_count'] ?? 0) > 0) {
-                $selectedCategories[] = $categoryKey;
+            $riskValue = $categoryData['risk'] ?? 'high';
+            $riskString = is_string($riskValue) ? $riskValue : 'high';
+            $categoryRisk = $riskLevels[$riskString] ?? 3;
+            $fixableCount = $categoryData['fixable_count'] ?? 0;
+            $fixableCountInt = is_int($fixableCount) ? $fixableCount : 0;
+            if ($categoryRisk <= $maxRisk && $fixableCountInt > 0) {
+                $selectedCategories[$categoryKey] = $categoryData;
             }
         }
 
@@ -629,9 +660,17 @@ class AutofixCommand extends BaseCommand
         bool $dryRun,
         bool $force
     ): int {
-        // Check if PHPCBF is available
-        $phpcbfPath = $this->resolveBinaryPath($this->projectRoot, 'vendor/bin/phpcbf');
-        if (!is_file($phpcbfPath) || !is_executable($phpcbfPath)) {
+        // Get PHPCBF command using PharAwareTrait
+        $targetProjectRoot = $this->findTargetProjectRoot($realpath);
+        $phpcbfCommand = $this->getBinaryCommandArray('phpcbf', $targetProjectRoot);
+
+        // Check if PHPCBF is available by attempting to get the command
+        // The getBinaryCommandArray method already handles PHAR vs regular execution
+        $testProcess = new Process(array_merge($phpcbfCommand, ['--version']));
+        $testProcess->setTimeout(30);
+        $testProcess->run();
+
+        if (!$testProcess->isSuccessful()) {
             $io->error('PHPCBF is not available. Please ensure squizlabs/php_codesniffer is installed.');
             $io->text('Install with: composer require --dev squizlabs/php_codesniffer');
             return Command::FAILURE;
@@ -640,11 +679,10 @@ class AutofixCommand extends BaseCommand
         // Build PHPCBF command with source filtering
         /** @var string $standard */
         $standard = $options['standard'];
-        $commandArgs = [
-            $phpcbfPath,
+        $commandArgs = array_merge($phpcbfCommand, [
             '--standard=' . $standard,
             '--report=json',
-        ];
+        ]);
 
         // Extract sniff codes from sources (remove message codes)
         // Convert "PSR2.Classes.ClassDeclaration.SpaceAfterKeyword" to "PSR2.Classes.ClassDeclaration"
@@ -720,5 +758,39 @@ class AutofixCommand extends BaseCommand
     private function isValidPhpcbfOutput(array $data): bool
     {
         return isset($data['totals']) && is_array($data['totals']) && isset($data['files']);
+    }
+
+    /**
+     * Resolve binary path for PHAR-aware execution
+     *
+     * @param string $projectRoot The project root directory
+     * @param string $binaryPath The relative binary path
+     * @return string The resolved binary path
+     */
+    /**
+     * Find the project root of the target being analyzed
+     *
+     * @param string $path The path being analyzed
+     * @return string The project root directory
+     */
+    private function findTargetProjectRoot(string $path): string
+    {
+        // If it's a file, use its directory
+        if (is_file($path)) {
+            $dir = dirname($path);
+        } else {
+            $dir = $path;
+        }
+
+        // Look for composer.json to find the actual project root
+        while ($dir !== dirname($dir)) {
+            if (is_file($dir . '/composer.json')) {
+                return $dir;
+            }
+            $dir = dirname($dir);
+        }
+
+        // Fallback to the directory containing the path
+        return is_file($path) ? dirname($path) : $path;
     }
 }

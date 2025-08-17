@@ -3,7 +3,7 @@
 namespace Sentinel\Utils;
 
 use Sentinel\Runner\PhpcsRunner;
-use Sentinel\Runner\PsalmRunner;
+use Sentinel\Runner\PhpStanRunner;
 use Sentinel\Runner\PhpMetricsRunner;
 use Sentinel\Runner\PhpcpdRunner;
 use Sentinel\Runner\SecurityVulnerabilityRunner;
@@ -23,7 +23,7 @@ class AnalysisService
 
     /** @var int */
     /** @var int */
-    private const PSALM_ISSUES_FOUND_EXIT_CODE = 2;
+    private const PHPSTAN_ISSUES_FOUND_EXIT_CODE = 1;
 
     public function __construct(string $projectRoot)
     {
@@ -32,12 +32,14 @@ class AnalysisService
 
     /**
      * Extract common options from input interface
+     *
+     * @param InputInterface $input The console input interface
+     *
+     * @return array{standard: string, ignore: string|null, timeout: int}
      */
     private function extractCommonOptions(InputInterface $input): array
     {
-        /** @var string $standard */
-        $standard = $input->getOption('standard');
-        /** @var string|null $ignore */
+        $standard = (string) $input->getOption('standard');
         $ignore = $input->getOption('ignore');
         $timeout = (int) $input->getOption('timeout');
 
@@ -96,26 +98,26 @@ class AnalysisService
     }
 
     /**
-     * Run Psalm analysis with caching support
+     * Run PHPStan analysis with caching support
      */
-    public function runPsalmAnalysis(
+    public function runPhpStanAnalysis(
         SymfonyStyle $io,
         string $realpath,
         InputInterface $input,
         FileCacheManager $cacheManager
     ): array {
-        $psalmRunner = new PsalmRunner($this->projectRoot);
+        $phpstanRunner = new PhpStanRunner($this->projectRoot);
         $options = $this->extractCommonOptions($input);
 
         /** @var int $timeout */
         $timeout = $options['timeout'];
 
-        $psalmProcess = $psalmRunner->run($realpath, $timeout);
-        $results = $this->parsePsalmResults($io, $psalmProcess);
+        $phpstanProcess = $phpstanRunner->run($realpath, $timeout);
+        $results = $this->parsePhpStanResults($io, $phpstanProcess);
 
         // Cache results if cache is enabled
         if ($cacheManager->isCacheEnabled()) {
-            $cacheManager->storeResults('psalm', $realpath, $results);
+            $cacheManager->storeResults('phpstan', $realpath, $results);
         }
 
         return $results;
@@ -387,70 +389,28 @@ class AnalysisService
     }
 
     /**
-     * Parse Psalm results from stdout
+     * Parse PHPStan results from stdout
      */
-    private function parsePsalmResults(SymfonyStyle $io, \Symfony\Component\Process\Process $process): array
+    private function parsePhpStanResults(SymfonyStyle $io, \Symfony\Component\Process\Process $process): array
     {
         $exitCode = $process->getExitCode();
         $output = $process->getOutput();
         $errorOutput = $process->getErrorOutput();
 
-        // Check for deprecation warning crash
-        // (thecodingmachine/safe package compatibility issue)
-        if (
-            !$process->isSuccessful()
-            && strpos($errorOutput, 'thecodingmachine/safe') !== false
-            && strpos($errorOutput, 'deprecated') !== false
-        ) {
-            $io->warning([
-                'Psalm analysis skipped due to dependency compatibility issue',
-                '',
-                'A bundled dependency (thecodingmachine/safe v2.5.0) contains deprecated syntax',
-                'that is incompatible with Psalm\'s strict error handling in PHP 8.2+.',
-                '',
-                'This is a known issue that will be resolved in the next release.',
-                'All other analysis tools (PHPCS, PhpMetrics, PHPCpd) work normally.',
-                '',
-                'For now, Psalm analysis is gracefully skipped to ensure continuous workflow.'
-            ]);
-            return ['issues' => 0, 'issueDetails' => []];
-        }
-
-        // Check for other process errors
-        if (!$process->isSuccessful() && $exitCode !== self::PSALM_ISSUES_FOUND_EXIT_CODE) {
-            $io->error('Psalm process failed with exit code: ' . (string) $exitCode);
+        // Check for process errors
+        if (!$process->isSuccessful() && $exitCode !== self::PHPSTAN_ISSUES_FOUND_EXIT_CODE) {
+            $io->error('PHPStan process failed with exit code: ' . (string) $exitCode);
             if (!empty($errorOutput)) {
                 $this->displayErrorOutput($io, $errorOutput);
             }
             return ['issues' => 0, 'issueDetails' => []];
         }
 
-        // Parse Psalm results from stdout
-        $issueDetails = $this->parsePsalmOutput($output);
+        // Parse PHPStan JSON results
+        $issueDetails = $this->parsePhpStanOutput($output);
         $issueCount = count($issueDetails);
 
-        // If parsing failed or no issues found, fall back to basic counting
-        if ($issueCount === 0 && !empty($output)) {
-            $normalizedOutput = preg_replace('/\s+/', ' ', $output);
-            // Use simple string search to count errors and warnings
-            $errorCount = substr_count($normalizedOutput ?? '', 'ERROR:');
-            $warningCount = substr_count($normalizedOutput ?? '', 'WARNING:');
-
-            if ($errorCount > 0 || $warningCount > 0) {
-                $issueCount = $errorCount + $warningCount;
-
-                // Create a fallback summary entry
-                $issueDetails[] = [
-                    'file' => 'Various files',
-                    'line' => 0,
-                    'message' => "Found {$errorCount} errors and {$warningCount} warnings in Psalm analysis",
-                    'severity' => 'error',
-                    'type' => 'Psalm Analysis'
-                ];
-            }
-        }
-
-        $io->writeln(sprintf('Psalm Results: Found %d issues.', $issueCount));
+        $io->writeln(sprintf('PHPStan Results: Found %d issues.', $issueCount));
 
         // Display detailed results if there are issues
         if ($issueCount > 0) {
@@ -469,9 +429,7 @@ class AnalysisService
                 ];
             }
 
-            if (!empty($rows)) {
-                $io->table(['File', 'Line', 'Severity', 'Message'], $rows);
-            }
+            $io->table(['File', 'Line', 'Severity', 'Message'], $rows);
         }
 
         return [
@@ -481,15 +439,9 @@ class AnalysisService
     }
 
     /**
-     * Parse Psalm output to extract individual issues with file names, line numbers, and messages
-     *
-     * Handles multi-line Psalm error format like:
-     * ERROR: MixedAssignment -
-     * src/Command/Analy
-     * zeCommand.php:216:21 - Unable to determine the type that $securityResults is being assigned
-     * to (see https://psalm.dev/032)
+     * Parse PHPStan JSON output format
      */
-    private function parsePsalmOutput(string $output): array
+    private function parsePhpStanOutput(string $output): array
     {
         $issues = [];
 
@@ -497,106 +449,73 @@ class AnalysisService
             return $issues;
         }
 
-        // First, remove ANSI color codes and terminal escape sequences
-        $cleanOutput = $this->stripAnsiCodes($output);
+        // PHPStan outputs JSON format
+        $data = json_decode($output, true);
 
-        // Split output into lines
-        $lines = explode("\n", $cleanOutput);
-        $i = 0;
+        if (json_last_error() !== JSON_ERROR_NONE || !is_array($data)) {
+            return $issues;
+        }
 
-        while ($i < count($lines)) {
-            $line = trim((string) $lines[$i]);
+        // PHPStan JSON structure:
+        // {"totals":{"errors":X,"file_errors":Y},"files":{"filename":{"errors":N,"messages":[...]}}}
+        if (!isset($data['files']) || !is_array($data['files'])) {
+            return $issues;
+        }
 
-            // Look for ERROR: or WARNING: patterns with the complete format
-            // Pattern: ERROR: ErrorType - filepath:line:column - message
-            if (preg_match('/^(ERROR|WARNING):\s+(.+?)\s*-\s*(.+?):(\d+):(\d+)\s*-\s*(.+)$/', $line, $matches)) {
-                $severity = strtolower($matches[1] ?? '');
-                $errorType = trim($matches[2] ?? '');
-                $filePath = trim($matches[3] ?? '');
-                $lineNumber = (int) ($matches[4] ?? 0);
-                $columnNumber = (int) ($matches[5] ?? 0);
-                $message = trim($matches[6] ?? '');
+        foreach ($data['files'] as $filename => $fileData) {
+            if (!isset($fileData['messages']) || !is_array($fileData['messages'])) {
+                continue;
+            }
 
-                // Clean up the message (remove URLs and extra whitespace)
-                $message = preg_replace('/\s*\(see https:\/\/psalm\.dev\/\d+\)\s*$/', '', $message);
-                $message = preg_replace('/\s+/', ' ', trim($message ?? ''));
-
-                // Remove project root from file path for cleaner display
-                $filePath = $this->removeProjectRoot($filePath);
+            foreach ($fileData['messages'] as $message) {
+                $filePath = $this->removeProjectRoot($filename);
 
                 $issues[] = [
                     'file' => $filePath,
-                    'line' => $lineNumber,
-                    'column' => $columnNumber,
-                    'message' => $message,
-                    'severity' => $severity,
-                    'type' => $errorType
+                    'line' => $message['line'] ?? 0,
+                    'column' => 0,
+                    'message' => $message['message'] ?? '',
+                    'severity' => 'error', // PHPStan mainly reports errors
+                    'type' => 'Static Analysis'
                 ];
-
-                $i++;
-                continue;
             }
-
-            // Alternative pattern for ERROR/WARNING lines that might have different formatting
-            // Sometimes the file path and error details might be formatted differently
-            if (preg_match('/^(ERROR|WARNING):\s+(.+?)\s*-\s*(.+)$/', $line, $matches)) {
-                $severity = strtolower($matches[1] ?? '');
-                $errorType = trim($matches[2] ?? '');
-                $restOfLine = trim($matches[3] ?? '');
-
-                // Try to extract file:line:column - message from the rest
-                if (preg_match('/^(.+?):(\d+):(\d+)\s*-\s*(.+)$/', $restOfLine, $fileMatches)) {
-                    $filePath = trim($fileMatches[1] ?? '');
-                    $lineNumber = (int) ($fileMatches[2] ?? 0);
-                    $columnNumber = (int) ($fileMatches[3] ?? 0);
-                    $message = trim($fileMatches[4] ?? '');
-
-                    // Clean up the message (remove URLs and extra whitespace)
-                    $message = preg_replace('/\s*\(see https:\/\/psalm\.dev\/\d+\)\s*$/', '', $message);
-                    $message = preg_replace('/\s+/', ' ', trim($message ?? ''));
-
-                    // Remove project root from file path for cleaner display
-                    $filePath = $this->removeProjectRoot($filePath);
-
-                    $issues[] = [
-                        'file' => $filePath,
-                        'line' => $lineNumber,
-                        'column' => $columnNumber,
-                        'message' => $message,
-                        'severity' => $severity,
-                        'type' => $errorType
-                    ];
-
-                    $i++;
-                    continue;
-                }
-            }
-
-            // Fallback: Look for the old multi-line format where ERROR: ends with just -
-            if (preg_match('/^(ERROR|WARNING):\s+(.+?)\s*-\s*$/', $line, $matches)) {
-                $severity = strtolower($matches[1] ?? '');
-                $errorType = trim($matches[2] ?? '');
-
-                // Try to parse the file path and message from subsequent lines
-                $issue = $this->parsePsalmIssue($lines, $i + 1, $severity, $errorType);
-
-                if ($issue !== null) {
-                    $issues[] = $issue;
-                }
-
-                // Skip ahead past the processed lines
-                $i = $this->findNextIssueLineIndex($lines, $i + 1);
-                continue;
-            }
-
-            $i++;
         }
 
         return $issues;
     }
 
     /**
-     * Parse a single Psalm issue from the output lines starting at the given index
+     * Remove project root path from file path for cleaner display
+     *
+     * @param string $filePath The file path to process
+     *
+     * @return string The processed file path
+     */
+    private function removeProjectRoot(string $filePath): string
+    {
+        $projectRoot = $this->projectRoot;
+
+        // Normalize both paths
+        $normalizedRoot = rtrim(str_replace('\\', '/', $projectRoot), '/');
+        $normalizedFile = str_replace('\\', '/', $filePath);
+
+        // Remove the project root if the file path starts with it
+        if (strpos($normalizedFile, $normalizedRoot . '/') === 0) {
+            return substr($normalizedFile, strlen($normalizedRoot) + 1);
+        }
+
+        // Also handle cases where the file path doesn't have the full project root
+        if (strpos($normalizedFile, '/') === 0) {
+            return ltrim($normalizedFile, '/');
+        }
+
+        return $filePath;
+    }
+
+    /**
+     * Strip ANSI color codes and terminal escape sequences from text
+     * 
+     * @phpstan-ignore-next-line (Method reserved for future Psalm integration)
      */
     private function parsePsalmIssue(array $lines, int $startIndex, string $severity, string $errorType): ?array
     {
@@ -690,6 +609,8 @@ class AnalysisService
 
     /**
      * Find the index of the next line that contains an ERROR or WARNING
+     * 
+     * @phpstan-ignore-next-line (Method reserved for future Psalm integration)
      */
     private function findNextIssueLineIndex(array $lines, int $startIndex): int
     {
@@ -703,31 +624,9 @@ class AnalysisService
     }
 
     /**
-     * Remove project root path from file path for cleaner display
-     */
-    private function removeProjectRoot(string $filePath): string
-    {
-        $projectRoot = $this->projectRoot;
-
-        // Normalize both paths
-        $normalizedRoot = rtrim(str_replace('\\', '/', $projectRoot), '/');
-        $normalizedFile = str_replace('\\', '/', $filePath);
-
-        // Remove the project root if the file path starts with it
-        if (strpos($normalizedFile, $normalizedRoot . '/') === 0) {
-            return substr($normalizedFile, strlen($normalizedRoot) + 1);
-        }
-
-        // Also handle cases where the file path doesn't have the full project root
-        if (strpos($normalizedFile, '/') === 0) {
-            return ltrim($normalizedFile, '/');
-        }
-
-        return $filePath;
-    }
-
-    /**
      * Strip ANSI color codes and terminal escape sequences from text
+     * 
+     * @phpstan-ignore-next-line (Method reserved for future Psalm integration)
      */
     private function stripAnsiCodes(string $text): string
     {

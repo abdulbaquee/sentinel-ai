@@ -10,7 +10,7 @@ class HtmlReportGenerator
     /** @var array<string, mixed> */
     private array $phpcsResults;
     /** @var array<string, mixed> */
-    private array $psalmResults;
+    private array $phpStanResults;
     /** @var array<string, mixed> */
     private array $phpMetricsResults;
     /** @var array<string, mixed> */
@@ -22,29 +22,57 @@ class HtmlReportGenerator
         $this->analysisPath = $analysisPath;
         $this->timestamp = date('Y-m-d H:i:s');
         $this->phpcsResults = [];
-        $this->psalmResults = [];
+        $this->phpStanResults = [];
         $this->phpMetricsResults = [];
         $this->phpcpdResults = [];
     }
 
+    /**
+     * Set PHPCS analysis results
+     *
+     * @param array<mixed> $results PHPCS results array
+     *
+     * @return void
+     */
     public function setPhpcsResults(array $results): void
     {
         /** @psalm-suppress MixedPropertyTypeCoercion */
         $this->phpcsResults = $results;
     }
 
-    public function setPsalmResults(array $results): void
+    /**
+     * Set PHPStan analysis results
+     *
+     * @param array<mixed> $results PHPStan results array
+     *
+     * @return void
+     */
+    public function setPhpStanResults(array $results): void
     {
         /** @psalm-suppress MixedPropertyTypeCoercion */
-        $this->psalmResults = $results;
+        $this->phpStanResults = $results;
     }
 
+    /**
+     * Set PHPMetrics analysis results
+     *
+     * @param array<mixed> $results PHPMetrics results array
+     *
+     * @return void
+     */
     public function setPhpMetricsResults(array $results): void
     {
         /** @psalm-suppress MixedPropertyTypeCoercion */
         $this->phpMetricsResults = $results;
     }
 
+    /**
+     * Set PHPCpd analysis results
+     *
+     * @param array<mixed> $results PHPCpd results array
+     *
+     * @return void
+     */
     public function setPhpcpdResults(array $results): void
     {
         /** @psalm-suppress MixedPropertyTypeCoercion */
@@ -56,7 +84,7 @@ class HtmlReportGenerator
         $html = $this->getHtmlHeader();
         $html .= $this->getSummarySection();
         $html .= $this->getPhpcsSection();
-        $html .= $this->getPsalmSection();
+        $html .= $this->getPhpStanSection();
         $html .= $this->getPhpMetricsSection();
         $html .= $this->getPhpcpdSection();
         $html .= $this->getHtmlFooter();
@@ -110,18 +138,35 @@ HTML;
 
     private function getSummarySection(): string
     {
-        $phpcsErrors = (int)($this->phpcsResults['errors'] ?? 0);
-        $psalmIssues = (int)($this->psalmResults['issues'] ?? 0);
-        $totalErrors = $phpcsErrors + $psalmIssues;
-        $totalWarnings = (int)($this->phpcsResults['warnings'] ?? 0);
-        /** @psalm-suppress MixedAssignment */
-        $complexity = (float)($this->phpMetricsResults['complexity'] ?? 0.0);
-        /** @psalm-suppress MixedArgument */
-        $duplicates = count($this->phpcpdResults['duplicates'] ?? []);
+        // Safely extract values with proper type checking
+        $phpcsErrors = 0;
+        $phpStanIssues = 0;
+        $totalWarnings = 0;
+        $complexity = 0.0;
+        $duplicates = 0;
 
-        /** @psalm-suppress MixedArgument */
+        if (isset($this->phpcsResults['errors']) && is_int($this->phpcsResults['errors'])) {
+            $phpcsErrors = $this->phpcsResults['errors'];
+        }
+
+        if (isset($this->phpStanResults['issues']) && is_int($this->phpStanResults['issues'])) {
+            $phpStanIssues = $this->phpStanResults['issues'];
+        }
+
+        if (isset($this->phpcsResults['warnings']) && is_int($this->phpcsResults['warnings'])) {
+            $totalWarnings = $this->phpcsResults['warnings'];
+        }
+
+        if (isset($this->phpMetricsResults['complexity']) && is_float($this->phpMetricsResults['complexity'])) {
+            $complexity = $this->phpMetricsResults['complexity'];
+        }
+
+        if (isset($this->phpcpdResults['duplicates']) && is_array($this->phpcpdResults['duplicates'])) {
+            $duplicates = count($this->phpcpdResults['duplicates']);
+        }
+
+        $totalErrors = $phpcsErrors + $phpStanIssues;
         $formattedComplexity = number_format($complexity, 2);
-        /** @psalm-suppress MixedArgument */
         $overallStatus = $this->getOverallStatus($totalErrors, $totalWarnings, $complexity, $duplicates);
 
         return <<<HTML
@@ -158,29 +203,42 @@ HTML;
 
     private function getPhpcsSection(): string
     {
-        /** @psalm-suppress MixedAssignment */
-        $errors = (int)($this->phpcsResults['errors'] ?? 0);
-        /** @psalm-suppress MixedAssignment */
-        $warnings = (int)($this->phpcsResults['warnings'] ?? 0);
-        /** @psalm-suppress MixedArgument */
+        // Safely extract values with proper type checking
+        $errors = 0;
+        $warnings = 0;
+        $issues = [];
+
+        if (isset($this->phpcsResults['errors']) && is_int($this->phpcsResults['errors'])) {
+            $errors = $this->phpcsResults['errors'];
+        }
+
+        if (isset($this->phpcsResults['warnings']) && is_int($this->phpcsResults['warnings'])) {
+            $warnings = $this->phpcsResults['warnings'];
+        }
+
+        if (isset($this->phpcsResults['issues']) && is_array($this->phpcsResults['issues'])) {
+            $issues = $this->phpcsResults['issues'];
+        }
+
         $status = $this->getPhpcsStatus($errors, $warnings);
-        /** @psalm-suppress MixedAssignment */
-        $issues = $this->phpcsResults['issues'] ?? [];
 
         $issuesHtml = '';
-        /** @psalm-suppress RiskyTruthyFalsyComparison */
-        if (!empty($issues)) {
+        if (!empty($issues) && is_array($issues)) {
             $issuesHtml = '<input type="text" class="search-box" onkeyup="filterTable(\'phpcs-table\', this.value)" ' .
                 'placeholder="Filter issues by file or message...">';
             $issuesHtml .= '<table id="phpcs-table"><thead><tr><th>File</th><th>Line</th><th>Type</th>' .
                 '<th>Message</th></tr></thead><tbody>';
-            /** @psalm-suppress MixedAssignment */
+
             foreach ($issues as $issue) {
-                /** @var array{type: string, file: string, line: int, message: string} $issue */
-                $typeClass = $issue['type'] === 'ERROR' ? 'error' : 'warning';
-                $issuesHtml .= "<tr><td>{$issue['file']}</td><td>{$issue['line']}</td>" .
-                    "<td><span class='{$typeClass}'>{$issue['type']}</span></td>" .
-                    "<td>{$issue['message']}</td></tr>";
+                if (
+                    is_array($issue) &&
+                    isset($issue['type'], $issue['file'], $issue['line'], $issue['message'])
+                ) {
+                    $typeClass = $issue['type'] === 'ERROR' ? 'error' : 'warning';
+                    $issuesHtml .= "<tr><td>{$issue['file']}</td><td>{$issue['line']}</td>" .
+                        "<td><span class='{$typeClass}'>{$issue['type']}</span></td>" .
+                        "<td>{$issue['message']}</td></tr>";
+                }
             }
             $issuesHtml .= '</tbody></table>';
         }
@@ -213,27 +271,39 @@ HTML;
 HTML;
     }
 
-    private function getPsalmSection(): string
+    private function getPhpStanSection(): string
     {
-        /** @psalm-suppress MixedAssignment */
-        $issues = (int)($this->psalmResults['issues'] ?? 0);
-        /** @psalm-suppress MixedArgument */
-        $status = $this->getPsalmStatus($issues);
-        /** @psalm-suppress MixedAssignment */
-        $issueDetails = $this->psalmResults['issueDetails'] ?? [];
+        // Safely extract values with proper type checking
+        $issues = 0;
+        $issueDetails = [];
+
+        if (isset($this->phpStanResults['issues']) && is_int($this->phpStanResults['issues'])) {
+            $issues = $this->phpStanResults['issues'];
+        }
+
+        if (isset($this->phpStanResults['issueDetails']) && is_array($this->phpStanResults['issueDetails'])) {
+            $issueDetails = $this->phpStanResults['issueDetails'];
+        }
+
+        $status = $this->getPhpStanStatus($issues);
 
         $issuesHtml = '';
-        /** @psalm-suppress RiskyTruthyFalsyComparison */
-        if (!empty($issueDetails)) {
-            $issuesHtml = '<input type="text" class="search-box" onkeyup="filterTable(\'psalm-table\', this.value)" ' .
+        if (!empty($issueDetails) && is_array($issueDetails)) {
+            $issuesHtml = '<input type="text" class="search-box" ' .
+                'onkeyup="filterTable(\'phpstan-table\', this.value)" ' .
                 'placeholder="Filter issues by file or message...">';
-            $issuesHtml .= '<table id="psalm-table"><thead><tr><th>File</th><th>Line</th><th>Severity</th>' .
-                '<th>Message</th></tr></thead><tbody>';
-            /** @psalm-suppress MixedAssignment */
+            $issuesHtml .= '<table id="phpstan-table"><thead><tr><th>File</th><th>Line</th>' .
+                '<th>Severity</th><th>Message</th></tr></thead><tbody>';
+
             foreach ($issueDetails as $issue) {
-                $issuesHtml .= "<tr><td>{$issue['file']}</td><td>{$issue['line']}</td>" .
-                    "<td><span class='error'>{$issue['severity']}</span></td>" .
-                    "<td>{$issue['message']}</td></tr>";
+                if (
+                    is_array($issue) &&
+                    isset($issue['file'], $issue['line'], $issue['severity'], $issue['message'])
+                ) {
+                    $issuesHtml .= "<tr><td>{$issue['file']}</td><td>{$issue['line']}</td>" .
+                        "<td><span class='error'>{$issue['severity']}</span></td>" .
+                        "<td>{$issue['message']}</td></tr>";
+                }
             }
             $issuesHtml .= '</tbody></table>';
         }
@@ -242,21 +312,21 @@ HTML;
 
         return <<<HTML
         <section class="section">
-            <div class="section-header" onclick="toggleSection('psalm-content')">
+            <div class="section-header" onclick="toggleSection('phpstan-content')">
                 <h2>
                     <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24"
                          fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"
                          stroke-linejoin="round">
                         <path d="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z"></path>
                     </svg>
-                    Static Code Analysis
+                    Static Code Analysis (PHPStan)
                 </h2>
                 <div>
                     <span class="status-badge {$status}">{$statusText}</span>
                     <span class="chevron">›</span>
                 </div>
             </div>
-            <div id="psalm-content" class="section-content">
+            <div id="phpstan-content" class="section-content">
                 <p>Found {$issues} issues.</p>
                 {$issuesHtml}
             </div>
@@ -266,13 +336,19 @@ HTML;
 
     private function getPhpMetricsSection(): string
     {
-        /** @psalm-suppress MixedAssignment */
-        $complexity = (float)($this->phpMetricsResults['complexity'] ?? 0.0);
-        /** @psalm-suppress MixedAssignment */
-        $functions = (int)($this->phpMetricsResults['functions'] ?? 0);
-        /** @psalm-suppress MixedArgument */
-        $status = $this->getComplexityStatus($complexity);
+        // Safely extract values with proper type checking
+        $complexity = 0.0;
+        $functions = 0;
 
+        if (isset($this->phpMetricsResults['complexity']) && is_float($this->phpMetricsResults['complexity'])) {
+            $complexity = $this->phpMetricsResults['complexity'];
+        }
+
+        if (isset($this->phpMetricsResults['functions']) && is_int($this->phpMetricsResults['functions'])) {
+            $functions = $this->phpMetricsResults['functions'];
+        }
+
+        $status = $this->getComplexityStatus($complexity);
         $formattedComplexity = number_format($complexity, 2);
         $statusText = "{$formattedComplexity} Avg.";
 
@@ -309,27 +385,43 @@ HTML;
 HTML;
     }
 
+    /**
+     * Generate PHPCPD section for duplicate code detection results.
+     *
+     * @return string HTML content for PHPCPD section
+     */
     private function getPhpcpdSection(): string
     {
-        /** @psalm-suppress MixedAssignment */
-        $duplicates = $this->phpcpdResults['duplicates'] ?? [];
-        /** @psalm-suppress MixedArgument */
+        $duplicates = [];
+        if (isset($this->phpcpdResults['duplicates']) && is_array($this->phpcpdResults['duplicates'])) {
+            $duplicates = $this->phpcpdResults['duplicates'];
+        }
+
         $count = count($duplicates);
         $status = $this->getDuplicateStatus($count);
 
         $duplicatesHtml = '';
-        /** @psalm-suppress RiskyTruthyFalsyComparison */
         if (!empty($duplicates)) {
             $duplicatesHtml = '<input type="text" class="search-box" ' .
                 'onkeyup="filterTable(\'phpcpd-table\', this.value)" ' .
                 'placeholder="Filter duplicates by file...">';
-            $duplicatesHtml .= '<table id="phpcpd-table"><thead><tr><th>Duplication</th><th>File A</th>' .
-                '<th>File B</th></tr></thead><tbody>';
-            /** @psalm-suppress MixedAssignment */
+            $duplicatesHtml .= '<table id="phpcpd-table"><thead><tr><th>Duplication</th>' .
+                '<th>File A</th><th>File B</th></tr></thead><tbody>';
+
             foreach ($duplicates as $duplicate) {
-                $duplicatesHtml .= "<tr><td>{$duplicate['lines']} lines duplicated</td>" .
-                    "<td>{$duplicate['file1']}:{$duplicate['startLine1']}</td>" .
-                    "<td>{$duplicate['file2']}:{$duplicate['startLine2']}</td></tr>";
+                if (!is_array($duplicate)) {
+                    continue;
+                }
+
+                $lines = isset($duplicate['lines']) ? (string)$duplicate['lines'] : '0';
+                $file1 = isset($duplicate['file1']) ? (string)$duplicate['file1'] : '';
+                $file2 = isset($duplicate['file2']) ? (string)$duplicate['file2'] : '';
+                $startLine1 = isset($duplicate['startLine1']) ? (string)$duplicate['startLine1'] : '';
+                $startLine2 = isset($duplicate['startLine2']) ? (string)$duplicate['startLine2'] : '';
+
+                $duplicatesHtml .= "<tr><td>{$lines} lines duplicated</td>" .
+                    "<td>{$file1}:{$startLine1}</td>" .
+                    "<td>{$file2}:{$startLine2}</td></tr>";
             }
             $duplicatesHtml .= '</tbody></table>';
         }
@@ -362,6 +454,11 @@ HTML;
 HTML;
     }
 
+    /**
+     * Generate HTML footer section.
+     *
+     * @return string HTML footer content
+     */
     private function getHtmlFooter(): string
     {
         return <<<HTML
@@ -411,12 +508,29 @@ HTML;
 HTML;
     }
 
-    private function getOverallStatus(int $errors, int $warnings, float $complexity, int $duplicates): array
-    {
-        $phpcsStatus = $errors === 0 ? 'success' : ($errors <= 5 ? 'warning' : 'danger');
-        $warningsStatus = $warnings === 0 ? 'success' : ($warnings <= 10 ? 'warning' : 'danger');
-        $complexityStatus = $complexity <= 10 ? 'success' : ($complexity <= 20 ? 'warning' : 'danger');
-        $duplicatesStatus = $duplicates === 0 ? 'success' : ($duplicates <= 5 ? 'warning' : 'danger');
+    /**
+     * Get overall status assessment for all analysis results.
+     *
+     * @param int $errors Number of PHPCS errors
+     * @param int $warnings Number of PHPCS warnings
+     * @param float $complexity Average cyclomatic complexity
+     * @param int $duplicates Number of code duplications
+     * @return array<string, string> Status information
+     */
+    private function getOverallStatus(
+        int $errors,
+        int $warnings,
+        float $complexity,
+        int $duplicates
+    ): array {
+        $phpcsStatus = $errors === 0 ? 'success' :
+            ($errors <= 5 ? 'warning' : 'danger');
+        $warningsStatus = $warnings === 0 ? 'success' :
+            ($warnings <= 10 ? 'warning' : 'danger');
+        $complexityStatus = $complexity <= 10 ? 'success' :
+            ($complexity <= 20 ? 'warning' : 'danger');
+        $duplicatesStatus = $duplicates === 0 ? 'success' :
+            ($duplicates <= 5 ? 'warning' : 'danger');
 
         $overall = 'success';
         if ($errors > 0 || $warnings > 10 || $complexity > 20 || $duplicates > 10) {
@@ -445,7 +559,7 @@ HTML;
         return 'danger';
     }
 
-    private function getPsalmStatus(int $issues): string
+    private function getPhpStanStatus(int $issues): string
     {
         if ($issues === 0) {
             return 'success';

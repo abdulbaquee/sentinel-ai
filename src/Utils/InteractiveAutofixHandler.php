@@ -342,6 +342,7 @@ class InteractiveAutofixHandler
     {
         $parts = explode('.', $source);
         $lastPart = end($parts);
-        return $lastPart !== false ? $lastPart : 'Unknown';
+        // Since explode() always returns at least one element, end() will always return a string
+        return (string) $lastPart;
     }
 }

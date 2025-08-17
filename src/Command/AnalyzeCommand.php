@@ -24,17 +24,6 @@ class AnalyzeCommand extends BaseCommand
 {
     use TempFileCleanupTrait;
 
-    /** @var array<int> */
-    private const PHPCS_VIOLATIONS_FOUND_EXIT_CODES = [1, 2];
-    /** @var int */
-    private const PSALM_ISSUES_FOUND_EXIT_CODE = 2;
-    /** @var string */
-    private const CONTROL_CHARS_EXCEPT_NEWLINE_TAB_REGEX = '/[^\P{C}\n\t]+/u';
-    /** @var int */
-    private const MAX_ERROR_OUTPUT_LENGTH = 1000;
-    /** @var string */
-    private const PHPMETRICS_CLASS_TYPE = 'Hal\\Metric\\ClassMetric';
-
     protected function configure(): void
     {
         $this->configureCommonOptions();
@@ -105,13 +94,13 @@ class AnalyzeCommand extends BaseCommand
         }
 
         // Initialize results arrays for HTML report
-        /** @var array{errors: int, warnings: int, issues: array} $phpcsResults */
+        /** @var array{errors: int, warnings: int, issues: array<mixed>} $phpcsResults */
         $phpcsResults = [];
-        /** @var array{issues: int, issueDetails: array} $psalmResults */
-        $psalmResults = [];
+        /** @var array{issues: int, issueDetails: array<mixed>} $phpStanResults */
+        $phpStanResults = [];
         /** @var array{complexity: float, functions: int} $phpMetricsResults */
         $phpMetricsResults = [];
-        /** @var array{duplicates: array} $phpcpdResults */
+        /** @var array{duplicates: array<mixed>} $phpcpdResults */
         $phpcpdResults = [];
 
         // These variables are used in generateHtmlReport() calls below
@@ -126,12 +115,12 @@ class AnalyzeCommand extends BaseCommand
             $cachedResults = $cacheManager->getCachedResults('phpcs', $realpath);
             if ($cachedResults !== null) {
                 $io->text('Using cached PHP_CodeSniffer results');
-                /** @var array{errors: int, warnings: int, issues: array} $phpcsResults */
+                /** @var array{errors: int, warnings: int, issues: array<mixed>} $phpcsResults */
                 $phpcsResults = $cachedResults['results'];
 
                 // Display summary for cached results
-                $errors = $phpcsResults['errors'] ?? 0;
-                $warnings = $phpcsResults['warnings'] ?? 0;
+                $errors = $phpcsResults['errors'];
+                $warnings = $phpcsResults['warnings'];
                 $io->writeln(sprintf('PHP_CodeSniffer Results: Found %d errors and %d warnings.', $errors, $warnings));
             } elseif ($cacheOnly) {
                 $io->warning('No valid cache found for PHP_CodeSniffer, skipping analysis');
@@ -146,31 +135,31 @@ class AnalyzeCommand extends BaseCommand
 
         $io->newLine();
 
-        // --- 2. Run Psalm ---
-        $io->comment('Running Psalm for static analysis...');
+        // --- 2. Run PHPStan ---
+        $io->comment('Running PHPStan for static analysis...');
 
         // Check cache first
         if ($useCache) {
-            $cachedResults = $cacheManager->getCachedResults('psalm', $realpath);
+            $cachedResults = $cacheManager->getCachedResults('phpstan', $realpath);
             if ($cachedResults !== null) {
-                $io->text('Using cached Psalm results');
-                /** @var array{issues: int, issueDetails: array} $psalmResults */
-                $psalmResults = $cachedResults['results'];
+                $io->text('Using cached PHPStan results');
+                /** @var array{issues: int, issueDetails: array<mixed>} $phpStanResults */
+                $phpStanResults = $cachedResults['results'];
 
                 // Display summary for cached results
-                $issues = $psalmResults['issues'] ?? 0;
-                $io->writeln(sprintf('Psalm Results: Found %d issues.', $issues));
+                $issues = $phpStanResults['issues'];
+                $io->writeln(sprintf('PHPStan Results: Found %d issues.', $issues));
             } elseif ($cacheOnly) {
-                $io->warning('No valid cache found for Psalm, skipping analysis');
-                $psalmResults = ['issues' => 0, 'issueDetails' => []];
+                $io->warning('No valid cache found for PHPStan, skipping analysis');
+                $phpStanResults = ['issues' => 0, 'issueDetails' => []];
             } else {
-                $io->text('Cache invalid, running Psalm analysis');
-                $psalmResults = $analysisService->runPsalmAnalysis($io, $realpath, $input, $cacheManager);
+                $io->text('Cache invalid, running PHPStan analysis');
+                $phpStanResults = $analysisService->runPhpStanAnalysis($io, $realpath, $input, $cacheManager);
             }
         } else {
-            $psalmResults = $analysisService->runPsalmAnalysis($io, $realpath, $input, $cacheManager);
+            $phpStanResults = $analysisService->runPhpStanAnalysis($io, $realpath, $input, $cacheManager);
         }
-        // --- End of Psalm Logic ---
+        // --- End of PHPStan Logic ---
 
         // --- 3. Run PhpMetrics ---
         $io->comment('Running PhpMetrics for complexity analysis...');
@@ -184,8 +173,8 @@ class AnalyzeCommand extends BaseCommand
                 $phpMetricsResults = $cachedResults['results'];
 
                 // Display summary for cached results
-                $complexity = $phpMetricsResults['complexity'] ?? 0.0;
-                $functions = $phpMetricsResults['functions'] ?? 0;
+                $complexity = $phpMetricsResults['complexity'];
+                $functions = $phpMetricsResults['functions'];
                 $io->writeln(sprintf('PhpMetrics Results: Average Cyclomatic Complexity: %.2f', $complexity));
                 $io->writeln(sprintf('Total Functions Analyzed: %d', $functions));
             } elseif ($cacheOnly) {
@@ -208,11 +197,11 @@ class AnalyzeCommand extends BaseCommand
             $cachedResults = $cacheManager->getCachedResults('phpcpd', $realpath);
             if ($cachedResults !== null) {
                 $io->text('Using cached PHPCpd results');
-                /** @var array{duplicates: array} $phpcpdResults */
+                /** @var array{duplicates: array<mixed>} $phpcpdResults */
                 $phpcpdResults = $cachedResults['results'];
 
                 // Display summary for cached results
-                $duplicates = $phpcpdResults['duplicates'] ?? [];
+                $duplicates = $phpcpdResults['duplicates'];
                 $duplicateCount = count($duplicates);
                 $io->writeln(sprintf('PHPCpd Results: Found %d duplicated code blocks.', $duplicateCount));
             } elseif ($cacheOnly) {
@@ -228,7 +217,7 @@ class AnalyzeCommand extends BaseCommand
         // --- End of PHPCpd Logic ---
 
         // --- 5. Run Security Analysis (if enabled) ---
-        /** @var array{vulnerabilities: array, outdated_packages: array, security_issues: array, total_issues: int} $securityResults */
+        /** @var array{vulnerabilities: array<mixed>, outdated_packages: array<mixed>, security_issues: array<mixed>, total_issues: int} $securityResults */
         $securityResults = [
             'vulnerabilities' => [],
             'outdated_packages' => [],
@@ -244,7 +233,7 @@ class AnalyzeCommand extends BaseCommand
                 $cachedResults = $cacheManager->getCachedResults('security', $realpath);
                 if ($cachedResults !== null) {
                     $io->text('Using cached Security analysis results');
-                    /** @var array{total_issues: int, vulnerabilities: array, security_issues: array, outdated_packages: array} $securityResults */
+                    /** @var array{total_issues: int, vulnerabilities: array<mixed>, security_issues: array<mixed>, outdated_packages: array<mixed>} $securityResults */
                     $securityResults = $cachedResults['results'];
                 } elseif ($cacheOnly) {
                     $io->warning('No valid cache found for Security analysis, skipping analysis');
@@ -285,7 +274,7 @@ class AnalyzeCommand extends BaseCommand
         }
 
         // --- 6. Run Custom Rules Analysis (if enabled) ---
-        /** @var array{issues: array, total_issues: int, files_analyzed: int} $customRulesResults */
+        /** @var array{issues: array<mixed>, total_issues: int, files_analyzed: int} $customRulesResults */
         $customRulesResults = ['issues' => [], 'total_issues' => 0, 'files_analyzed' => 0];
 
         if ($input->getOption('custom-rules')) {
@@ -326,7 +315,7 @@ class AnalyzeCommand extends BaseCommand
         }
 
         // --- 7. Run Architecture Analysis (if enabled) ---
-        /** @var array{circular_dependencies: array, architecture_issues: array, dependency_graph: array, total_issues: int} $architectureResults */
+        /** @var array{circular_dependencies: array<mixed>, architecture_issues: array<mixed>, dependency_graph: array<mixed>, total_issues: int} $architectureResults */
         $architectureResults = [
             'circular_dependencies' => [],
             'architecture_issues' => [],
@@ -342,7 +331,7 @@ class AnalyzeCommand extends BaseCommand
                 $cachedResults = $cacheManager->getCachedResults('architecture', $realpath);
                 if ($cachedResults !== null) {
                     $io->text('Using cached Architecture analysis results');
-                    /** @var array{circular_dependencies: array, architecture_issues: array, dependency_graph: array, total_issues: int} $architectureResults */
+                    /** @var array{circular_dependencies: array<mixed>, architecture_issues: array<mixed>, dependency_graph: array<mixed>, total_issues: int} $architectureResults */
                     $architectureResults = $cachedResults['results'];
                 } elseif ($cacheOnly) {
                     $io->warning('No valid cache found for Architecture analysis, skipping analysis');
@@ -395,7 +384,7 @@ class AnalyzeCommand extends BaseCommand
             /** @var array{errors: int, warnings: int, issues: array} */
             $phpcsResults,
             /** @var array{issues: int, issueDetails: array} */
-            $psalmResults,
+            $phpStanResults,
             /** @var array{complexity: float, functions: int} */
             $phpMetricsResults,
             /** @var array{duplicates: array} */
@@ -416,7 +405,7 @@ class AnalyzeCommand extends BaseCommand
                 $io,
                 $realpath,
                 $phpcsResults,
-                $psalmResults,
+                $phpStanResults,
                 $phpMetricsResults,
                 $phpcpdResults,
                 $customHtmlReportPath
@@ -508,11 +497,24 @@ class AnalyzeCommand extends BaseCommand
         }
     }
 
+    /**
+     * Generate HTML report for analysis results
+     *
+     * @param SymfonyStyle $io                The console IO interface
+     * @param string       $analysisPath      The path that was analyzed
+     * @param array<mixed> $phpcsResults      PHPCS analysis results
+     * @param array<mixed> $phpStanResults    PHPStan analysis results
+     * @param array<mixed> $phpMetricsResults PhpMetrics analysis results
+     * @param array<mixed> $phpcpdResults     PHPCpd analysis results
+     * @param string       $htmlReportPath    The path for the HTML report
+     *
+     * @return void
+     */
     private function generateHtmlReport(
         SymfonyStyle $io,
         string $analysisPath,
         array $phpcsResults,
-        array $psalmResults,
+        array $phpStanResults,
         array $phpMetricsResults,
         array $phpcpdResults,
         string $htmlReportPath
@@ -522,7 +524,7 @@ class AnalyzeCommand extends BaseCommand
 
             $generator = new HtmlReportGenerator($projectName, $analysisPath);
             $generator->setPhpcsResults($phpcsResults);
-            $generator->setPsalmResults($psalmResults);
+            $generator->setPhpStanResults($phpStanResults);
             $generator->setPhpMetricsResults($phpMetricsResults);
             $generator->setPhpcpdResults($phpcpdResults);
 

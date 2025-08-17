@@ -42,7 +42,7 @@ class ProcessBuilder
             }
             return;
         }
-        
+
         // For regular files, check both existence and executability
         if (!is_file($binaryPath) || !is_executable($binaryPath)) {
             throw new RuntimeException(

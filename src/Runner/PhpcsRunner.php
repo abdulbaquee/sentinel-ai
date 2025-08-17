@@ -16,30 +16,59 @@ class PhpcsRunner extends BaseRunner
 
     public function run(string $path, string $standard, ?string $ignore, int $timeout): Process
     {
-        $phpcsPath = $this->resolveBinaryPath($this->projectRoot, 'vendor/bin/phpcs');
+        // Convert relative paths to absolute paths first
+        $absolutePath = realpath($path);
+        if (!$absolutePath) {
+            throw new \RuntimeException("Path not found: $path");
+        }
 
-        $this->validateBinary($phpcsPath, 'PHP_CodeSniffer');
+        // Determine the target project root (where the code being analyzed is located)
+        $targetProjectRoot = $this->findTargetProjectRoot($absolutePath);
 
-        $baseArgs = [
+        // Get command array using new robust approach with target project root
+        $phpcsCommand = $this->getBinaryCommandArray('phpcs', $targetProjectRoot);
+
+        // Build robust command following ChatGPT's approach
+        $baseArgs = array_merge($phpcsCommand, [
             '--standard=' . $standard,
             '--report=json',
-            '--no-colors'
-        ];
-
-        // Add analysis paths
-        $this->addAnalysisPathsToArgs($baseArgs, $path);
+            '--no-colors',
+            $absolutePath                      // Always pass absolute target path
+        ]);
 
         if ($ignore !== null && $ignore !== '') {
             $baseArgs[] = '--ignore=' . $ignore;
         }
 
-        // Build process arguments handling PHAR binaries
-        $processArgs = $this->buildProcessArgs($phpcsPath, $baseArgs);
-
-        $process = $this->createProcess($processArgs, $timeout);
-        $process->setWorkingDirectory($this->projectRoot);
+        // Critical: Pass target project root as working directory to Process
+        // This ensures PHPCS can find coding standards and configs relative to the project
+        $process = $this->createProcess($baseArgs, $timeout, $targetProjectRoot);
         $process->run();
 
         return $process;
+    }
+
+    /**
+     * Find the project root of the target being analyzed
+     */
+    private function findTargetProjectRoot(string $path): string
+    {
+        // If it's a file, use its directory
+        if (is_file($path)) {
+            $dir = dirname($path);
+        } else {
+            $dir = $path;
+        }
+
+        // Look for composer.json to find the actual project root
+        while ($dir !== dirname($dir)) {
+            if (is_file($dir . '/composer.json')) {
+                return $dir;
+            }
+            $dir = dirname($dir);
+        }
+
+        // Fallback to the directory containing the path
+        return is_file($path) ? dirname($path) : $path;
     }
 }

@@ -5,7 +5,7 @@ namespace Sentinel;
 class Version
 {
     /** @var string */
-    public const VERSION = '1.0.4';
+    public const VERSION = '1.0.5';
 
     /**
      * Get the current version

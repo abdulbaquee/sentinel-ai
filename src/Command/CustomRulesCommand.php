@@ -335,9 +335,9 @@ class CustomRulesCommand extends BaseCommand
         $errorCount = 0;
 
         foreach ($rulesToImport as $ruleName => $rule) {
-            // Ensure $rule is an array
-            if (!is_array($rule) || !isset($rule['pattern'])) {
-                $io->text("Skipping invalid rule (not an array)");
+            // Ensure $rule is an array with required fields
+            if (!is_array($rule) || !isset($rule['pattern'], $rule['severity'], $rule['message'])) {
+                $io->text("Skipping invalid rule (missing required fields)");
                 $errorCount++;
                 continue;
             }
@@ -351,12 +351,6 @@ class CustomRulesCommand extends BaseCommand
                 $actualRuleName = $rule['name'];
             } else {
                 $io->text("Skipping invalid rule (missing name)");
-                $errorCount++;
-                continue;
-            }
-
-            if (!isset($rule['pattern'], $rule['severity'], $rule['message'])) {
-                $io->text("Skipping invalid rule '$actualRuleName' (missing required fields)");
                 $errorCount++;
                 continue;
             }

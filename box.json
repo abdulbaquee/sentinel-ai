@@ -1,22 +1,21 @@
 {
   "main": "bin/sentinel",
+  "output": "sentinel.phar",
   "directories": ["src", "config"],
   "files": ["LICENSE"],
   "finder": [
     {
-      "name": "*",
       "in": "vendor",
-      "notPath": ["vendor-hotfix", "*/tests/*", "*/test/*", "*/Test/*", "*/Tests/*", "*/doc/*", "*/docs/*", "*/example/*", "*/examples/*", "*/demo/*", "*/Demo/*", "*/benchmark/*", "*/Benchmark/*"]
+      "exclude": [
+        "Tests",
+        "tests",
+        "test",
+        "docs"
+      ]
     }
   ],
   "exclude-composer-files": false,
   "exclude-dev-files": false,
   "dump-autoload": false,
-  "output": "sentinel.phar",
-  "compression": "NONE",
-  "compactors": ["KevinGH\\Box\\Compactor\\Php"],
-  "shebang": "#!/usr/bin/env php",
-  "chmod": "0755",
-  "check-requirements": false,
   "force-autodiscovery": false
 }

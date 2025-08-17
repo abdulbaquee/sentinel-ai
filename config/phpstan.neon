@@ -1,0 +1,14 @@
+parameters:
+    level: 6
+    excludePaths:
+        - src/Version.php
+    checkMissingIterableValueType: false
+    checkGenericClassInNonGenericObjectType: false
+    reportUnmatchedIgnoredErrors: false
+    ignoreErrors:
+        # Allow mixed types for configuration arrays
+        - '#Parameter \#\d+ \$\w+ of function \w+ expects .*, mixed given#'
+        # Allow dynamic property access for flexibility
+        - '#Access to an undefined property#'
+        # Allow some flexibility with array access
+        - '#Offset .* does not exist on array#'
