@@ -12,7 +12,13 @@ class FileCacheManager
     /** @var string */
     private const CACHE_METADATA_FILE = 'metadata.json';
     /** @var string */
-    private const FILE_HASHES_FILE = 'file_hashes.json';
+    private const FILE_HASHES_FILE = 'file_ha    /**
+     * Get cached file hashes for a path
+     *
+     * @param string $path File path
+     * @return array<string, string> Cached file hashes
+     */
+    private function _getCachedFileHashes(string $path): array.json';
     /** @var string */
     private const RULES_HASH_FILE = 'rules_hash.json';
 
@@ -35,6 +41,8 @@ class FileCacheManager
 
     /**
      * Get cached analysis results for a specific tool and path
+     *
+     * @return array<string, mixed>|null
      */
     public function getCachedResults(string $tool, string $path): ?array
     {
@@ -47,7 +55,7 @@ class FileCacheManager
         }
 
         foreach ($paths as $tryPath) {
-            $cacheKey = $this->generateCacheKey($tool, $tryPath);
+            $cacheKey = $this->_generateCacheKey($tool, $tryPath);
             $cacheFile = $this->cacheDir . DIRECTORY_SEPARATOR . $cacheKey . '.json';
 
             if (!$this->isCacheValid($tool, $tryPath)) {
@@ -89,10 +97,14 @@ class FileCacheManager
 
     /**
      * Store analysis results in cache
+     *
+     * @param string $tool Tool name
+     * @param string $path File path
+     * @param array<string, mixed> $results Analysis results
      */
     public function storeResults(string $tool, string $path, array $results): void
     {
-        $cacheKey = $this->generateCacheKey($tool, $path);
+        $cacheKey = $this->_generateCacheKey($tool, $path);
         $cacheFile = $this->cacheDir . DIRECTORY_SEPARATOR . $cacheKey . '.json';
 
         $data = [
@@ -100,24 +112,33 @@ class FileCacheManager
             'path' => $path,
             'results' => $results,
             'timestamp' => time(),
-            'file_hashes' => $this->getCurrentFileHashes($path),
+            'file_hashes' => $this->_getCurrentFileHashes($path),
             'rules_hash' => $this->getCurrentRulesHash()
         ];
 
-        /** @var string $jsonData */
         $jsonData = json_encode($data, JSON_PRETTY_PRINT);
+        if ($jsonData === false) {
+            throw new RuntimeException("Failed to encode data for cache file: {$cacheFile}");
+        }
+
         if (file_put_contents($cacheFile, $jsonData) === false) {
             throw new RuntimeException("Failed to write cache file: {$cacheFile}");
         }
 
         // Also store file hashes in the dedicated file hashes storage
-        $this->storeFileHashes($path, $data['file_hashes']);
+        if (isset($data['file_hashes']) && is_array($data['file_hashes'])) {
+            $this->_storeFileHashes($path, $data['file_hashes']);
+        }
 
         $this->updateMetadata($tool, $path, $cacheKey);
     }
 
     /**
      * Check if cache is valid for the given tool and path
+     *
+     * @param string $tool Tool name
+     * @param string $path File path
+     * @return bool True if cache is valid
      */
     public function isCacheValid(string $tool, string $path): bool
     {
@@ -130,7 +151,7 @@ class FileCacheManager
         }
 
         foreach ($paths as $tryPath) {
-            $cacheKey = $this->generateCacheKey($tool, $tryPath);
+            $cacheKey = $this->_generateCacheKey($tool, $tryPath);
             $cacheFile = $this->cacheDir . DIRECTORY_SEPARATOR . $cacheKey . '.json';
 
             if (!file_exists($cacheFile)) {
@@ -147,28 +168,27 @@ class FileCacheManager
                 continue;
             }
 
-            /** @var array<string, mixed>|null $data */
             $data = json_decode($cleanJsonOutput, true);
-            if (json_last_error() !== JSON_ERROR_NONE) {
-                continue;
-            }
-
-            if ($data === null) {
+            if (json_last_error() !== JSON_ERROR_NONE || !is_array($data)) {
                 continue;
             }
 
             // Check if file hashes match
-            /** @var array<string, string> $cachedHashes */
-            $cachedHashes = $data['file_hashes'] ?? [];
-            $currentHashes = $this->getCurrentFileHashes($tryPath);
+            $cachedHashes = [];
+            if (isset($data['file_hashes']) && is_array($data['file_hashes'])) {
+                $cachedHashes = $data['file_hashes'];
+            }
+            $currentHashes = $this->_getCurrentFileHashes($tryPath);
 
             if ($cachedHashes !== $currentHashes) {
                 continue;
             }
 
             // Check if rules hash matches
-            /** @var string $cachedRulesHash */
-            $cachedRulesHash = $data['rules_hash'] ?? '';
+            $cachedRulesHash = '';
+            if (isset($data['rules_hash']) && is_string($data['rules_hash'])) {
+                $cachedRulesHash = $data['rules_hash'];
+            }
             $currentRulesHash = $this->getCurrentRulesHash();
 
             if ($cachedRulesHash === $currentRulesHash) {
@@ -181,11 +201,14 @@ class FileCacheManager
 
     /**
      * Get files that need analysis (changed or new files)
+     *
+     * @param string $path File path to check
+     * @return array<int, string> List of changed files
      */
     public function getChangedFiles(string $path): array
     {
         // Get cached file hashes from the dedicated file hashes storage
-        $cachedHashes = $this->getCachedFileHashes($path);
+        $cachedHashes = $this->_getCachedFileHashes($path);
 
         // If no cached hashes exist for this path, return empty array
         if (empty($cachedHashes)) {
@@ -193,7 +216,7 @@ class FileCacheManager
         }
 
         /** @var array<string, string> $currentHashes */
-        $currentHashes = $this->getCurrentFileHashes($path);
+        $currentHashes = $this->_getCurrentFileHashes($path);
 
         $changedFiles = [];
 
@@ -232,6 +255,8 @@ class FileCacheManager
 
     /**
      * Get cache statistics
+     *
+     * @return array<string, mixed> Cache statistics
      */
     public function getCacheStats(): array
     {
@@ -257,8 +282,12 @@ class FileCacheManager
 
     /**
      * Generate a unique cache key for tool and path
+     *
+     * @param string $tool Tool name
+     * @param string $path File path
+     * @return string Cache key
      */
-    private function generateCacheKey(string $tool, string $path): string
+    private function _generateCacheKey(string $tool, string $path): string
     {
         $pathHash = substr(md5($path), 0, 8);
         return "{$tool}_{$pathHash}";
@@ -266,8 +295,11 @@ class FileCacheManager
 
     /**
      * Get current file hashes for the given path using Symfony Finder
+     *
+     * @param string $path File path
+     * @return array<string, string> File hashes keyed by relative path
      */
-    private function getCurrentFileHashes(string $path): array
+    private function _getCurrentFileHashes(string $path): array
     {
         $hashes = [];
 
@@ -340,9 +372,12 @@ class FileCacheManager
     }
 
     /**
-     * Store file hashes for the given path
+     * Store file hashes for a path
+     *
+     * @param string $path File path
+     * @param array<string, string> $fileHashes File hashes to store
      */
-    private function storeFileHashes(string $path, array $fileHashes): void
+    private function _storeFileHashes(string $path, array $fileHashes): void
     {
         $data = [];
 

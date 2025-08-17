@@ -28,6 +28,8 @@ class CustomRuleManager
 
     /**
      * Load custom rules from file and directory
+     *
+     * @return array<string, mixed> Custom rules configuration
      */
     public function loadCustomRules(): array
     {

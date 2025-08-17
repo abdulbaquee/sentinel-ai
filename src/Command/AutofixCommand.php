@@ -155,12 +155,12 @@ class AutofixCommand extends BaseCommand
 
         // Display summary
         $totals = $data['totals'];
-        
+
         // Safely extract integer values from mixed totals array
         $fixedCount = 0;
         $errorCount = 0;
         $warningCount = 0;
-        
+
         if (is_array($totals)) {
             $fixedCount = isset($totals['fixed']) && is_int($totals['fixed']) ? $totals['fixed'] : 0;
             $errorCount = isset($totals['errors']) && is_int($totals['errors']) ? $totals['errors'] : 0;
