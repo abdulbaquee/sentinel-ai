@@ -148,72 +148,76 @@ trait PharAwareTrait
     }
 
     /**
-     * Create robust PHPStan wrapper
+     * Create robust PHPStan wrapper using heredoc for better readability
      */
     private function createPhpStanWrapper(string $pharPath): string
     {
-        return "#!/usr/bin/env php\n<?php\n" .
-               "// PHPStan wrapper for PHAR execution\n" .
-               "// Extracts and runs PHPStan PHAR directly\n\n" .
-               "try {\n" .
-               "    // Extract PHPStan PHAR from our PHAR to temp location\n" .
-               "    \$sentinelPhar = new Phar('{$pharPath}');\n" .
-               "    \$phpstanPharData = \$sentinelPhar['vendor/phpstan/phpstan/phpstan.phar']->getContent();\n" .
-               "    \n" .
-               "    \$tempPharPath = tempnam(sys_get_temp_dir(), 'phpstan_') . '.phar';\n" .
-               "    file_put_contents(\$tempPharPath, \$phpstanPharData);\n" .
-               "    \n" .
-               "    // Register cleanup\n" .
-               "    register_shutdown_function(function () use (\$tempPharPath) {\n" .
-               "        if (file_exists(\$tempPharPath)) {\n" .
-               "            unlink(\$tempPharPath);\n" .
-               "        }\n" .
-               "    });\n" .
-               "    \n" .
-               "    // Build command to run extracted PHPStan PHAR directly\n" .
-               "    \$phpBinary = PHP_BINARY;\n" .
-               "    \$args = array_slice(\$argv, 1); // Remove script name\n" .
-               "    \$command = escapeshellcmd(\$phpBinary) . ' ' . escapeshellarg(\$tempPharPath);\n" .
-               "    \n" .
-               "    foreach (\$args as \$arg) {\n" .
-               "        \$command .= ' ' . escapeshellarg(\$arg);\n" .
-               "    }\n" .
-               "    \n" .
-               "    // Execute PHPStan and pass through output\n" .
-               "    \$descriptorspec = [\n" .
-               "        0 => ['pipe', 'r'],  // stdin\n" .
-               "        1 => ['pipe', 'w'],  // stdout\n" .
-               "        2 => ['pipe', 'w']   // stderr\n" .
-               "    ];\n" .
-               "    \n" .
-               "    \$process = proc_open(\$command, \$descriptorspec, \$pipes);\n" .
-               "    \n" .
-               "    if (is_resource(\$process)) {\n" .
-               "        fclose(\$pipes[0]); // Close stdin\n" .
-               "        \n" .
-               "        \$output = stream_get_contents(\$pipes[1]);\n" .
-               "        \$error = stream_get_contents(\$pipes[2]);\n" .
-               "        \n" .
-               "        fclose(\$pipes[1]);\n" .
-               "        fclose(\$pipes[2]);\n" .
-               "        \n" .
-               "        \$exitCode = proc_close(\$process);\n" .
-               "        \n" .
-               "        // Output results\n" .
-               "        echo \$output;\n" .
-               "        if (!empty(\$error)) {\n" .
-               "            fwrite(STDERR, \$error);\n" .
-               "        }\n" .
-               "        \n" .
-               "        exit(\$exitCode);\n" .
-               "    } else {\n" .
-               "        throw new Exception('Failed to start PHPStan process');\n" .
-               "    }\n" .
-               "    \n" .
-               "} catch (Throwable \$e) {\n" .
-               "    fwrite(STDERR, \"PHPStan execution failed: \" . \$e->getMessage() . \"\\n\");\n" .
-               "    exit(1);\n" .
-               "}\n";
+        return <<<PHP
+#!/usr/bin/env php
+<?php
+// PHPStan wrapper for PHAR execution
+// Extracts and runs PHPStan PHAR directly
+
+try {
+    // Extract PHPStan PHAR from our PHAR to temp location
+    \$sentinelPhar = new Phar('{$pharPath}');
+    \$phpstanPharData = \$sentinelPhar['vendor/phpstan/phpstan/phpstan.phar']->getContent();
+    
+    \$tempPharPath = tempnam(sys_get_temp_dir(), 'phpstan_') . '.phar';
+    file_put_contents(\$tempPharPath, \$phpstanPharData);
+    
+    // Register cleanup
+    register_shutdown_function(function () use (\$tempPharPath) {
+        if (file_exists(\$tempPharPath)) {
+            unlink(\$tempPharPath);
+        }
+    });
+    
+    // Build command to run extracted PHPStan PHAR directly
+    \$phpBinary = PHP_BINARY;
+    \$args = array_slice(\$argv, 1); // Remove script name
+    \$command = escapeshellcmd(\$phpBinary) . ' ' . escapeshellarg(\$tempPharPath);
+    
+    foreach (\$args as \$arg) {
+        \$command .= ' ' . escapeshellarg(\$arg);
+    }
+    
+    // Execute PHPStan and pass through output
+    \$descriptorspec = [
+        0 => ['pipe', 'r'],  // stdin
+        1 => ['pipe', 'w'],  // stdout
+        2 => ['pipe', 'w']   // stderr
+    ];
+    
+    \$process = proc_open(\$command, \$descriptorspec, \$pipes);
+    
+    if (is_resource(\$process)) {
+        fclose(\$pipes[0]); // Close stdin
+        
+        \$output = stream_get_contents(\$pipes[1]);
+        \$error = stream_get_contents(\$pipes[2]);
+        
+        fclose(\$pipes[1]);
+        fclose(\$pipes[2]);
+        
+        \$exitCode = proc_close(\$process);
+        
+        // Output results
+        echo \$output;
+        if (!empty(\$error)) {
+            fwrite(STDERR, \$error);
+        }
+        
+        exit(\$exitCode);
+    } else {
+        throw new Exception('Failed to start PHPStan process');
+    }
+    
+} catch (Throwable \$e) {
+    fwrite(STDERR, "PHPStan execution failed: " . \$e->getMessage() . "\n");
+    exit(1);
+}
+PHP;
     }
 
     /**

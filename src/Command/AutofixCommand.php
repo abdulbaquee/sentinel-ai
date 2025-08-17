@@ -633,9 +633,13 @@ class AutofixCommand extends BaseCommand
         $targetProjectRoot = $this->findTargetProjectRoot($realpath);
         $phpcbfCommand = $this->getBinaryCommandArray('phpcbf', $targetProjectRoot);
 
-        // For file checking, we need the actual binary path
-        $phpcbfPath = $this->resolveBinaryPath($targetProjectRoot, 'vendor/bin/phpcbf');
-        if (!is_file($phpcbfPath) || !is_executable($phpcbfPath)) {
+        // Check if PHPCBF is available by attempting to get the command
+        // The getBinaryCommandArray method already handles PHAR vs regular execution
+        $testProcess = new Process(array_merge($phpcbfCommand, ['--version']));
+        $testProcess->setTimeout(30);
+        $testProcess->run();
+        
+        if (!$testProcess->isSuccessful()) {
             $io->error('PHPCBF is not available. Please ensure squizlabs/php_codesniffer is installed.');
             $io->text('Install with: composer require --dev squizlabs/php_codesniffer');
             return Command::FAILURE;
@@ -732,23 +736,6 @@ class AutofixCommand extends BaseCommand
      * @param string $binaryPath The relative binary path
      * @return string The resolved binary path
      */
-    private function resolveBinaryPath(string $projectRoot, string $binaryPath): string
-    {
-        if (\Phar::running()) {
-            // In PHAR mode, extract tool and return temp path
-            $toolName = basename($binaryPath);
-            return $this->extractToolToTemp($toolName, $projectRoot);
-        } else {
-            // Regular execution - use project's vendor/bin
-            $fullPath = $projectRoot . '/' . $binaryPath;
-            if (file_exists($fullPath)) {
-                return $fullPath;
-            }
-            // Fallback to current project's vendor/bin
-            return $this->projectRoot . '/' . $binaryPath;
-        }
-    }
-
     /**
      * Find the project root of the target being analyzed
      *

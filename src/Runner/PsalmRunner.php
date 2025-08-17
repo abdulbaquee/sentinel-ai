@@ -28,22 +28,13 @@ class PsalmRunner extends BaseRunner
         // Get command array using new robust approach with target project root
         $psalmCommand = $this->getBinaryCommandArray('psalm', $targetProjectRoot);
 
-        // Choose config based on execution context
-        if (\Phar::running()) {
-            // When running from PHAR, use the extracted config if available
-            $configPath = $GLOBALS['sentinel_psalm_config'] ?? null;
-            if (!$configPath || !file_exists($configPath)) {
-                throw new \RuntimeException("Psalm config not available in PHAR mode");
-            }
-        } else {
-            // Regular execution - look for config in target project first, then fallback to our config
-            $targetConfig = $targetProjectRoot . '/psalm.xml';
-            if (file_exists($targetConfig)) {
-                $configPath = $targetConfig;
-            } else {
-                $configPath = dirname(__DIR__, 2) . '/config/psalm.xml';
-            }
-        }
+        // Choose config using shared logic in BaseRunner
+        $configPath = $this->resolveConfigPath(
+            $targetProjectRoot,
+            'psalm.xml',
+            'sentinel_psalm_config',
+            'Psalm'
+        );
 
         $this->validateConfigFile($configPath, 'Psalm');
 

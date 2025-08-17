@@ -28,22 +28,13 @@ class PhpStanRunner extends BaseRunner
         // Get command array using robust approach with target project root
         $phpstanCommand = $this->getBinaryCommandArray('phpstan', $targetProjectRoot);
 
-        // Choose config based on execution context
-        if (\Phar::running()) {
-            // When running from PHAR, use the extracted config if available
-            $configPath = $GLOBALS['sentinel_phpstan_config'] ?? null;
-            if (!$configPath || !file_exists($configPath)) {
-                throw new \RuntimeException("PHPStan config not available in PHAR mode");
-            }
-        } else {
-            // Regular execution - look for config in target project first, then fallback to our config
-            $targetConfig = $targetProjectRoot . '/phpstan.neon';
-            if (file_exists($targetConfig)) {
-                $configPath = $targetConfig;
-            } else {
-                $configPath = dirname(__DIR__, 2) . '/config/phpstan.neon';
-            }
-        }
+        // Choose config using shared logic in BaseRunner
+        $configPath = $this->resolveConfigPath(
+            $targetProjectRoot,
+            'phpstan.neon',
+            'sentinel_phpstan_config',
+            'PHPStan'
+        );
 
         $this->validateConfigFile($configPath, 'PHPStan');
 

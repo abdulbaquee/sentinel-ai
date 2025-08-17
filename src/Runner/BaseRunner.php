@@ -76,4 +76,42 @@ abstract class BaseRunner
             $processArgs[] = $analysisPath;
         }
     }
+
+    /**
+     * Resolve configuration file path with fallback logic
+     *
+     * @param string $targetProjectRoot The project root being analyzed
+     * @param string $configFileName    The config file name (e.g., 'phpstan.neon')
+     * @param string $pharGlobalKey     The global key for PHAR extracted config
+     * @param string $toolName          The tool name for error messages
+     *
+     * @return string The resolved config file path
+     */
+    protected function resolveConfigPath(
+        string $targetProjectRoot,
+        string $configFileName,
+        string $pharGlobalKey,
+        string $toolName
+    ): string {
+        if (\Phar::running()) {
+            // When running from PHAR, use the extracted config if available
+            $configPath = $GLOBALS[$pharGlobalKey] ?? null;
+            if (!$configPath || !file_exists($configPath)) {
+                throw new \RuntimeException(
+                    "{$toolName} config not available in PHAR mode"
+                );
+            }
+        } else {
+            // Regular execution - look for config in target project first,
+            // then fallback to our config
+            $targetConfig = $targetProjectRoot . '/' . $configFileName;
+            if (file_exists($targetConfig)) {
+                $configPath = $targetConfig;
+            } else {
+                $configPath = dirname(__DIR__, 2) . '/config/' . $configFileName;
+            }
+        }
+
+        return $configPath;
+    }
 }
