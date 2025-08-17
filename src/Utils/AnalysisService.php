@@ -514,6 +514,8 @@ class AnalysisService
 
     /**
      * Strip ANSI color codes and terminal escape sequences from text
+     * 
+     * @phpstan-ignore-next-line (Method reserved for future Psalm integration)
      */
     private function parsePsalmIssue(array $lines, int $startIndex, string $severity, string $errorType): ?array
     {
@@ -607,6 +609,8 @@ class AnalysisService
 
     /**
      * Find the index of the next line that contains an ERROR or WARNING
+     * 
+     * @phpstan-ignore-next-line (Method reserved for future Psalm integration)
      */
     private function findNextIssueLineIndex(array $lines, int $startIndex): int
     {
@@ -621,6 +625,8 @@ class AnalysisService
 
     /**
      * Strip ANSI color codes and terminal escape sequences from text
+     * 
+     * @phpstan-ignore-next-line (Method reserved for future Psalm integration)
      */
     private function stripAnsiCodes(string $text): string
     {

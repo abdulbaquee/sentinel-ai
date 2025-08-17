@@ -520,6 +520,14 @@ class AutofixCommand extends BaseCommand
 
     /**
      * Handle categorized auto-fix workflow
+     *
+     * @param InputInterface $input Command input interface
+     * @param OutputInterface $output Command output interface
+     * @param string $realpath Path to analyze
+     * @param array<string, mixed> $options Analysis options
+     * @param bool $dryRun Whether to run in dry-run mode
+     * @param bool $force Whether to force execution
+     * @return int Command exit code
      */
     private function handleCategorizedAutofix(
         InputInterface $input,
@@ -615,6 +623,10 @@ class AutofixCommand extends BaseCommand
 
     /**
      * Get categories by risk level
+     *
+     * @param array<string, array<string, mixed>> $categorizedIssues Categorized issues data
+     * @param string $maxRiskLevel Maximum risk level to include
+     * @return array<string, mixed> Selected categories
      */
     private function getCategoriesByRiskLevel(array $categorizedIssues, string $maxRiskLevel): array
     {
@@ -624,9 +636,13 @@ class AutofixCommand extends BaseCommand
         $selectedCategories = [];
         foreach ($categorizedIssues as $categoryKey => $categoryData) {
             /** @var array<string, mixed> $categoryData */
-            $categoryRisk = $riskLevels[(string) ($categoryData['risk'] ?? 'high')] ?? 3;
-            if ($categoryRisk <= $maxRisk && (int) ($categoryData['fixable_count'] ?? 0) > 0) {
-                $selectedCategories[] = $categoryKey;
+            $riskValue = $categoryData['risk'] ?? 'high';
+            $riskString = is_string($riskValue) ? $riskValue : 'high';
+            $categoryRisk = $riskLevels[$riskString] ?? 3;
+            $fixableCount = $categoryData['fixable_count'] ?? 0;
+            $fixableCountInt = is_int($fixableCount) ? $fixableCount : 0;
+            if ($categoryRisk <= $maxRisk && $fixableCountInt > 0) {
+                $selectedCategories[$categoryKey] = $categoryData;
             }
         }
 

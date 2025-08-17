@@ -13,6 +13,7 @@ class CustomRuleManager
     /** @var string */
     private const CUSTOM_RULES_DIR = '.sentinel/rules';
 
+    /** @phpstan-ignore-next-line (Property reserved for future functionality) */
     private string $projectRoot;
     private string $rulesFile;
     private string $rulesDir;

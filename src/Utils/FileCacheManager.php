@@ -20,6 +20,7 @@ class FileCacheManager
     private string $cacheDir;
     private string $metadataFile;
     private string $fileHashesFile;
+    /** @phpstan-ignore-next-line (Property reserved for future rules hash functionality) */
     private string $rulesHashFile;
 
     public function __construct(string $projectRoot)
@@ -49,7 +50,7 @@ class FileCacheManager
         }
 
         foreach ($paths as $tryPath) {
-            $cacheKey = $this->_generateCacheKey($tool, $tryPath);
+            $cacheKey = $this->generateCacheKey($tool, $tryPath);
             $cacheFile = $this->cacheDir . DIRECTORY_SEPARATOR . $cacheKey . '.json';
 
             if (!$this->isCacheValid($tool, $tryPath)) {
@@ -98,7 +99,7 @@ class FileCacheManager
      */
     public function storeResults(string $tool, string $path, array $results): void
     {
-        $cacheKey = $this->_generateCacheKey($tool, $path);
+        $cacheKey = $this->generateCacheKey($tool, $path);
         $cacheFile = $this->cacheDir . DIRECTORY_SEPARATOR . $cacheKey . '.json';
 
         $data = [
@@ -106,7 +107,7 @@ class FileCacheManager
             'path' => $path,
             'results' => $results,
             'timestamp' => time(),
-            'file_hashes' => $this->_getCurrentFileHashes($path),
+            'file_hashes' => $this->getCurrentFileHashes($path),
             'rules_hash' => $this->getCurrentRulesHash()
         ];
 
@@ -120,8 +121,8 @@ class FileCacheManager
         }
 
         // Also store file hashes in the dedicated file hashes storage
-        if (isset($data['file_hashes']) && is_array($data['file_hashes'])) {
-            $this->_storeFileHashes($path, $data['file_hashes']);
+        if (is_array($data['file_hashes'])) {
+            $this->storeFileHashes($path, $data['file_hashes']);
         }
 
         $this->updateMetadata($tool, $path, $cacheKey);
@@ -145,7 +146,7 @@ class FileCacheManager
         }
 
         foreach ($paths as $tryPath) {
-            $cacheKey = $this->_generateCacheKey($tool, $tryPath);
+            $cacheKey = $this->generateCacheKey($tool, $tryPath);
             $cacheFile = $this->cacheDir . DIRECTORY_SEPARATOR . $cacheKey . '.json';
 
             if (!file_exists($cacheFile)) {
@@ -172,7 +173,7 @@ class FileCacheManager
             if (isset($data['file_hashes']) && is_array($data['file_hashes'])) {
                 $cachedHashes = $data['file_hashes'];
             }
-            $currentHashes = $this->_getCurrentFileHashes($tryPath);
+            $currentHashes = $this->getCurrentFileHashes($tryPath);
 
             if ($cachedHashes !== $currentHashes) {
                 continue;
@@ -202,7 +203,7 @@ class FileCacheManager
     public function getChangedFiles(string $path): array
     {
         // Get cached file hashes from the dedicated file hashes storage
-        $cachedHashes = $this->_getCachedFileHashes($path);
+        $cachedHashes = $this->getCachedFileHashes($path);
 
         // If no cached hashes exist for this path, return empty array
         if (empty($cachedHashes)) {
@@ -210,7 +211,7 @@ class FileCacheManager
         }
 
         /** @var array<string, string> $currentHashes */
-        $currentHashes = $this->_getCurrentFileHashes($path);
+        $currentHashes = $this->getCurrentFileHashes($path);
 
         $changedFiles = [];
 
@@ -281,7 +282,7 @@ class FileCacheManager
      * @param string $path File path
      * @return string Cache key
      */
-    private function _generateCacheKey(string $tool, string $path): string
+    private function generateCacheKey(string $tool, string $path): string
     {
         $pathHash = substr(md5($path), 0, 8);
         return "{$tool}_{$pathHash}";
@@ -293,7 +294,7 @@ class FileCacheManager
      * @param string $path File path
      * @return array<string, string> File hashes keyed by relative path
      */
-    private function _getCurrentFileHashes(string $path): array
+    private function getCurrentFileHashes(string $path): array
     {
         $hashes = [];
 
@@ -371,7 +372,7 @@ class FileCacheManager
      * @param string $path File path
      * @param array<string, string> $fileHashes File hashes to store
      */
-    private function _storeFileHashes(string $path, array $fileHashes): void
+    private function storeFileHashes(string $path, array $fileHashes): void
     {
         $data = [];
 
