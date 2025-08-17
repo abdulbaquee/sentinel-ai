@@ -225,10 +225,11 @@ HTML;
         $issuesHtml = '';
         /** @psalm-suppress RiskyTruthyFalsyComparison */
         if (!empty($issueDetails)) {
-            $issuesHtml = '<input type="text" class="search-box" onkeyup="filterTable(\'phpstan-table\', this.value)" ' .
+            $issuesHtml = '<input type="text" class="search-box" ' .
+                'onkeyup="filterTable(\'phpstan-table\', this.value)" ' .
                 'placeholder="Filter issues by file or message...">';
-            $issuesHtml .= '<table id="phpstan-table"><thead><tr><th>File</th><th>Line</th><th>Severity</th>' .
-                '<th>Message</th></tr></thead><tbody>';
+            $issuesHtml .= '<table id="phpstan-table"><thead><tr><th>File</th><th>Line</th>' .
+                '<th>Severity</th><th>Message</th></tr></thead><tbody>';
             /** @psalm-suppress MixedAssignment */
             foreach ($issueDetails as $issue) {
                 $issuesHtml .= "<tr><td>{$issue['file']}</td><td>{$issue['line']}</td>" .

@@ -456,7 +456,8 @@ class AnalysisService
             return $issues;
         }
 
-        // PHPStan JSON structure: {"totals":{"errors":X,"file_errors":Y},"files":{"filename":{"errors":N,"messages":[...]}}}
+        // PHPStan JSON structure:
+        // {"totals":{"errors":X,"file_errors":Y},"files":{"filename":{"errors":N,"messages":[...]}}}
         if (!isset($data['files']) || !is_array($data['files'])) {
             return $issues;
         }

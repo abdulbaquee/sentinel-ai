@@ -131,7 +131,7 @@ trait PharAwareTrait
 
             case 'phpcbf':
                 // PHPCBF wrapper with proper file modification support
-                return $this->_createPhpcbfWrapper($pharPath);
+                return $this->createPhpcbfWrapper($pharPath);
 
             case 'phpmetrics':
                 // PhpMetrics wrapper with proper paths
@@ -372,7 +372,7 @@ PHP;
      *
      * @return string The wrapper script content
      */
-    private function _createPhpcbfWrapper(string $pharPath): string
+    private function createPhpcbfWrapper(string $pharPath): string
     {
         return "#!/usr/bin/env php\n<?php\n" .
                "// Robust PHPCBF wrapper for PHAR execution\n\n" .

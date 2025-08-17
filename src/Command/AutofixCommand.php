@@ -638,7 +638,7 @@ class AutofixCommand extends BaseCommand
         $testProcess = new Process(array_merge($phpcbfCommand, ['--version']));
         $testProcess->setTimeout(30);
         $testProcess->run();
-        
+
         if (!$testProcess->isSuccessful()) {
             $io->error('PHPCBF is not available. Please ensure squizlabs/php_codesniffer is installed.');
             $io->text('Install with: composer require --dev squizlabs/php_codesniffer');
