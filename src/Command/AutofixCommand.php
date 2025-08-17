@@ -629,8 +629,12 @@ class AutofixCommand extends BaseCommand
         bool $dryRun,
         bool $force
     ): int {
-        // Check if PHPCBF is available
-        $phpcbfPath = $this->resolveBinaryPath($this->projectRoot, 'vendor/bin/phpcbf');
+        // Get PHPCBF command using PharAwareTrait
+        $targetProjectRoot = $this->findTargetProjectRoot($realpath);
+        $phpcbfCommand = $this->getBinaryCommandArray('phpcbf', $targetProjectRoot);
+
+        // For file checking, we need the actual binary path
+        $phpcbfPath = $this->resolveBinaryPath($targetProjectRoot, 'vendor/bin/phpcbf');
         if (!is_file($phpcbfPath) || !is_executable($phpcbfPath)) {
             $io->error('PHPCBF is not available. Please ensure squizlabs/php_codesniffer is installed.');
             $io->text('Install with: composer require --dev squizlabs/php_codesniffer');
@@ -640,11 +644,10 @@ class AutofixCommand extends BaseCommand
         // Build PHPCBF command with source filtering
         /** @var string $standard */
         $standard = $options['standard'];
-        $commandArgs = [
-            $phpcbfPath,
+        $commandArgs = array_merge($phpcbfCommand, [
             '--standard=' . $standard,
             '--report=json',
-        ];
+        ]);
 
         // Extract sniff codes from sources (remove message codes)
         // Convert "PSR2.Classes.ClassDeclaration.SpaceAfterKeyword" to "PSR2.Classes.ClassDeclaration"
@@ -720,5 +723,56 @@ class AutofixCommand extends BaseCommand
     private function isValidPhpcbfOutput(array $data): bool
     {
         return isset($data['totals']) && is_array($data['totals']) && isset($data['files']);
+    }
+
+    /**
+     * Resolve binary path for PHAR-aware execution
+     *
+     * @param string $projectRoot The project root directory
+     * @param string $binaryPath The relative binary path
+     * @return string The resolved binary path
+     */
+    private function resolveBinaryPath(string $projectRoot, string $binaryPath): string
+    {
+        if (\Phar::running()) {
+            // In PHAR mode, extract tool and return temp path
+            $toolName = basename($binaryPath);
+            return $this->extractToolToTemp($toolName, $projectRoot);
+        } else {
+            // Regular execution - use project's vendor/bin
+            $fullPath = $projectRoot . '/' . $binaryPath;
+            if (file_exists($fullPath)) {
+                return $fullPath;
+            }
+            // Fallback to current project's vendor/bin
+            return $this->projectRoot . '/' . $binaryPath;
+        }
+    }
+
+    /**
+     * Find the project root of the target being analyzed
+     *
+     * @param string $path The path being analyzed
+     * @return string The project root directory
+     */
+    private function findTargetProjectRoot(string $path): string
+    {
+        // If it's a file, use its directory
+        if (is_file($path)) {
+            $dir = dirname($path);
+        } else {
+            $dir = $path;
+        }
+
+        // Look for composer.json to find the actual project root
+        while ($dir !== dirname($dir)) {
+            if (is_file($dir . '/composer.json')) {
+                return $dir;
+            }
+            $dir = dirname($dir);
+        }
+
+        // Fallback to the directory containing the path
+        return is_file($path) ? dirname($path) : $path;
     }
 }

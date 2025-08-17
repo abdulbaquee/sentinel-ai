@@ -7,14 +7,15 @@
     "symfony/console": "^6.4",
     "symfony/process": "^6.4",
     "symfony/finder": "^6.4",
-    "monolog/monolog": "^3.0"
+    "monolog/monolog": "^3.0",
+    "squizlabs/php_codesniffer": "^3.13",
+    "phpstan/phpstan": "^1.10",
+    "phpmetrics/phpmetrics": "^2.9"
   },
   "require-dev": {
+    "clue/phar-composer": "^1.4",
     "humbug/box": "^4.5",
-    "phpmetrics/phpmetrics": "^2.9",
-    "phpunit/phpunit": "^9.5|^10.0",
-    "squizlabs/php_codesniffer": "^3.13",
-    "vimeo/psalm": "^5.26"
+    "phpunit/phpunit": "^9.5|^10.0"
   },
   "autoload": {
     "psr-4": {
@@ -39,6 +40,6 @@
     "test:coverage": "phpunit --configuration=config/phpunit.xml --coverage-html coverage",
     "cs:check": "phpcs --standard=PSR12 src/",
     "cs:fix": "phpcbf --standard=PSR12 src/",
-    "psalm": "psalm --config=config/psalm.xml --show-info=false"
+    "phpstan": "phpstan analyse --configuration=config/phpstan.neon --memory-limit=256M"
   }
 }

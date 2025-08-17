@@ -6,7 +6,7 @@
 [![PHP Version](https://img.shields.io/badge/php-%3E%3D8.2-blue.svg)](https://php.net/)
 [![Build Status](https://img.shields.io/badge/build-passing-brightgreen.svg)]()
 
-## ✨ **Official Release Distribution (v1.0.4)**
+## ✨ **Official Release Distribution (v1.0.5)**
 
 🎉 **Get Sentinel AI from our official releases repository:**
 

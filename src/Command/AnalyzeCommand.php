@@ -107,8 +107,8 @@ class AnalyzeCommand extends BaseCommand
         // Initialize results arrays for HTML report
         /** @var array{errors: int, warnings: int, issues: array} $phpcsResults */
         $phpcsResults = [];
-        /** @var array{issues: int, issueDetails: array} $psalmResults */
-        $psalmResults = [];
+        /** @var array{issues: int, issueDetails: array} $phpStanResults */
+        $phpStanResults = [];
         /** @var array{complexity: float, functions: int} $phpMetricsResults */
         $phpMetricsResults = [];
         /** @var array{duplicates: array} $phpcpdResults */
@@ -146,31 +146,31 @@ class AnalyzeCommand extends BaseCommand
 
         $io->newLine();
 
-        // --- 2. Run Psalm ---
-        $io->comment('Running Psalm for static analysis...');
+        // --- 2. Run PHPStan ---
+        $io->comment('Running PHPStan for static analysis...');
 
         // Check cache first
         if ($useCache) {
-            $cachedResults = $cacheManager->getCachedResults('psalm', $realpath);
+            $cachedResults = $cacheManager->getCachedResults('phpstan', $realpath);
             if ($cachedResults !== null) {
-                $io->text('Using cached Psalm results');
-                /** @var array{issues: int, issueDetails: array} $psalmResults */
-                $psalmResults = $cachedResults['results'];
+                $io->text('Using cached PHPStan results');
+                /** @var array{issues: int, issueDetails: array} $phpStanResults */
+                $phpStanResults = $cachedResults['results'];
 
                 // Display summary for cached results
-                $issues = $psalmResults['issues'] ?? 0;
-                $io->writeln(sprintf('Psalm Results: Found %d issues.', $issues));
+                $issues = $phpStanResults['issues'] ?? 0;
+                $io->writeln(sprintf('PHPStan Results: Found %d issues.', $issues));
             } elseif ($cacheOnly) {
-                $io->warning('No valid cache found for Psalm, skipping analysis');
-                $psalmResults = ['issues' => 0, 'issueDetails' => []];
+                $io->warning('No valid cache found for PHPStan, skipping analysis');
+                $phpStanResults = ['issues' => 0, 'issueDetails' => []];
             } else {
-                $io->text('Cache invalid, running Psalm analysis');
-                $psalmResults = $analysisService->runPsalmAnalysis($io, $realpath, $input, $cacheManager);
+                $io->text('Cache invalid, running PHPStan analysis');
+                $phpStanResults = $analysisService->runPhpStanAnalysis($io, $realpath, $input, $cacheManager);
             }
         } else {
-            $psalmResults = $analysisService->runPsalmAnalysis($io, $realpath, $input, $cacheManager);
+            $phpStanResults = $analysisService->runPhpStanAnalysis($io, $realpath, $input, $cacheManager);
         }
-        // --- End of Psalm Logic ---
+        // --- End of PHPStan Logic ---
 
         // --- 3. Run PhpMetrics ---
         $io->comment('Running PhpMetrics for complexity analysis...');
@@ -395,7 +395,7 @@ class AnalyzeCommand extends BaseCommand
             /** @var array{errors: int, warnings: int, issues: array} */
             $phpcsResults,
             /** @var array{issues: int, issueDetails: array} */
-            $psalmResults,
+            $phpStanResults,
             /** @var array{complexity: float, functions: int} */
             $phpMetricsResults,
             /** @var array{duplicates: array} */
@@ -416,7 +416,7 @@ class AnalyzeCommand extends BaseCommand
                 $io,
                 $realpath,
                 $phpcsResults,
-                $psalmResults,
+                $phpStanResults,
                 $phpMetricsResults,
                 $phpcpdResults,
                 $customHtmlReportPath
@@ -512,7 +512,7 @@ class AnalyzeCommand extends BaseCommand
         SymfonyStyle $io,
         string $analysisPath,
         array $phpcsResults,
-        array $psalmResults,
+        array $phpStanResults,
         array $phpMetricsResults,
         array $phpcpdResults,
         string $htmlReportPath
@@ -522,7 +522,7 @@ class AnalyzeCommand extends BaseCommand
 
             $generator = new HtmlReportGenerator($projectName, $analysisPath);
             $generator->setPhpcsResults($phpcsResults);
-            $generator->setPsalmResults($psalmResults);
+            $generator->setPhpStanResults($phpStanResults);
             $generator->setPhpMetricsResults($phpMetricsResults);
             $generator->setPhpcpdResults($phpcpdResults);
 

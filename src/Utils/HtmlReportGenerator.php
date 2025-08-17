@@ -10,7 +10,7 @@ class HtmlReportGenerator
     /** @var array<string, mixed> */
     private array $phpcsResults;
     /** @var array<string, mixed> */
-    private array $psalmResults;
+    private array $phpStanResults;
     /** @var array<string, mixed> */
     private array $phpMetricsResults;
     /** @var array<string, mixed> */
@@ -22,7 +22,7 @@ class HtmlReportGenerator
         $this->analysisPath = $analysisPath;
         $this->timestamp = date('Y-m-d H:i:s');
         $this->phpcsResults = [];
-        $this->psalmResults = [];
+        $this->phpStanResults = [];
         $this->phpMetricsResults = [];
         $this->phpcpdResults = [];
     }
@@ -33,10 +33,10 @@ class HtmlReportGenerator
         $this->phpcsResults = $results;
     }
 
-    public function setPsalmResults(array $results): void
+    public function setPhpStanResults(array $results): void
     {
         /** @psalm-suppress MixedPropertyTypeCoercion */
-        $this->psalmResults = $results;
+        $this->phpStanResults = $results;
     }
 
     public function setPhpMetricsResults(array $results): void
@@ -56,7 +56,7 @@ class HtmlReportGenerator
         $html = $this->getHtmlHeader();
         $html .= $this->getSummarySection();
         $html .= $this->getPhpcsSection();
-        $html .= $this->getPsalmSection();
+        $html .= $this->getPhpStanSection();
         $html .= $this->getPhpMetricsSection();
         $html .= $this->getPhpcpdSection();
         $html .= $this->getHtmlFooter();
@@ -111,8 +111,8 @@ HTML;
     private function getSummarySection(): string
     {
         $phpcsErrors = (int)($this->phpcsResults['errors'] ?? 0);
-        $psalmIssues = (int)($this->psalmResults['issues'] ?? 0);
-        $totalErrors = $phpcsErrors + $psalmIssues;
+        $phpStanIssues = (int)($this->phpStanResults['issues'] ?? 0);
+        $totalErrors = $phpcsErrors + $phpStanIssues;
         $totalWarnings = (int)($this->phpcsResults['warnings'] ?? 0);
         /** @psalm-suppress MixedAssignment */
         $complexity = (float)($this->phpMetricsResults['complexity'] ?? 0.0);
@@ -213,21 +213,21 @@ HTML;
 HTML;
     }
 
-    private function getPsalmSection(): string
+    private function getPhpStanSection(): string
     {
         /** @psalm-suppress MixedAssignment */
-        $issues = (int)($this->psalmResults['issues'] ?? 0);
+        $issues = (int)($this->phpStanResults['issues'] ?? 0);
         /** @psalm-suppress MixedArgument */
-        $status = $this->getPsalmStatus($issues);
+        $status = $this->getPhpStanStatus($issues);
         /** @psalm-suppress MixedAssignment */
-        $issueDetails = $this->psalmResults['issueDetails'] ?? [];
+        $issueDetails = $this->phpStanResults['issueDetails'] ?? [];
 
         $issuesHtml = '';
         /** @psalm-suppress RiskyTruthyFalsyComparison */
         if (!empty($issueDetails)) {
-            $issuesHtml = '<input type="text" class="search-box" onkeyup="filterTable(\'psalm-table\', this.value)" ' .
+            $issuesHtml = '<input type="text" class="search-box" onkeyup="filterTable(\'phpstan-table\', this.value)" ' .
                 'placeholder="Filter issues by file or message...">';
-            $issuesHtml .= '<table id="psalm-table"><thead><tr><th>File</th><th>Line</th><th>Severity</th>' .
+            $issuesHtml .= '<table id="phpstan-table"><thead><tr><th>File</th><th>Line</th><th>Severity</th>' .
                 '<th>Message</th></tr></thead><tbody>';
             /** @psalm-suppress MixedAssignment */
             foreach ($issueDetails as $issue) {
@@ -242,21 +242,21 @@ HTML;
 
         return <<<HTML
         <section class="section">
-            <div class="section-header" onclick="toggleSection('psalm-content')">
+            <div class="section-header" onclick="toggleSection('phpstan-content')">
                 <h2>
                     <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24"
                          fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"
                          stroke-linejoin="round">
                         <path d="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z"></path>
                     </svg>
-                    Static Code Analysis
+                    Static Code Analysis (PHPStan)
                 </h2>
                 <div>
                     <span class="status-badge {$status}">{$statusText}</span>
                     <span class="chevron">›</span>
                 </div>
             </div>
-            <div id="psalm-content" class="section-content">
+            <div id="phpstan-content" class="section-content">
                 <p>Found {$issues} issues.</p>
                 {$issuesHtml}
             </div>
@@ -445,7 +445,7 @@ HTML;
         return 'danger';
     }
 
-    private function getPsalmStatus(int $issues): string
+    private function getPhpStanStatus(int $issues): string
     {
         if ($issues === 0) {
             return 'success';
