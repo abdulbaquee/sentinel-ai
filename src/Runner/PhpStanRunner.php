@@ -1,17 +1,20 @@
 <?php
 
+declare(strict_types=1);
+
 namespace Sentinel\Runner;
 
-use Sentinel\Utils\PharAwareTrait;
+use Sentinel\Support\ToolExecutor;
 use Symfony\Component\Process\Process;
 
 class PhpStanRunner extends BaseRunner
 {
-    use PharAwareTrait;
+    private ToolExecutor $toolExecutor;
 
     public function __construct(string $projectRoot)
     {
         parent::__construct($projectRoot);
+        $this->toolExecutor = new ToolExecutor();
     }
 
     public function run(string $path, int $timeout): Process
@@ -25,8 +28,9 @@ class PhpStanRunner extends BaseRunner
         // Determine the target project root (where the code being analyzed is located)
         $targetProjectRoot = $this->findTargetProjectRoot($absolutePath);
 
-        // Get command array using robust approach with target project root
-        $phpstanCommand = $this->getBinaryCommandArray('phpstan', $targetProjectRoot);
+        // Get executable path using ToolExecutor
+        $phpstanPath = $this->toolExecutor->getExecutablePath('phpstan');
+        $phpstanCommand = [PHP_BINARY, $phpstanPath];
 
         // Choose config using shared logic in BaseRunner
         $configPath = $this->resolveConfigPath(

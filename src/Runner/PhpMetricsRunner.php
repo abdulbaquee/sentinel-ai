@@ -1,17 +1,20 @@
 <?php
 
+declare(strict_types=1);
+
 namespace Sentinel\Runner;
 
-use Sentinel\Utils\PharAwareTrait;
+use Sentinel\Support\ToolExecutor;
 use Symfony\Component\Process\Process;
 
 class PhpMetricsRunner extends BaseRunner
 {
-    use PharAwareTrait;
+    private ToolExecutor $toolExecutor;
 
     public function __construct(string $projectRoot)
     {
-        $this->projectRoot = $projectRoot;
+        parent::__construct($projectRoot);
+        $this->toolExecutor = new ToolExecutor();
     }
 
     public function run(string $path, int $timeout): Process
@@ -25,8 +28,9 @@ class PhpMetricsRunner extends BaseRunner
         // Determine the target project root (where the code being analyzed is located)
         $targetProjectRoot = $this->findTargetProjectRoot($absolutePath);
 
-        // Get command array using new robust approach with target project root
-        $phpmetricsCommand = $this->getBinaryCommandArray('phpmetrics', $targetProjectRoot);
+        // Get executable path using ToolExecutor
+        $phpmetricsPath = $this->toolExecutor->getExecutablePath('phpmetrics');
+        $phpmetricsCommand = [PHP_BINARY, $phpmetricsPath];
 
         // Create a temporary report directory on host filesystem
         $reportDir = sys_get_temp_dir() . '/sentinel-phpmetrics-' . uniqid();
