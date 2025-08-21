@@ -29,12 +29,14 @@ body {
     line-height: 1.6;
     color: var(--color-text-primary);
     background-color: var(--color-background);
+    overflow-x: auto;
 }
 
 .container {
-    max-width: 1200px;
+    max-width: 1400px;
     margin: 0 auto;
     padding: 2rem;
+    min-width: 320px;
 }
 
 .header {
@@ -133,6 +135,8 @@ body {
     box-shadow: var(--shadow);
     border: 1px solid var(--color-border);
     overflow: hidden;
+    position: relative;
+    z-index: 1;
 }
 
 .section-header {
@@ -144,6 +148,9 @@ body {
     align-items: center;
     border-bottom: 1px solid var(--color-border);
     transition: background-color 0.2s;
+    background: var(--color-card-bg);
+    position: relative;
+    z-index: 2;
 }
 
 .section-header:hover {
@@ -159,6 +166,8 @@ body {
 
 .section-header .chevron {
     transition: transform 0.3s;
+    font-size: 1.2rem;
+    font-weight: bold;
 }
 
 .section-content.show + .section-header .chevron {
@@ -178,15 +187,19 @@ body {
 .status-badge.danger { background-color: #fee2e2; color: #991b1b; }
 
 .section-content {
-    padding: 2rem;
+    padding: 0;
     max-height: 0;
     overflow: hidden;
     transition: max-height 0.5s ease-in-out, padding 0.5s ease-in-out;
+    background: var(--color-card-bg);
+    position: relative;
+    z-index: 1;
 }
 
 .section-content.show {
-    max-height: 5000px;
+    max-height: none;
     padding: 2rem;
+    overflow: visible;
 }
 
 .section-content p {
@@ -210,22 +223,38 @@ body {
     box-shadow: 0 0 0 2px rgba(79, 70, 229, 0.2);
 }
 
+/* Table Styles - Fixed for better display */
+.table-container {
+    overflow-x: auto;
+    margin: 1rem 0;
+    border-radius: 0.5rem;
+    border: 1px solid var(--color-border);
+    background: var(--color-card-bg);
+}
+
 table {
     width: 100%;
     border-collapse: collapse;
     font-size: 0.875rem;
+    min-width: 600px;
 }
 
 th, td {
     padding: 0.75rem 1rem;
     text-align: left;
     border-bottom: 1px solid var(--color-border);
+    word-wrap: break-word;
+    max-width: 300px;
+    overflow-wrap: break-word;
 }
 
 th {
     background: #f8fafc;
     font-weight: 600;
     color: var(--color-text-secondary);
+    position: sticky;
+    top: 0;
+    z-index: 10;
 }
 
 tbody tr:hover {
@@ -234,6 +263,18 @@ tbody tr:hover {
 
 td .error { color: var(--color-danger); font-weight: 500; }
 td .warning { color: var(--color-warning); font-weight: 500; }
+
+/* File path column - allow wrapping */
+td:first-child {
+    max-width: 200px;
+    word-break: break-all;
+}
+
+/* Message column - allow more space */
+td:last-child {
+    max-width: 400px;
+    word-wrap: break-word;
+}
 
 .footer {
     text-align: center;
@@ -254,7 +295,84 @@ td .warning { color: var(--color-warning); font-weight: 500; }
     margin-left: 20px;
 }
 
+/* Responsive Design */
 @media (max-width: 768px) {
-    .container { padding: 1rem; }
-    .header h1 { font-size: 2rem; }
+    .container { 
+        padding: 1rem; 
+        max-width: 100%;
+    }
+    
+    .header h1 { 
+        font-size: 2rem; 
+        flex-direction: column;
+        gap: 0.5rem;
+    }
+    
+    .section-header {
+        padding: 1rem;
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 0.5rem;
+    }
+    
+    .section-header h2 {
+        font-size: 1.1rem;
+    }
+    
+    .status-badge {
+        margin-left: 0;
+        align-self: flex-end;
+    }
+    
+    .section-content.show {
+        padding: 1rem;
+    }
+    
+    table {
+        min-width: 400px;
+        font-size: 0.8rem;
+    }
+    
+    th, td {
+        padding: 0.5rem 0.75rem;
+    }
+    
+    .summary-grid {
+        grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+        gap: 1rem;
+    }
+    
+    .summary-card {
+        padding: 1rem;
+    }
+    
+    .summary-card .value {
+        font-size: 2rem;
+    }
+}
+
+/* Print styles */
+@media print {
+    .section-header {
+        cursor: default;
+    }
+    
+    .section-content {
+        max-height: none !important;
+        padding: 1rem !important;
+        overflow: visible !important;
+    }
+    
+    .search-box {
+        display: none;
+    }
+    
+    .table-container {
+        overflow: visible;
+        border: none;
+    }
+    
+    table {
+        min-width: auto;
+    }
 } 
