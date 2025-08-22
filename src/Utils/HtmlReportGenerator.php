@@ -226,6 +226,7 @@ HTML;
         if (!empty($issues) && is_array($issues)) {
             $issuesHtml = '<input type="text" class="search-box" onkeyup="filterTable(\'phpcs-table\', this.value)" ' .
                 'placeholder="Filter issues by file or message...">';
+            $issuesHtml .= '<div class="table-container">';
             $issuesHtml .= '<table id="phpcs-table"><thead><tr><th>File</th><th>Line</th><th>Type</th>' .
                 '<th>Message</th></tr></thead><tbody>';
 
@@ -240,7 +241,7 @@ HTML;
                         "<td>{$issue['message']}</td></tr>";
                 }
             }
-            $issuesHtml .= '</tbody></table>';
+            $issuesHtml .= '</tbody></table></div>';
         }
 
         $totalIssues = $errors + $warnings;
@@ -292,6 +293,7 @@ HTML;
             $issuesHtml = '<input type="text" class="search-box" ' .
                 'onkeyup="filterTable(\'phpstan-table\', this.value)" ' .
                 'placeholder="Filter issues by file or message...">';
+            $issuesHtml .= '<div class="table-container">';
             $issuesHtml .= '<table id="phpstan-table"><thead><tr><th>File</th><th>Line</th>' .
                 '<th>Severity</th><th>Message</th></tr></thead><tbody>';
 
@@ -305,7 +307,7 @@ HTML;
                         "<td>{$issue['message']}</td></tr>";
                 }
             }
-            $issuesHtml .= '</tbody></table>';
+            $issuesHtml .= '</tbody></table></div>';
         }
 
         $statusText = $issues > 0 ? "{$issues} Issues" : "No Issues";
@@ -405,6 +407,7 @@ HTML;
             $duplicatesHtml = '<input type="text" class="search-box" ' .
                 'onkeyup="filterTable(\'phpcpd-table\', this.value)" ' .
                 'placeholder="Filter duplicates by file...">';
+            $duplicatesHtml .= '<div class="table-container">';
             $duplicatesHtml .= '<table id="phpcpd-table"><thead><tr><th>Duplication</th>' .
                 '<th>File A</th><th>File B</th></tr></thead><tbody>';
 
@@ -423,7 +426,7 @@ HTML;
                     "<td>{$file1}:{$startLine1}</td>" .
                     "<td>{$file2}:{$startLine2}</td></tr>";
             }
-            $duplicatesHtml .= '</tbody></table>';
+            $duplicatesHtml .= '</tbody></table></div>';
         }
 
         $statusText = $count > 0 ? "{$count} Issues" : "No Issues";

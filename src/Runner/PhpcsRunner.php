@@ -1,17 +1,20 @@
 <?php
 
+declare(strict_types=1);
+
 namespace Sentinel\Runner;
 
-use Sentinel\Utils\PharAwareTrait;
+use Sentinel\Support\ToolExecutor;
 use Symfony\Component\Process\Process;
 
 class PhpcsRunner extends BaseRunner
 {
-    use PharAwareTrait;
+    private ToolExecutor $toolExecutor;
 
     public function __construct(string $projectRoot)
     {
-        $this->projectRoot = $projectRoot;
+        parent::__construct($projectRoot);
+        $this->toolExecutor = new ToolExecutor();
     }
 
     public function run(string $path, string $standard, ?string $ignore, int $timeout): Process
@@ -25,8 +28,9 @@ class PhpcsRunner extends BaseRunner
         // Determine the target project root (where the code being analyzed is located)
         $targetProjectRoot = $this->findTargetProjectRoot($absolutePath);
 
-        // Get command array using new robust approach with target project root
-        $phpcsCommand = $this->getBinaryCommandArray('phpcs', $targetProjectRoot);
+        // Get executable path using ToolExecutor
+        $phpcsPath = $this->toolExecutor->getExecutablePath('phpcs');
+        $phpcsCommand = [PHP_BINARY, $phpcsPath];
 
         // Build robust command following ChatGPT's approach
         $baseArgs = array_merge($phpcsCommand, [
