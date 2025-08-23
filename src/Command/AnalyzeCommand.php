@@ -6,6 +6,9 @@ use Sentinel\Utils\HtmlReportGenerator;
 use Sentinel\Utils\TempFileCleanupTrait;
 use Sentinel\Utils\FileCacheManager;
 use Sentinel\Utils\AnalysisService;
+use Sentinel\Support\FrameworkDetector;
+use Sentinel\Support\PhpStanConfigGenerator;
+use Sentinel\Support\FileFinder;
 use Symfony\Component\Console\Attribute\AsCommand;
 use Symfony\Component\Console\Command\Command;
 use Symfony\Component\Console\Input\InputArgument;
@@ -59,6 +62,12 @@ class AnalyzeCommand extends BaseCommand
             InputOption::VALUE_NONE,
             'Enable architecture analysis (circular dependencies, god classes, etc.)'
         );
+        $this->addOption(
+            'framework',
+            null,
+            InputOption::VALUE_REQUIRED,
+            'Manually specify the PHP framework (e.g., laravel, symfony) to bypass automatic detection.'
+        );
 
         $this->addCommonCacheOptions();
         $this->addCommonReportOptions();
@@ -76,6 +85,18 @@ class AnalyzeCommand extends BaseCommand
 
         $io->title('Sentinel AI');
         $io->section('Analyzing: ' . $realpath);
+
+        // Initialize FileFinder for intelligent file selection
+        $io->comment('Searching for relevant PHP files to analyze...');
+        $fileFinder = new FileFinder($realpath);
+        $fileCount = $fileFinder->getPhpFileCount();
+        
+        if ($fileCount === 0) {
+            $io->error('No PHP files found to analyze in the specified path.');
+            return Command::FAILURE;
+        }
+        
+        $io->text(sprintf('Found %d PHP files to analyze.', $fileCount));
 
         // Initialize cache manager
         $cacheManager = new FileCacheManager($this->projectRoot);
@@ -135,6 +156,24 @@ class AnalyzeCommand extends BaseCommand
 
         $io->newLine();
 
+        // --- Framework Detection and Configuration ---
+        $manualFramework = $input->getOption('framework');
+        $frameworkDetector = new FrameworkDetector();
+        $frameworkToUse = null;
+
+        if ($manualFramework) {
+            $io->comment("Framework specified manually: {$manualFramework}");
+            $frameworkToUse = $manualFramework;
+        } else {
+            $io->comment('Detecting framework...');
+            $frameworkToUse = $frameworkDetector->detect($realpath);
+            if ($frameworkToUse) {
+                $io->comment("Framework detected: {$frameworkToUse}");
+            } else {
+                $io->comment('No specific framework detected. Running standard analysis.');
+            }
+        }
+
         // --- 2. Run PHPStan ---
         $io->comment('Running PHPStan for static analysis...');
 
@@ -154,10 +193,10 @@ class AnalyzeCommand extends BaseCommand
                 $phpStanResults = ['issues' => 0, 'issueDetails' => []];
             } else {
                 $io->text('Cache invalid, running PHPStan analysis');
-                $phpStanResults = $analysisService->runPhpStanAnalysis($io, $realpath, $input, $cacheManager);
+                $phpStanResults = $analysisService->runPhpStanAnalysis($io, $realpath, $input, $cacheManager, $frameworkToUse);
             }
         } else {
-            $phpStanResults = $analysisService->runPhpStanAnalysis($io, $realpath, $input, $cacheManager);
+            $phpStanResults = $analysisService->runPhpStanAnalysis($io, $realpath, $input, $cacheManager, $frameworkToUse);
         }
         // --- End of PHPStan Logic ---
 
@@ -209,10 +248,10 @@ class AnalyzeCommand extends BaseCommand
                 $phpcpdResults = ['duplicates' => []];
             } else {
                 $io->text('Cache invalid, running PHPCpd analysis');
-                $phpcpdResults = $analysisService->runPhpcpdAnalysis($io, $realpath, $input, $cacheManager);
+                $phpcpdResults = $analysisService->runPhpcpdAnalysis($io, $realpath, $input, $cacheManager, $fileFinder);
             }
         } else {
-            $phpcpdResults = $analysisService->runPhpcpdAnalysis($io, $realpath, $input, $cacheManager);
+            $phpcpdResults = $analysisService->runPhpcpdAnalysis($io, $realpath, $input, $cacheManager, $fileFinder);
         }
         // --- End of PHPCpd Logic ---
 

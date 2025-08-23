@@ -174,10 +174,11 @@ class AnalysisServiceTest extends TestCase
         $phpstanMethod = $reflection->getMethod('runPhpStanAnalysis');
         $parameters = $phpstanMethod->getParameters();
         
-        $this->assertCount(4, $parameters);
+        $this->assertCount(5, $parameters);
         $this->assertEquals('io', $parameters[0]->getName());
         $this->assertEquals('realpath', $parameters[1]->getName());
         $this->assertEquals('input', $parameters[2]->getName());
         $this->assertEquals('cacheManager', $parameters[3]->getName());
+        $this->assertEquals('framework', $parameters[4]->getName());
     }
 }

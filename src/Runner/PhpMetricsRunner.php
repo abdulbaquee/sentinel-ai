@@ -30,6 +30,14 @@ class PhpMetricsRunner extends BaseRunner
 
         // Get executable path using ToolExecutor
         $phpmetricsPath = $this->toolExecutor->getExecutablePath('phpmetrics');
+        
+        // Always convert to absolute path since we're changing working directory
+        if (!is_file($phpmetricsPath)) {
+            $phpmetricsPath = realpath($this->projectRoot . '/' . $phpmetricsPath);
+        } else {
+            $phpmetricsPath = realpath($phpmetricsPath);
+        }
+        
         $phpmetricsCommand = [PHP_BINARY, $phpmetricsPath];
 
         // Create a temporary report directory on host filesystem

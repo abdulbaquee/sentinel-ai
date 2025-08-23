@@ -44,9 +44,10 @@ class ToolExecutor
         // Create a wrapper script for the tool
         $wrapperPath = $this->createToolWrapper($toolName, $pharPath);
 
-        // For PHPStan, also extract the config file
+        // For PHPStan, also extract the config file and framework extensions
         if ($toolName === 'phpstan') {
             $this->extractPhpStanConfig($pharPath);
+            $this->extractFrameworkExtensions($pharPath);
         }
 
         return $wrapperPath;
@@ -84,6 +85,11 @@ class ToolExecutor
 
         $this->removeDirectory($this->tempDir);
         $this->tempDir = null;
+    }
+
+    public function getTempDir(): ?string
+    {
+        return $this->tempDir;
     }
 
     private function removeDirectory(string $dir): void
@@ -172,6 +178,77 @@ class ToolExecutor
         $configExtracted = true;
     }
 
+    private function extractFrameworkExtensions(string $pharPath): void
+    {
+        static $extensionsExtracted = false;
+
+        if ($extensionsExtracted) {
+            return;
+        }
+
+        $this->createTempDir();
+        $vendorDir = $this->tempDir . '/vendor';
+
+        if (!is_dir($vendorDir)) {
+            mkdir($vendorDir, 0755, true);
+        }
+
+        // Extract Larastan extension
+        $larastanSource = "phar://{$pharPath}/vendor/larastan";
+        $larastanTarget = $vendorDir . '/larastan';
+
+        if (is_dir($larastanSource)) {
+            $this->copyDirectory($larastanSource, $larastanTarget);
+        }
+
+        // Extract other framework extensions as needed
+        $extensions = [
+            'phpstan-symfony' => 'phpstan/phpstan-symfony',
+            'phpstan-codeigniter' => 'codeigniter/phpstan-codeigniter',
+            'phpstan-cakephp' => 'phungduckien/phpstan-cakephp',
+            'phpstan-laminas-framework' => 'slam/phpstan-laminas-framework',
+            'phpstan-yii2' => 'proget-hq/phpstan-yii2',
+        ];
+
+        foreach ($extensions as $extensionName => $extensionPath) {
+            $source = "phar://{$pharPath}/vendor/{$extensionPath}";
+            $target = $vendorDir . '/' . $extensionPath;
+
+            if (is_dir($source)) {
+                $this->copyDirectory($source, $target);
+            }
+        }
+
+        $extensionsExtracted = true;
+    }
+
+    private function copyDirectory(string $source, string $target): void
+    {
+        if (!is_dir($source)) {
+            return;
+        }
+
+        if (!is_dir($target)) {
+            mkdir($target, 0755, true);
+        }
+
+        $files = scandir($source);
+        foreach ($files as $file) {
+            if ($file === '.' || $file === '..') {
+                continue;
+            }
+
+            $sourcePath = $source . '/' . $file;
+            $targetPath = $target . '/' . $file;
+
+            if (is_dir($sourcePath)) {
+                $this->copyDirectory($sourcePath, $targetPath);
+            } else {
+                copy($sourcePath, $targetPath);
+            }
+        }
+    }
+
     private function generateWrapperContent(string $toolName, string $pharPath): string
     {
         switch ($toolName) {
@@ -190,23 +267,37 @@ class ToolExecutor
     {
         return "#!/usr/bin/env php\n<?php\n" .
                "// PHPCS wrapper for PHAR execution\n\n" .
-               "// Suppress deprecation warnings from PHPCS itself\n" .
-               "error_reporting(E_ALL & ~E_DEPRECATED & ~E_STRICT);\n\n" .
+               "// Suppress ALL deprecation warnings aggressively\n" .
+               "error_reporting(E_ALL & ~E_DEPRECATED & ~E_STRICT & ~E_USER_DEPRECATED);\n" .
+               "ini_set('display_errors', '0');\n" .
+               "ini_set('log_errors', '0');\n\n" .
                "// Load the main autoloader\n" .
                "require_once 'phar://{$pharPath}/vendor/autoload.php';\n\n" .
-               "// Set up error handling for critical errors only\n" .
+               "// Set up error handling to completely suppress deprecations\n" .
                "set_error_handler(function(\$severity, \$message, \$file, \$line) {\n" .
+               "    // Only handle critical errors, suppress everything else\n" .
                "    if ((\$severity & E_ERROR) || (\$severity & E_PARSE) || (\$severity & E_CORE_ERROR)) {\n" .
                "        throw new ErrorException(\$message, 0, \$severity, \$file, \$line);\n" .
                "    }\n" .
-               "    // Silently ignore deprecations and warnings\n" .
+               "    // Completely ignore deprecations, warnings, and notices\n" .
                "    return true;\n" .
-               "});\n\n" .
+               "}, E_ALL);\n\n" .
                "try {\n" .
+               "    // Capture output to prevent deprecation warnings from interfering\n" .
+               "    ob_start();\n" .
+               "    \n" .
                "    // Include PHPCS entry point\n" .
                "    include_once 'phar://{$pharPath}/vendor/squizlabs/php_codesniffer/bin/phpcs';\n" .
+               "    \n" .
+               "    // Get the output and clean the buffer\n" .
+               "    \$output = ob_get_clean();\n" .
+               "    \n" .
+               "    // Output the result\n" .
+               "    echo \$output;\n" .
                "} catch (Throwable \$e) {\n" .
                "    fwrite(STDERR, \"PHPCS execution failed: \" . \$e->getMessage() . \"\\n\");\n" .
+               "    fwrite(STDERR, \"File: \" . \$e->getFile() . \":\" . \$e->getLine() . \"\\n\");\n" .
+               "    fwrite(STDERR, \"Trace: \" . \$e->getTraceAsString() . \"\\n\");\n" .
                "    exit(255);\n" .
                "}\n";
     }
@@ -217,7 +308,7 @@ class ToolExecutor
 #!/usr/bin/env php
 <?php
 // PHPStan wrapper for PHAR execution
-// Extracts and runs PHPStan PHAR directly
+// Extracts and runs PHPStan PHAR directly with framework extensions
 
 try {
     // Extract PHPStan PHAR from our PHAR to temp location

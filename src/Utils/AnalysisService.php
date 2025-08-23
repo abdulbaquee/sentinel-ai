@@ -8,6 +8,7 @@ use Sentinel\Runner\PhpMetricsRunner;
 use Sentinel\Runner\PhpcpdRunner;
 use Sentinel\Runner\SecurityVulnerabilityRunner;
 use Sentinel\Runner\ArchitectureAnalyzerRunner;
+use Sentinel\Support\FileFinder;
 use Symfony\Component\Console\Style\SymfonyStyle;
 use Symfony\Component\Console\Input\InputInterface;
 
@@ -104,7 +105,8 @@ class AnalysisService
         SymfonyStyle $io,
         string $realpath,
         InputInterface $input,
-        FileCacheManager $cacheManager
+        FileCacheManager $cacheManager,
+        ?string $framework = null
     ): array {
         $phpstanRunner = new PhpStanRunner($this->projectRoot);
         $options = $this->extractCommonOptions($input);
@@ -112,7 +114,14 @@ class AnalysisService
         /** @var int $timeout */
         $timeout = $options['timeout'];
 
-        $phpstanProcess = $phpstanRunner->run($realpath, $timeout);
+        $phpstanProcess = $phpstanRunner->run($realpath, $timeout, $framework);
+        
+        // Display warning if framework analysis fell back to standard
+        $warning = $phpstanRunner->getLastWarning();
+        if ($warning !== null) {
+            $io->warning($warning);
+        }
+        
         $results = $this->parsePhpStanResults($io, $phpstanProcess);
 
         // Cache results if cache is enabled
@@ -156,12 +165,42 @@ class AnalysisService
         SymfonyStyle $io,
         string $realpath,
         InputInterface $input,
-        FileCacheManager $cacheManager
+        FileCacheManager $cacheManager,
+        ?FileFinder $fileFinder = null
     ): array {
         $phpcpdRunner = new PhpcpdRunner();
         $minLines = (int) $input->getOption('min-lines');
 
-        $clones = $phpcpdRunner->run($realpath, ['vendor'], $minLines);
+        // Use FileFinder if provided for more efficient analysis
+        if ($fileFinder !== null) {
+            $filePaths = $fileFinder->getPhpFilePaths();
+            if (empty($filePaths)) {
+                $io->warning('No PHP files found for PHPCpd analysis');
+                return ['duplicates' => []];
+            }
+            
+            // Use the filtered file paths for analysis
+            $clones = $phpcpdRunner->runWithFileList($filePaths, $minLines);
+        } else {
+            // Fallback to directory-based analysis with exclude patterns
+            $excludePatterns = [
+                'vendor',
+                'var',
+                'node_modules',
+                '.git',
+                'storage',
+                'cache',
+                'tmp',
+                'temp',
+                'build',
+                'dist',
+                'coverage',
+                '.phpunit.cache'
+            ];
+
+            $clones = $phpcpdRunner->run($realpath, $excludePatterns, $minLines);
+        }
+        
         $results = $this->parsePhpcpdResults($io, $clones);
 
         // Cache results if cache is enabled
