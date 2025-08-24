@@ -194,40 +194,41 @@ jobs:
             cat > box-windows.json << 'EOF'
           {
             "main": "bin/sentinel",
-            "directories": ["src"],
+            "output": "sentinel.phar",
+            "directories": ["src", "config"],
             "files": ["LICENSE"],
             "finder": [
               {
-                "name": ["*.php", "*.json", "functions.php", "PhpStormStubsMap.php"],
-                "in": "vendor"
-              },
-              {
-                "name": ["*.php", "*.json", "*.bash", "*.fish", "*.zsh", "*.txt", "*.md"],
                 "in": "vendor",
-                "path": "Resources"
-              },
-              {
-                "name": ["*.php", "*.json", "*.txt", "*.md"],
-                "in": "vendor",
-                "path": "stubs"
-              },
-              {
-                "name": ["*.php", "*.json"],
-                "in": "vendor",
-                "path": "src"
+                "exclude": [
+                  "Tests",
+                  "tests",
+                  "test",
+                  "docs"
+                ]
               }
             ],
             "exclude-composer-files": false,
-            "output": "sentinel.phar",
-            "compression": "NONE",
-            "compactors": ["KevinGH\\Box\\Compactor\\Php"],
-            "check-requirements": false,
+            "exclude-dev-files": false,
+            "dump-autoload": false,
             "force-autodiscovery": false
           }
           EOF
 
             # Build with Windows-specific config
-            php -d phar.readonly=0 vendor/bin/box.bat compile --config=box-windows.json --allow-composer-check-failure
+            echo "Building PHAR with Windows-specific config..."
+            if ! php -d phar.readonly=0 vendor/bin/box.bat compile --config=box-windows.json --allow-composer-check-failure; then
+              echo "❌ Windows Box compile failed with custom config"
+              echo "Trying with standard box.json config..."
+              if ! php -d phar.readonly=0 vendor/bin/box.bat compile --config=box.json --allow-composer-check-failure; then
+                echo "❌ Windows Box compile failed with standard config"
+                echo "Trying with no requirements check..."
+                php -d phar.readonly=0 vendor/bin/box.bat compile --config=box.json --allow-composer-check-failure --no-config
+              fi
+            fi
+            
+            echo "Checking if PHAR was created..."
+            ls -la *.phar || echo "No PHAR files found"
 
           else
             echo "=== Unix/Linux/macOS PHAR Build ==="
@@ -250,6 +251,9 @@ jobs:
               ls -la vendor/bin/ || echo "vendor/bin/ not found"
               exit 1
             fi
+            
+            echo "Checking if PHAR was created..."
+            ls -la *.phar || echo "No PHAR files found"
           fi
 
       - name: Verify PHAR was created
