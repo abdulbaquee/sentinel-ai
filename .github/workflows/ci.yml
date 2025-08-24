@@ -97,7 +97,7 @@ jobs:
         uses: shivammathur/setup-php@v2
         with:
           php-version: "8.2"
-          extensions: mbstring, json, phar, sodium
+          extensions: mbstring, json, phar, sodium, intl
           ini-values: phar.readonly=0
           coverage: none
         timeout-minutes: 5
@@ -105,9 +105,11 @@ jobs:
       - name: Validate PHP setup
         run: |
           php --version
-          php -m | grep -E "(phar|mbstring|json|sodium)" || echo "Extensions check"
+          php -m | grep -E "(phar|mbstring|json|sodium|intl)" || echo "Extensions check"
           echo "Sodium extension status:"
           php -m | grep sodium && echo "✅ Sodium available" || echo "❌ Sodium missing"
+          echo "Intl extension status:"
+          php -m | grep intl && echo "✅ Intl available" || echo "❌ Intl missing"
 
       - name: Install dependencies (with dev for Box)
         shell: bash
@@ -115,13 +117,13 @@ jobs:
           echo "Installing dependencies..."
           if [ "$RUNNER_OS" = "Windows" ]; then
             echo "Windows: Installing with platform requirements handling..."
-            if ! composer install --prefer-dist --no-progress --optimize-autoloader; then
-              echo "⚠️ Standard install failed, trying with platform requirements ignored..."
+            if ! composer install --prefer-dist --no-progress --optimize-autoloader --ignore-platform-req=ext-intl; then
+              echo "⚠️ Standard install failed, trying with all platform requirements ignored..."
               composer install --prefer-dist --no-progress --optimize-autoloader --ignore-platform-reqs
             fi
             # Ensure Box is explicitly installed on Windows
             echo "Ensuring Box is available on Windows..."
-            composer require --dev humbug/box --no-interaction
+            composer require --dev humbug/box --no-interaction --ignore-platform-req=ext-intl
           else
             echo "Unix/Linux/macOS: Standard installation..."
             if ! composer install --prefer-dist --no-progress --optimize-autoloader; then
