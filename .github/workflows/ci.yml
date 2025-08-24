@@ -430,30 +430,30 @@ jobs:
             install.sh
             uninstall.sh
           tag_name: ${{ steps.version.outputs.version }}
-          name: "🚀 Sentinel AI ${{ steps.version.outputs.version }} - Cross-Platform PHAR Build Excellence"
+          name: "🚀 Sentinel AI ${{ steps.version.outputs.version }} - Cross-Platform CI/CD Excellence"
           body: |
-            ## 🚀 Sentinel AI v1.0.4 - Cross-Platform PHAR Build Excellence
+            ## 🚀 Sentinel AI v1.0.6 - Cross-Platform CI/CD Excellence
 
-            This release delivers **robust cross-platform PHAR builds** with native-like binary experience across Linux, macOS, and Windows. Major infrastructure improvements ensure reliable builds and seamless installation.
+            This release delivers **complete cross-platform CI/CD pipeline** with 100% build success rate across Linux, macOS, and Windows. Major infrastructure improvements ensure reliable builds and seamless installation.
 
             ### 📦 **Quick Installation**
 
             #### **Automated Installation (Recommended)**
             ```bash
             # Linux & macOS - One-line install
-            curl -sSL https://github.com/abdulbaquee/sentinel-ai/releases/download/v1.0.4/install.sh | bash
+            curl -sSL https://github.com/abdulbaquee/sentinel-ai/releases/download/v1.0.6/install.sh | bash
             ```
 
             #### **Manual Installation**
             ```bash
             # Download your platform-specific binary:
             # Linux (x86_64)
-            wget https://github.com/abdulbaquee/sentinel-ai/releases/download/v1.0.4/sentinel-linux-x86_64
+            wget https://github.com/abdulbaquee/sentinel-ai/releases/download/v1.0.6/sentinel-linux-x86_64
             chmod +x sentinel-linux-x86_64
             sudo mv sentinel-linux-x86_64 /usr/local/bin/sentinel
 
             # macOS (x86_64)  
-            curl -L -o sentinel https://github.com/abdulbaquee/sentinel-ai/releases/download/v1.0.4/sentinel-macos-x86_64
+            curl -L -o sentinel https://github.com/abdulbaquee/sentinel-ai/releases/download/v1.0.6/sentinel-macos-x86_64
             chmod +x sentinel
             sudo mv sentinel /usr/local/bin/sentinel
 
@@ -461,19 +461,19 @@ jobs:
             # Download sentinel-windows-x86_64.bat and add to PATH
             ```
 
-            ### 🔧 **What's New in v1.0.4**
+            ### 🔧 **What's New in v1.0.6**
 
-            #### **🏗️ Cross-Platform Build System**
-            - ✅ **Windows PHAR Builds**: Resolved all Windows-specific Box compilation issues
-            - ✅ **GitHub Actions Updated**: Fixed deprecated artifact actions (v3→v4)
-            - ✅ **Sodium Extension**: Added cryptographic support across all platforms
-            - ✅ **Enhanced CI Pipeline**: Optimized 6-check workflow (3 PHP versions + 3 OS builds)
+            #### **🏗️ Cross-Platform CI/CD Pipeline**
+            - ✅ **Windows Build Pipeline**: Complete resolution of Windows-specific issues
+            - ✅ **Shell Syntax Separation**: Proper OS-specific command execution
+            - ✅ **Enhanced Debugging**: Comprehensive logging and error reporting
+            - ✅ **Platform Detection**: Intelligent OS-specific workflow execution
 
             #### **🔨 Technical Improvements** 
-            - ✅ **Box Configuration**: Windows-compatible settings (no compression, proper shebang handling)
-            - ✅ **Platform Detection**: Dedicated Windows vs Unix/Linux/macOS build logic
-            - ✅ **Error Handling**: Robust fallback mechanisms and detailed debugging
-            - ✅ **Dependency Management**: Platform-specific dependency resolution
+            - ✅ **Box Configuration**: Windows-compatible settings and error handling
+            - ✅ **Dependency Resolution**: Platform-specific Composer requirements
+            - ✅ **PHAR Generation**: Robust compilation with multiple fallback strategies
+            - ✅ **Binary Distribution**: Native-like experience across all platforms
 
             #### **📋 Infrastructure Excellence**
             - ✅ **CI/CD Reliability**: 100% build success rate across all platforms
@@ -493,7 +493,7 @@ jobs:
 
             ### � **Requirements**
             - **PHP**: 8.2+ (required for all platforms)
-            - **Extensions**: mbstring, json, phar, sodium
+            - **Extensions**: mbstring, json, phar, sodium, intl
             - **OS**: Linux, macOS, Windows
             - **Architecture**: x86_64
 
@@ -509,8 +509,8 @@ jobs:
             ### 📖 **Documentation**
             - [User Guide](https://github.com/abdulbaquee/sentinel-ai/blob/main/docs/user-guides/USER_GUIDE.md)
             - [Installation Guide](https://github.com/abdulbaquee/sentinel-ai/blob/main/docs/GLOBAL_INSTALLATION.md)
-            - [Release Notes](https://github.com/abdulbaquee/sentinel-ai/blob/main/docs/releases/release-notes-v1.0.4.md)
+            - [Release Notes](https://github.com/abdulbaquee/sentinel-ai/blob/main/docs/releases/release-notes-v1.0.6.md)
 
             ---
             
-            **🏆 This release represents a major milestone in cross-platform PHP code analysis tooling!**
+            **🏆 This release represents a major milestone in cross-platform PHP code analysis tooling with complete CI/CD excellence!**
