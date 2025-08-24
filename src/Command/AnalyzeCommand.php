@@ -88,7 +88,7 @@ class AnalyzeCommand extends BaseCommand
 
         // Initialize FileFinder for intelligent file selection
         $io->comment('Searching for relevant PHP files to analyze...');
-        
+
         // Handle single file vs directory
         $analysisPath = is_file($realpath) ? dirname($realpath) : $realpath;
         $fileFinder = new FileFinder($analysisPath);
@@ -229,7 +229,9 @@ class AnalyzeCommand extends BaseCommand
                 // Display summary for cached results
                 $complexity = $phpMetricsResults['complexity'];
                 $functions = $phpMetricsResults['functions'];
-                $io->writeln(sprintf('PhpMetrics Results: Average complexity %.2f across %d functions.', $complexity, $functions));
+                $io->writeln(
+                    sprintf('PhpMetrics Results: Average complexity %.2f across %d functions.', $complexity, $functions)
+                );
             } elseif ($cacheOnly) {
                 $io->warning('No valid cache found for PhpMetrics, skipping analysis');
                 $phpMetricsResults = ['complexity' => 0.0, 'functions' => 0];
