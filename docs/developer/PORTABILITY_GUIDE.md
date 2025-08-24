@@ -33,11 +33,11 @@ A portable project should work correctly when:
 
 ```php
 // ✅ Good - Relative paths
-$configPath = $this->projectRoot . '/config/psalm.xml';
+$configPath = $this->projectRoot . '/config/phpstan.neon';
 $sourcePath = __DIR__ . '/../src';
 
 // ❌ Bad - Absolute paths
-$configPath = '/var/www/html/sentinel-ai/config/psalm.xml';
+$configPath = '/var/www/html/sentinel-ai/config/phpstan.neon';
 ```
 
 ### **2. Environment-Agnostic Configuration**
@@ -45,10 +45,10 @@ $configPath = '/var/www/html/sentinel-ai/config/psalm.xml';
 ```php
 // ✅ Good - Uses project root
 $projectRoot = getcwd();
-$configPath = $projectRoot . '/config/psalm.xml';
+$configPath = $projectRoot . '/config/phpstan.neon';
 
 // ❌ Bad - Hardcoded paths
-$configPath = '/var/www/html/sentinel-ai/config/psalm.xml';
+$configPath = '/var/www/html/sentinel-ai/config/phpstan.neon';
 ```
 
 ### **3. Cross-Platform Compatibility**
@@ -120,7 +120,7 @@ class ProjectRootTrait
 
 ```php
 // ✅ Good - Use relative paths from project root
-$configPath = $this->projectRoot . '/config/psalm.xml';
+$configPath = $this->projectRoot . '/config/phpstan.neon';
 $configPath = $this->projectRoot . '/config/phpcs.xml';
 $configPath = $this->projectRoot . '/config/phpunit.xml';
 ```
@@ -149,7 +149,7 @@ $cachePath = $this->projectRoot . '/.sentinel';
 - [ ] **composer.json**: Uses relative paths ✅
 - [ ] **box.json**: Uses relative paths ✅
 - [ ] **phpcs.xml**: Uses relative paths ✅
-- [ ] **psalm.xml**: Uses relative paths ✅
+- [ ] **phpstan.neon**: Uses relative paths ✅
 - [ ] **phpunit.xml**: Uses relative paths ✅
 - [ ] **.editorconfig**: Uses relative paths ✅
 
@@ -166,7 +166,7 @@ $cachePath = $this->projectRoot . '/.sentinel';
 
 ```php
 // ✅ Always use relative paths
-$configPath = __DIR__ . '/../config/psalm.xml';
+$configPath = __DIR__ . '/../config/phpstan.neon';
 $sourcePath = $this->projectRoot . '/src';
 ```
 
@@ -191,7 +191,7 @@ $cacheDir = $_ENV['SENTINEL_CACHE_DIR'] ?? $this->projectRoot . '/.sentinel';
 
 ```php
 // ✅ Use DIRECTORY_SEPARATOR for cross-platform compatibility
-$configPath = $this->projectRoot . DIRECTORY_SEPARATOR . 'config' . DIRECTORY_SEPARATOR . 'psalm.xml';
+$configPath = $this->projectRoot . DIRECTORY_SEPARATOR . 'config' . DIRECTORY_SEPARATOR . 'phpstan.neon';
 ```
 
 ### **5. Validate Paths**
@@ -212,7 +212,7 @@ if (!file_exists($configPath)) {
 ```bash
 # Problem: Hardcoded path in configuration
 # Solution: Use relative paths
-$configPath = $this->projectRoot . '/config/psalm.xml';
+$configPath = $this->projectRoot . '/config/phpstan.neon';
 ```
 
 #### **Issue 2: "Permission denied"**

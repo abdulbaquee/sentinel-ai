@@ -124,7 +124,7 @@ for file in "${ESSENTIAL_FILES[@]}"; do
 done
 
 # Check configuration files
-CONFIG_FILES=("config/box.json" "config/phpcs.xml" "config/psalm.xml" "config/phpunit.xml" "config/php-cs-fixer.php")
+CONFIG_FILES=("config/box.json" "config/phpcs.xml" "config/phpunit.xml" "config/php-cs-fixer.php")
 for file in "${CONFIG_FILES[@]}"; do
     if file_exists "$file"; then
         print_status "PASS" "Config file exists: $file"

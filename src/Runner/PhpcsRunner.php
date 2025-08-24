@@ -30,6 +30,14 @@ class PhpcsRunner extends BaseRunner
 
         // Get executable path using ToolExecutor
         $phpcsPath = $this->toolExecutor->getExecutablePath('phpcs');
+
+        // Ensure we have an absolute path for PHPCS
+        if (!is_file($phpcsPath)) {
+            $phpcsPath = realpath($this->projectRoot . '/' . $phpcsPath);
+        } else {
+            $phpcsPath = realpath($phpcsPath);
+        }
+
         $phpcsCommand = [PHP_BINARY, $phpcsPath];
 
         // Build robust command following ChatGPT's approach
@@ -37,11 +45,14 @@ class PhpcsRunner extends BaseRunner
             '--standard=' . $standard,
             '--report=json',
             '--no-colors',
+            '--no-cache',                      // Disable PHPCS cache to avoid issues
             $absolutePath                      // Always pass absolute target path
         ]);
 
-        if ($ignore !== null && $ignore !== '') {
-            $baseArgs[] = '--ignore=' . $ignore;
+        // Enhanced ignore pattern handling
+        $ignorePatterns = $this->buildIgnorePatterns($ignore, $targetProjectRoot);
+        if (!empty($ignorePatterns)) {
+            $baseArgs[] = '--ignore=' . $ignorePatterns;
         }
 
         // Critical: Pass target project root as working directory to Process
@@ -50,6 +61,40 @@ class PhpcsRunner extends BaseRunner
         $process->run();
 
         return $process;
+    }
+
+    /**
+     * Build comprehensive ignore patterns to exclude vendor and other large directories
+     */
+    private function buildIgnorePatterns(?string $userIgnore, string $projectRoot): string
+    {
+        $defaultPatterns = [
+            'vendor/*',
+            'var/*',
+            'node_modules/*',
+            '.git/*',
+            'storage/*',
+            'cache/*',
+            'tmp/*',
+            'temp/*',
+            'build/*',
+            'dist/*',
+            'coverage/*',
+            '.phpunit.cache/*'
+        ];
+
+        $patterns = $defaultPatterns;
+
+        // Add user-specified ignore patterns
+        if ($userIgnore !== null && $userIgnore !== '') {
+            $userPatterns = array_map('trim', explode(',', $userIgnore));
+            $patterns = array_merge($patterns, $userPatterns);
+        }
+
+        // Remove duplicates and empty patterns
+        $patterns = array_filter(array_unique($patterns));
+
+        return implode(',', $patterns);
     }
 
     /**

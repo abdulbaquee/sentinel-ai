@@ -22,6 +22,30 @@ class PhpcpdRunner
     }
 
     /**
+     * Run PHPCpd analysis with a specific list of files (more efficient)
+     *
+     * @param list<string> $filePaths List of PHP file paths to analyze
+     * @param int $minLines Minimum number of identical lines to consider a clone
+     * @return array<array-key, array{file1: string, file2: string, lines: int, startLine1: int, startLine2: int}>
+     */
+    public function runWithFileList(array $filePaths, int $minLines = 5): array
+    {
+        // Filter to ensure only PHP files are included
+        $phpFiles = array_filter($filePaths, function ($path) {
+            return is_file($path) && pathinfo($path, PATHINFO_EXTENSION) === 'php';
+        });
+
+        if (empty($phpFiles)) {
+            return [];
+        }
+
+        // Use our simple duplicate detector
+        $detector = new SimpleDuplicateDetector($minLines);
+
+        return $detector->detectDuplicates($phpFiles);
+    }
+
+    /**
      * Find all PHP files in the given path, excluding specified patterns
      *
      * @param string $path The directory or file path to search

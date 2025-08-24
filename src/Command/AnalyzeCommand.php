@@ -6,6 +6,9 @@ use Sentinel\Utils\HtmlReportGenerator;
 use Sentinel\Utils\TempFileCleanupTrait;
 use Sentinel\Utils\FileCacheManager;
 use Sentinel\Utils\AnalysisService;
+use Sentinel\Support\FrameworkDetector;
+use Sentinel\Support\PhpStanConfigGenerator;
+use Sentinel\Support\FileFinder;
 use Symfony\Component\Console\Attribute\AsCommand;
 use Symfony\Component\Console\Command\Command;
 use Symfony\Component\Console\Input\InputArgument;
@@ -59,12 +62,18 @@ class AnalyzeCommand extends BaseCommand
             InputOption::VALUE_NONE,
             'Enable architecture analysis (circular dependencies, god classes, etc.)'
         );
+        $this->addOption(
+            'framework',
+            null,
+            InputOption::VALUE_REQUIRED,
+            'Manually specify the PHP framework (e.g., laravel, symfony) to bypass automatic detection.'
+        );
 
         $this->addCommonCacheOptions();
         $this->addCommonReportOptions();
     }
 
-    /** @psalm-suppress UnusedVariable */
+
     protected function execute(InputInterface $input, OutputInterface $output): int
     {
         $io = new SymfonyStyle($input, $output);
@@ -77,6 +86,21 @@ class AnalyzeCommand extends BaseCommand
         $io->title('Sentinel AI');
         $io->section('Analyzing: ' . $realpath);
 
+        // Initialize FileFinder for intelligent file selection
+        $io->comment('Searching for relevant PHP files to analyze...');
+
+        // Handle single file vs directory
+        $analysisPath = is_file($realpath) ? dirname($realpath) : $realpath;
+        $fileFinder = new FileFinder($analysisPath);
+        $fileCount = $fileFinder->getPhpFileCount();
+
+        if ($fileCount === 0) {
+            $io->error('No PHP files found to analyze in the specified path.');
+            return Command::FAILURE;
+        }
+
+        $io->text(sprintf('Found %d PHP files to analyze.', $fileCount));
+
         // Initialize cache manager
         $cacheManager = new FileCacheManager($this->projectRoot);
         $useCache = !$input->getOption('no-cache') && $cacheManager->isCacheEnabled();
@@ -85,7 +109,7 @@ class AnalyzeCommand extends BaseCommand
 
         if ($useCache) {
             $io->comment('Incremental analysis cache enabled');
-            $changedFiles = $cacheManager->getChangedFiles($realpath);
+            $changedFiles = $cacheManager->getChangedFiles($analysisPath);
             if (!empty($changedFiles)) {
                 $io->text('Changed files detected: ' . count($changedFiles));
             } else {
@@ -112,7 +136,7 @@ class AnalyzeCommand extends BaseCommand
 
         // Check cache first
         if ($useCache) {
-            $cachedResults = $cacheManager->getCachedResults('phpcs', $realpath);
+            $cachedResults = $cacheManager->getCachedResults('phpcs', $analysisPath);
             if ($cachedResults !== null) {
                 $io->text('Using cached PHP_CodeSniffer results');
                 /** @var array{errors: int, warnings: int, issues: array<mixed>} $phpcsResults */
@@ -135,12 +159,30 @@ class AnalyzeCommand extends BaseCommand
 
         $io->newLine();
 
+        // --- Framework Detection and Configuration ---
+        $manualFramework = $input->getOption('framework');
+        $frameworkDetector = new FrameworkDetector();
+        $frameworkToUse = null;
+
+        if ($manualFramework) {
+            $io->comment("Framework specified manually: {$manualFramework}");
+            $frameworkToUse = $manualFramework;
+        } else {
+            $io->comment('Detecting framework...');
+            $frameworkToUse = $frameworkDetector->detect($realpath);
+            if ($frameworkToUse) {
+                $io->comment("Framework detected: {$frameworkToUse}");
+            } else {
+                $io->comment('No specific framework detected. Running standard analysis.');
+            }
+        }
+
         // --- 2. Run PHPStan ---
         $io->comment('Running PHPStan for static analysis...');
 
         // Check cache first
         if ($useCache) {
-            $cachedResults = $cacheManager->getCachedResults('phpstan', $realpath);
+            $cachedResults = $cacheManager->getCachedResults('phpstan', $analysisPath);
             if ($cachedResults !== null) {
                 $io->text('Using cached PHPStan results');
                 /** @var array{issues: int, issueDetails: array<mixed>} $phpStanResults */
@@ -154,10 +196,22 @@ class AnalyzeCommand extends BaseCommand
                 $phpStanResults = ['issues' => 0, 'issueDetails' => []];
             } else {
                 $io->text('Cache invalid, running PHPStan analysis');
-                $phpStanResults = $analysisService->runPhpStanAnalysis($io, $realpath, $input, $cacheManager);
+                $phpStanResults = $analysisService->runPhpStanAnalysis(
+                    $io,
+                    $realpath,
+                    $input,
+                    $cacheManager,
+                    $frameworkToUse
+                );
             }
         } else {
-            $phpStanResults = $analysisService->runPhpStanAnalysis($io, $realpath, $input, $cacheManager);
+            $phpStanResults = $analysisService->runPhpStanAnalysis(
+                $io,
+                $realpath,
+                $input,
+                $cacheManager,
+                $frameworkToUse
+            );
         }
         // --- End of PHPStan Logic ---
 
@@ -166,7 +220,7 @@ class AnalyzeCommand extends BaseCommand
 
         // Check cache first
         if ($useCache) {
-            $cachedResults = $cacheManager->getCachedResults('phpmetrics', $realpath);
+            $cachedResults = $cacheManager->getCachedResults('phpmetrics', $analysisPath);
             if ($cachedResults !== null) {
                 $io->text('Using cached PhpMetrics results');
                 /** @var array{complexity: float, functions: int} $phpMetricsResults */
@@ -175,8 +229,9 @@ class AnalyzeCommand extends BaseCommand
                 // Display summary for cached results
                 $complexity = $phpMetricsResults['complexity'];
                 $functions = $phpMetricsResults['functions'];
-                $io->writeln(sprintf('PhpMetrics Results: Average Cyclomatic Complexity: %.2f', $complexity));
-                $io->writeln(sprintf('Total Functions Analyzed: %d', $functions));
+                $io->writeln(
+                    sprintf('PhpMetrics Results: Average complexity %.2f across %d functions.', $complexity, $functions)
+                );
             } elseif ($cacheOnly) {
                 $io->warning('No valid cache found for PhpMetrics, skipping analysis');
                 $phpMetricsResults = ['complexity' => 0.0, 'functions' => 0];
@@ -194,7 +249,7 @@ class AnalyzeCommand extends BaseCommand
 
         // Check cache first
         if ($useCache) {
-            $cachedResults = $cacheManager->getCachedResults('phpcpd', $realpath);
+            $cachedResults = $cacheManager->getCachedResults('phpcpd', $analysisPath);
             if ($cachedResults !== null) {
                 $io->text('Using cached PHPCpd results');
                 /** @var array{duplicates: array<mixed>} $phpcpdResults */
@@ -209,10 +264,22 @@ class AnalyzeCommand extends BaseCommand
                 $phpcpdResults = ['duplicates' => []];
             } else {
                 $io->text('Cache invalid, running PHPCpd analysis');
-                $phpcpdResults = $analysisService->runPhpcpdAnalysis($io, $realpath, $input, $cacheManager);
+                $phpcpdResults = $analysisService->runPhpcpdAnalysis(
+                    $io,
+                    $realpath,
+                    $input,
+                    $cacheManager,
+                    $fileFinder
+                );
             }
         } else {
-            $phpcpdResults = $analysisService->runPhpcpdAnalysis($io, $realpath, $input, $cacheManager);
+            $phpcpdResults = $analysisService->runPhpcpdAnalysis(
+                $io,
+                $realpath,
+                $input,
+                $cacheManager,
+                $fileFinder
+            );
         }
         // --- End of PHPCpd Logic ---
 
@@ -230,7 +297,7 @@ class AnalyzeCommand extends BaseCommand
 
             // Check cache first
             if ($useCache) {
-                $cachedResults = $cacheManager->getCachedResults('security', $realpath);
+                $cachedResults = $cacheManager->getCachedResults('security', $analysisPath);
                 if ($cachedResults !== null) {
                     $io->text('Using cached Security analysis results');
                     /** @var array{total_issues: int, vulnerabilities: array<mixed>, security_issues: array<mixed>, outdated_packages: array<mixed>} $securityResults */

@@ -94,7 +94,7 @@ This release marks the production readiness of Sentinel AI with comprehensive im
 - Incremental analysis caching
 - Auto-fix code style functionality
 - HTML report generation
-- Multi-tool integration (PHP_CodeSniffer, Psalm, PhpMetrics, PHPCpd)
+- Multi-tool integration (PHP_CodeSniffer, PHPStan, PhpMetrics, PHPCpd)
 
 ## 📋 System Requirements
 

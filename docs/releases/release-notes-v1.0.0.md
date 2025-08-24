@@ -7,7 +7,7 @@ This is the first production release of Sentinel AI, marking the debut of our in
 ## ✨ What's New
 
 ### 🚀 Core Features
-- **Multi-Tool Integration**: Combines PHP_CodeSniffer, Psalm, PhpMetrics, and custom duplicate detection
+- **Multi-Tool Integration**: Combines PHP_CodeSniffer, PHPStan, PhpMetrics, and custom duplicate detection
 - **Real-time Analysis**: Instant feedback on code quality issues
 - **Configurable Standards**: Support for PSR12, PSR2, Squiz, PEAR, Zend, MySource, and custom standards
 - **Project-wide Scanning**: Analyze entire projects or specific directories
@@ -103,7 +103,7 @@ sentinel list
 ## 🔍 Analysis Tools
 
 - **PHP_CodeSniffer**: Code style and quality analysis
-- **Psalm**: Static analysis and type checking
+- **PHPStan**: Static analysis and type checking
 - **PhpMetrics**: Code complexity and maintainability metrics
 - **PHPCpd**: Duplicate code detection
 - **Custom Rules**: User-defined analysis patterns

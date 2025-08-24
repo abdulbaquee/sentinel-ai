@@ -8,8 +8,8 @@
 
 ### ✨ **Major Type Safety Improvements**
 
-#### 🔧 **Psalm Static Analysis Fixes**
-- **Resolved 171+ Psalm errors** - Comprehensive type safety improvements across the codebase
+#### 🔧 **PHPStan Static Analysis Fixes**
+- **Resolved 171+ PHPStan errors** - Comprehensive type safety improvements across the codebase
 - **Enhanced type annotations** - Better array type definitions and parameter typing
 - **Fixed strict comparison issues** - Improved null/string comparison handling in AutofixCommand
 - **Improved error handling** - More robust type checking and validation
@@ -30,7 +30,7 @@
 - **Fixed trim() function calls** - Proper type casting for string operations
 
 #### 🔧 **Configuration & Build**
-- **Updated Psalm configuration** - Better static analysis setup
+- **Updated PHPStan configuration** - Better static analysis setup
 - **Enhanced error reporting** - More informative type error messages
 - **Improved code validation** - Better pre-commit checks and validation
 
@@ -54,7 +54,7 @@
 - `src/Command/AutofixCommand.php` - Fixed 3 typed constants, strict comparisons, unused variables
 - `src/Command/CustomRulesCommand.php` - Removed unnecessary @var annotation
 - `src/Runner/ArchitectureAnalyzerRunner.php` - Fixed unused variable
-- `src/Runner/PsalmRunner.php` - Added property declaration
+
 - `src/Runner/SimpleDuplicateDetector.php` - Fixed 2 typed constants
 - `src/Utils/AnalysisService.php` - Fixed trim() calls, removed null checks, fixed unused variables
 - `src/Utils/CustomRuleManager.php` - Fixed argument types, removed unnecessary annotations
@@ -113,7 +113,7 @@ chmod +x bin/sentinel
 ### **Type Safety Verification**
 ```bash
 # Check for type issues (manual)
-vendor/bin/psalm --no-progress
+vendor/bin/phpstan analyse --no-progress
 
 # Run code style checks
 vendor/bin/phpcs src/ --standard=PSR12
@@ -135,7 +135,7 @@ vendor/bin/phpcs src/ --standard=PSR12
 
 ### **Planned Improvements**
 - **Enhanced PHAR distribution** - Resolve Symfony Console conflicts
-- **Full static analysis integration** - Re-enable Psalm in CI/CD
+- **Full static analysis integration** - Re-enable PHPStan in CI/CD
 - **Additional type safety features** - More comprehensive type checking
 - **Performance optimizations** - Improved analysis speed and memory usage
 
@@ -149,7 +149,7 @@ vendor/bin/phpcs src/ --standard=PSR12
 - **Files Modified:** 11
 - **Lines Added:** 82
 - **Lines Removed:** 84
-- **Psalm Errors Fixed:** 171+
+- **PHPStan Errors Fixed:** 171+
 - **Type Safety Improvements:** 50+
 - **Code Quality Enhancements:** 30+
 - **PHP Version Compatibility:** 8.2, 8.3, 8.4

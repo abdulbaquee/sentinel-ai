@@ -13,7 +13,7 @@ trait PharAwareTrait
      * Get the appropriate binary command for the current execution context
      * Following ChatGPT's robust approach for CWD and absolute paths
      *
-     * @param string $tool The tool name (e.g., 'phpcs', 'psalm')
+     * @param string $tool The tool name (e.g., 'phpcs', 'phpmetrics')
      * @param string $targetProjectRoot The project root where analysis should run
      * @return array The command array [binary, ...args] ready for Process
      */
@@ -321,7 +321,7 @@ PHP;
     }
 
     /**
-     * Extract psalm config file from PHAR to a temporary location
+     * Extract phpstan config file from PHAR to a temporary location
      *
      * @param string $pharPath The PHAR file path
      */

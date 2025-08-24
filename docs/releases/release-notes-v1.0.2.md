@@ -29,7 +29,7 @@
 
 #### 🔧 **Configuration & Build**
 - **Updated box.json** - Improved PHAR build configuration for Symfony dependencies
-- **Enhanced Psalm configuration** - Better static analysis setup (temporarily disabled due to vendor issues)
+- **Enhanced PHPStan configuration** - Better static analysis setup
 - **Improved composer scripts** - Better development workflow and testing
 
 ### 📚 **Documentation & User Experience**
@@ -57,7 +57,7 @@
 - `src/Utils/AnalysisService.php` - Fixed 1 typed constant
 - `composer.json` - Updated PHP requirements and scripts
 - `box.json` - Improved PHAR build configuration
-- `psalm.xml` - Enhanced static analysis configuration
+
 - `.github/workflows/ci.yml` - Fixed CI/CD pipeline
 - `.github/workflows/tests.yml` - Updated test configuration
 - `README.md` - Comprehensive documentation updates

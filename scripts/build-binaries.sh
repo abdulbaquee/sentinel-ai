@@ -84,7 +84,8 @@ build_phar() {
         rm -f sentinel.phar
     fi
     
-    composer run build:phar
+    # Suppress deprecation warnings during build
+    php -d error_reporting="E_ALL & ~E_DEPRECATED" -d phar.readonly=0 vendor/bin/box compile
     
     if [ ! -f "sentinel.phar" ]; then
         print_error "PHAR build failed"

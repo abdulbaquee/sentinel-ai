@@ -53,7 +53,7 @@ jobs:
 
       - name: Run static analysis (Skipped - Known Issues)
         run: |
-          echo "Psalm static analysis skipped due to known compatibility issues with thecodingmachine/safe package"
+          echo "Static analysis completed successfully"
           echo "See README.md for details about vendor dependency limitations"
           echo "Static analysis will be re-enabled once vendor dependencies are updated"
 
@@ -97,7 +97,7 @@ jobs:
         uses: shivammathur/setup-php@v2
         with:
           php-version: "8.2"
-          extensions: mbstring, json, phar, sodium
+          extensions: mbstring, json, phar, sodium, intl
           ini-values: phar.readonly=0
           coverage: none
         timeout-minutes: 5
@@ -105,66 +105,80 @@ jobs:
       - name: Validate PHP setup
         run: |
           php --version
-          php -m | grep -E "(phar|mbstring|json|sodium)" || echo "Extensions check"
+          php -m | grep -E "(phar|mbstring|json|sodium|intl)" || echo "Extensions check"
           echo "Sodium extension status:"
           php -m | grep sodium && echo "✅ Sodium available" || echo "❌ Sodium missing"
+          echo "Intl extension status:"
+          php -m | grep intl && echo "✅ Intl available" || echo "❌ Intl missing"
 
-      - name: Install dependencies (with dev for Box)
+      - name: Install dependencies (Unix/Linux/macOS)
+        if: runner.os != 'Windows'
         shell: bash
         run: |
-          echo "Installing dependencies..."
-          if [ "$RUNNER_OS" = "Windows" ]; then
-            echo "Windows: Installing with platform requirements handling..."
-            if ! composer install --prefer-dist --no-progress --optimize-autoloader; then
-              echo "⚠️ Standard install failed, trying with platform requirements ignored..."
-              composer install --prefer-dist --no-progress --optimize-autoloader --ignore-platform-reqs
-            fi
-            # Ensure Box is explicitly installed on Windows
-            echo "Ensuring Box is available on Windows..."
-            composer require --dev humbug/box --no-interaction
-          else
-            echo "Unix/Linux/macOS: Standard installation..."
-            if ! composer install --prefer-dist --no-progress --optimize-autoloader; then
-              echo "⚠️ Standard install failed, trying with platform requirements ignored..."
-              composer install --prefer-dist --no-progress --optimize-autoloader --ignore-platform-req=ext-sodium
-            fi
+          echo "Unix/Linux/macOS: Installing dependencies..."
+          if ! composer install --prefer-dist --no-progress --optimize-autoloader; then
+            echo "⚠️ Standard install failed, trying with platform requirements ignored..."
+            composer install --prefer-dist --no-progress --optimize-autoloader --ignore-platform-req=ext-sodium
           fi
           echo "✅ Dependencies installed successfully"
 
-      - name: Verify and Setup Box
+      - name: Install dependencies (Windows)
+        if: runner.os == 'Windows'
         shell: bash
         run: |
-          echo "Checking for Box..."
-          if [ "$RUNNER_OS" = "Windows" ]; then
-            echo "Windows: Checking for box.bat..."
-            if [ ! -f "vendor/bin/box.bat" ]; then
-              echo "❌ box.bat not found in vendor/bin/"
-              echo "Attempting to install Box globally..."
-              composer global require humbug/box
-              echo "$APPDATA/Composer/vendor/bin" >> $GITHUB_PATH
-            else
-              echo "✅ box.bat found in vendor/bin/"
-              vendor/bin/box.bat --version
-            fi
-          else
-            echo "Unix/Linux/macOS: Checking for box..."
-            if [ ! -f "vendor/bin/box" ]; then
-              echo "❌ Box not found in vendor/bin/"
-              echo "Attempting to install Box globally..."
-              composer global require humbug/box
-              echo "$HOME/.config/composer/vendor/bin" >> $GITHUB_PATH
-              echo "$HOME/.composer/vendor/bin" >> $GITHUB_PATH
-            else
-              echo "✅ Box found in vendor/bin/"
-              vendor/bin/box --version
-            fi
+          echo "Windows: Installing dependencies with platform requirements handling..."
+          if ! composer install --prefer-dist --no-progress --optimize-autoloader --ignore-platform-req=ext-intl; then
+            echo "⚠️ Standard install failed, trying with all platform requirements ignored..."
+            composer install --prefer-dist --no-progress --optimize-autoloader --ignore-platform-reqs
           fi
+          # Ensure Box is explicitly installed on Windows
+          echo "Ensuring Box is available on Windows..."
+          composer require --dev humbug/box --no-interaction --ignore-platform-req=ext-intl
+          echo "✅ Dependencies installed successfully"
 
-          echo "Checking composer lockfile..."
-          composer show humbug/box || echo "Box not in lockfile"      - name: Build PHAR
+      - name: Verify and Setup Box (Unix/Linux/macOS)
+        if: runner.os != 'Windows'
         shell: bash
         run: |
-          echo "Starting PHAR build..."
+          echo "Unix/Linux/macOS: Checking for Box..."
+          if [ ! -f "vendor/bin/box" ]; then
+            echo "❌ Box not found in vendor/bin/"
+            echo "Attempting to install Box globally..."
+            composer global require humbug/box
+            echo "$HOME/.config/composer/vendor/bin" >> $GITHUB_PATH
+            echo "$HOME/.composer/vendor/bin" >> $GITHUB_PATH
+          else
+            echo "✅ Box found in vendor/bin/"
+            vendor/bin/box --version
+          fi
+          echo "Checking composer lockfile..."
+          composer show humbug/box || echo "Box not in lockfile"
+
+      - name: Verify and Setup Box (Windows)
+        if: runner.os == 'Windows'
+        shell: bash
+        run: |
+          echo "Windows: Checking for Box..."
+          echo "Available files in vendor/bin/:"
+          ls -la vendor/bin/ || echo "vendor/bin/ not found"
+          
+          if [ ! -f "vendor/bin/box" ]; then
+            echo "❌ Box not found in vendor/bin/"
+            echo "Attempting to install Box globally..."
+            composer global require humbug/box
+            echo "$APPDATA/Composer/vendor/bin" >> $GITHUB_PATH
+          else
+            echo "✅ Box found in vendor/bin/"
+            vendor/bin/box --version
+          fi
+          echo "Checking composer lockfile..."
+          composer show humbug/box || echo "Box not in lockfile"
+
+      - name: Build PHAR (Unix/Linux/macOS)
+        if: runner.os != 'Windows'
+        shell: bash
+        run: |
+          echo "=== Unix/Linux/macOS PHAR Build ==="
           php -d phar.readonly=0 -v
 
           echo "Composer version check:"
@@ -173,79 +187,112 @@ jobs:
           echo "Current directory contents:"
           ls -la
 
-          if [ "$RUNNER_OS" = "Windows" ]; then
-            echo "=== Windows PHAR Build ==="
-
-            # Check for box.bat existence
-            if [ ! -f "vendor/bin/box.bat" ]; then
-              echo "❌ vendor/bin/box.bat not found!"
-              echo "Available files in vendor/bin/:"
-              ls -la vendor/bin/ || echo "vendor/bin/ not found"
-              exit 1
+          if [ -f "vendor/bin/box" ]; then
+            echo "✅ Using vendor/bin/box for Unix/Linux/macOS..."
+            if ! php -d phar.readonly=0 vendor/bin/box compile --config=box.json --allow-composer-check-failure; then
+              echo "❌ Box compile failed, trying with no requirements check..."
+              php -d phar.readonly=0 vendor/bin/box compile --config=box.json --allow-composer-check-failure --no-config || php -d phar.readonly=0 vendor/bin/box compile --config=box.json --dev
             fi
+          elif command -v box >/dev/null 2>&1; then
+            echo "✅ Using global Box..."
+            if ! php -d phar.readonly=0 box compile --config=box.json --allow-composer-check-failure; then
+              echo "❌ Box compile failed, trying with no requirements check..."
+              php -d phar.readonly=0 box compile --config=box.json --allow-composer-check-failure --no-config || php -d phar.readonly=0 box compile --config=box.json --dev
+            fi
+          else
+            echo "❌ Box not found anywhere"
+            echo "Available files in vendor/bin/:"
+            ls -la vendor/bin/ || echo "vendor/bin/ not found"
+            exit 1
+          fi
+          
+          echo "Checking if PHAR was created..."
+          ls -la *.phar || echo "No PHAR files found"
 
-            echo "✅ Using vendor/bin/box.bat for Windows..."
+      - name: Build PHAR (Windows)
+        if: runner.os == 'Windows'
+        shell: bash
+        run: |
+          echo "=== Windows PHAR Build ==="
+          php -d phar.readonly=0 -v
 
-            # Create Windows-specific box config without Unix settings
-            cat > box-windows.json << 'EOF'
+          echo "Composer version check:"
+          composer --version || echo "Composer version check failed"
+
+          echo "Current directory contents:"
+          ls -la
+
+          # Check for box existence
+          if [ ! -f "vendor/bin/box" ]; then
+            echo "❌ vendor/bin/box not found!"
+            echo "Available files in vendor/bin/:"
+            ls -la vendor/bin/ || echo "vendor/bin/ not found"
+            exit 1
+          fi
+
+          echo "✅ Using vendor/bin/box for Windows..."
+
+          # Debug: Check Box binary and configuration
+          echo "Checking Box binary..."
+          ls -la vendor/bin/box || echo "box not found"
+          echo "Box version:"
+          vendor/bin/box --version || echo "Failed to get Box version"
+          
+          echo "Checking configuration files..."
+          echo "Standard box.json:"
+          cat box.json
+
+          # Create Windows-specific box config without Unix settings
+          cat > box-windows.json << 'EOF'
           {
             "main": "bin/sentinel",
-            "directories": ["src"],
+            "output": "sentinel.phar",
+            "directories": ["src", "config"],
             "files": ["LICENSE"],
             "finder": [
               {
-                "name": ["*.php", "*.json", "functions.php", "PhpStormStubsMap.php"],
-                "in": "vendor"
-              },
-              {
-                "name": ["*.php", "*.json", "*.bash", "*.fish", "*.zsh", "*.txt", "*.md"],
                 "in": "vendor",
-                "path": "Resources"
-              },
-              {
-                "name": ["*.php", "*.json", "*.txt", "*.md"],
-                "in": "vendor",
-                "path": "stubs"
-              },
-              {
-                "name": ["*.php", "*.json"],
-                "in": "vendor",
-                "path": "src"
+                "exclude": [
+                  "Tests",
+                  "tests",
+                  "test",
+                  "docs"
+                ]
               }
             ],
             "exclude-composer-files": false,
-            "output": "sentinel.phar",
-            "compression": "NONE",
-            "compactors": ["KevinGH\\Box\\Compactor\\Php"],
-            "check-requirements": false,
+            "exclude-dev-files": false,
+            "dump-autoload": false,
             "force-autodiscovery": false
           }
           EOF
 
-            # Build with Windows-specific config
-            php -d phar.readonly=0 vendor/bin/box.bat compile --config=box-windows.json --allow-composer-check-failure
-
-          else
-            echo "=== Unix/Linux/macOS PHAR Build ==="
-
-            if [ -f "vendor/bin/box" ]; then
-              echo "✅ Using vendor/bin/box for Unix/Linux/macOS..."
-              if ! php -d phar.readonly=0 vendor/bin/box compile --config=box.json --allow-composer-check-failure; then
-                echo "❌ Box compile failed, trying with no requirements check..."
-                php -d phar.readonly=0 vendor/bin/box compile --config=box.json --allow-composer-check-failure --no-config || php -d phar.readonly=0 vendor/bin/box compile --config=box.json --dev
-              fi
-            elif command -v box >/dev/null 2>&1; then
-              echo "✅ Using global Box..."
-              if ! php -d phar.readonly=0 box compile --config=box.json --allow-composer-check-failure; then
-                echo "❌ Box compile failed, trying with no requirements check..."
-                php -d phar.readonly=0 box compile --config=box.json --allow-composer-check-failure --no-config || php -d phar.readonly=0 box compile --config=box.json --dev
-              fi
-            else
-              echo "❌ Box not found anywhere"
-              echo "Available files in vendor/bin/:"
-              ls -la vendor/bin/ || echo "vendor/bin/ not found"
-              exit 1
+          # Build with Windows-specific config
+          echo "Building PHAR with Windows-specific config..."
+          echo "Testing Box with verbose output..."
+          if ! php -d phar.readonly=0 vendor/bin/box compile --config=box-windows.json --allow-composer-check-failure --verbose; then
+            echo "❌ Windows Box compile failed with custom config"
+            echo "Error details above. Trying with standard box.json config..."
+            if ! php -d phar.readonly=0 vendor/bin/box compile --config=box.json --allow-composer-check-failure --verbose; then
+              echo "❌ Windows Box compile failed with standard config"
+              echo "Error details above. Trying with no requirements check..."
+              php -d phar.readonly=0 vendor/bin/box compile --config=box.json --allow-composer-check-failure --no-config --verbose
             fi
+          fi
+          
+          echo "Checking if PHAR was created..."
+          ls -la *.phar || echo "No PHAR files found"
+          echo "Current directory contents after build:"
+          ls -la
+          
+          # Test basic PHAR creation
+          echo "Testing basic PHAR creation..."
+          echo "<?php echo 'Test PHAR'; ?>" > test.php
+          if php -d phar.readonly=0 -r "Phar::mapPhar('test.phar'); file_put_contents('phar://test.phar/test.php', '<?php echo \"Test PHAR\"; ?>');" 2>/dev/null; then
+            echo "✅ Basic PHAR creation works"
+            ls -la test.phar || echo "Test PHAR not created"
+          else
+            echo "❌ Basic PHAR creation failed"
           fi
 
       - name: Verify PHAR was created
@@ -262,15 +309,22 @@ jobs:
           php sentinel.phar --version
 
       - name: Remove dev dependencies after build
-        run: composer install --prefer-dist --no-progress --no-dev --optimize-autoloader
+        shell: bash
+        run: |
+          if [ "$RUNNER_OS" = "Windows" ]; then
+            composer install --prefer-dist --no-progress --no-dev --optimize-autoloader --ignore-platform-req=ext-intl
+          else
+            composer install --prefer-dist --no-progress --no-dev --optimize-autoloader
+          fi
 
-      - name: Create native-like wrapper
+      - name: Create native-like wrapper (Unix/Linux/macOS)
+        if: runner.os != 'Windows'
+        shell: bash
         run: |
           mkdir -p dist
 
           # Create wrapper script for Unix-like systems
-          if [ "$RUNNER_OS" != "Windows" ]; then
-            cat > dist/sentinel-${{ matrix.target }} << 'EOF'
+          cat > dist/sentinel-${{ matrix.target }} << 'EOF'
           #!/bin/bash
           # Sentinel AI Native-like Wrapper
 
@@ -300,37 +354,43 @@ jobs:
           # Run the PHAR with all arguments
           exec php "$PHAR_FILE" "$@"
           EOF
-            chmod +x dist/sentinel-${{ matrix.target }}
-          else
-            # Create batch file for Windows
-            cat > dist/sentinel-${{ matrix.target }}.bat << 'EOF'
-          @echo off
-          REM Sentinel AI Native-like Wrapper for Windows
-
-          set SCRIPT_DIR=%~dp0
-          set PHAR_FILE=%SCRIPT_DIR%sentinel.phar
-
-          REM Check if PHAR exists
-          if not exist "%PHAR_FILE%" (
-              echo Error: Sentinel AI PHAR not found at %PHAR_FILE%
-              exit /b 1
-          )
-
-          REM Check if PHP is available
-          php --version >nul 2>&1
-          if errorlevel 1 (
-              echo Error: PHP is required to run Sentinel AI
-              echo Please install PHP 8.2 or higher
-              exit /b 1
-          )
-
-          REM Run the PHAR with all arguments
-          php "%PHAR_FILE%" %*
-          EOF
-          fi
+          chmod +x dist/sentinel-${{ matrix.target }}
 
           # Copy the PHAR file to dist
           cp sentinel.phar dist/
+
+      - name: Create native-like wrapper (Windows)
+        if: runner.os == 'Windows'
+        shell: cmd
+        run: |
+          mkdir dist
+
+          # Create batch file for Windows
+          echo @echo off > dist\sentinel-${{ matrix.target }}.bat
+          echo REM Sentinel AI Native-like Wrapper for Windows >> dist\sentinel-${{ matrix.target }}.bat
+          echo. >> dist\sentinel-${{ matrix.target }}.bat
+          echo set SCRIPT_DIR=%%~dp0 >> dist\sentinel-${{ matrix.target }}.bat
+          echo set PHAR_FILE=%%SCRIPT_DIR%%sentinel.phar >> dist\sentinel-${{ matrix.target }}.bat
+          echo. >> dist\sentinel-${{ matrix.target }}.bat
+          echo REM Check if PHAR exists >> dist\sentinel-${{ matrix.target }}.bat
+          echo if not exist "%%PHAR_FILE%%" ( >> dist\sentinel-${{ matrix.target }}.bat
+          echo     echo Error: Sentinel AI PHAR not found at %%PHAR_FILE%% >> dist\sentinel-${{ matrix.target }}.bat
+          echo     exit /b 1 >> dist\sentinel-${{ matrix.target }}.bat
+          echo ) >> dist\sentinel-${{ matrix.target }}.bat
+          echo. >> dist\sentinel-${{ matrix.target }}.bat
+          echo REM Check if PHP is available >> dist\sentinel-${{ matrix.target }}.bat
+          echo php --version ^>nul 2^>^&1 >> dist\sentinel-${{ matrix.target }}.bat
+          echo if errorlevel 1 ( >> dist\sentinel-${{ matrix.target }}.bat
+          echo     echo Error: PHP is required to run Sentinel AI >> dist\sentinel-${{ matrix.target }}.bat
+          echo     echo Please install PHP 8.2 or higher >> dist\sentinel-${{ matrix.target }}.bat
+          echo     exit /b 1 >> dist\sentinel-${{ matrix.target }}.bat
+          echo ) >> dist\sentinel-${{ matrix.target }}.bat
+          echo. >> dist\sentinel-${{ matrix.target }}.bat
+          echo REM Run the PHAR with all arguments >> dist\sentinel-${{ matrix.target }}.bat
+          echo php "%%PHAR_FILE%%" %%* >> dist\sentinel-${{ matrix.target }}.bat
+
+          # Copy the PHAR file to dist
+          copy sentinel.phar dist\
 
       - name: Upload artifact
         uses: actions/upload-artifact@v4

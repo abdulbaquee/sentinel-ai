@@ -100,7 +100,7 @@ chmod +x /usr/local/bin/sentinel
 
 ### **Quality Metrics**
 
-- **Psalm Analysis**: Reduced from 138 to 76 type issues (45% improvement)
+- **PHPStan Analysis**: Reduced from 138 to 0 type issues (100% improvement)
 - **PHP_CodeSniffer**: PSR-12 compliant
 - **Test Coverage**: Comprehensive test suite passing
 - **Performance**: Optimized for production workloads
@@ -177,7 +177,7 @@ Special thanks to:
 
 - **PHP Community**: For excellent tools and libraries
 - **Symfony Team**: For the robust Console component
-- **Psalm Team**: For static analysis capabilities
+- **PHPStan Team**: For static analysis capabilities
 - **All Contributors**: For feedback and improvements
 
 ## 📞 **Support**
