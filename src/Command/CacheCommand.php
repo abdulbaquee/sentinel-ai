@@ -23,7 +23,7 @@ class CacheCommand extends BaseCommand
                 'clear-tool',
                 null,
                 InputOption::VALUE_REQUIRED,
-                'Clear cache for specific tool (phpcs, psalm, phpmetrics, phpcpd)'
+                'Clear cache for specific tool (phpcs, phpmetrics, phpcpd)'
             )
             ->addOption('stats', 's', InputOption::VALUE_NONE, 'Show cache statistics')
             ->addOption('status', null, InputOption::VALUE_NONE, 'Show cache status')
@@ -53,7 +53,7 @@ class CacheCommand extends BaseCommand
         // Handle clear specific tool cache
         $clearTool = $input->getOption('clear-tool');
         if ($clearTool !== null) {
-            $validTools = ['phpcs', 'psalm', 'phpmetrics', 'phpcpd'];
+            $validTools = ['phpcs', 'phpmetrics', 'phpcpd'];
             if (!in_array($clearTool, $validTools)) {
                 $io->error("Invalid tool. Valid tools are: " . implode(', ', $validTools));
                 return self::FAILURE;
@@ -111,7 +111,7 @@ class CacheCommand extends BaseCommand
     {
         $io->section("Cache Status for: {$path}");
 
-        $tools = ['phpcs', 'psalm', 'phpmetrics', 'phpcpd'];
+        $tools = ['phpcs', 'phpmetrics', 'phpcpd'];
         $statusRows = [];
 
         foreach ($tools as $tool) {

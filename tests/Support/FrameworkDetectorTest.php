@@ -62,7 +62,7 @@ class FrameworkDetectorTest extends TestCase
         // Create CakePHP-like structure
         mkdir($this->tempDir . '/bin', 0755, true);
         mkdir($this->tempDir . '/config/Migrations', 0755, true);
-        file_put_contents($this->tempDir . '/bin/cake.php', '<?php echo "CakePHP";');
+        file_put_contents($this->tempDir . '/bin/cake', '#!/usr/bin/env php');
         file_put_contents($this->tempDir . '/composer.json', '{"name": "cakephp/app"}');
 
         $result = $this->detector->detect($this->tempDir);

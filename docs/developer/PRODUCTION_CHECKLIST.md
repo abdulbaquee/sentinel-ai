@@ -43,7 +43,7 @@ This checklist ensures that Sentinel AI is properly configured and ready for pro
 
 ### Tool Integration
 - [ ] PHP_CodeSniffer integration working
-- [ ] Psalm static analysis working
+- [ ] PHPStan static analysis working
 - [ ] PhpMetrics complexity analysis working
 - [ ] PHPCpd duplicate detection working
 - [ ] Custom duplicate detection working
@@ -152,7 +152,7 @@ This checklist ensures that Sentinel AI is properly configured and ready for pro
 
 ### Code Quality
 - [ ] PHP_CodeSniffer passes (`./vendor/bin/phpcs src/ --standard=PSR12`)
-- [ ] Psalm static analysis issues addressed
+- [ ] PHPStan static analysis issues addressed
 - [ ] No critical security vulnerabilities
 - [ ] Code complexity within acceptable limits
 - [ ] Documentation quality acceptable

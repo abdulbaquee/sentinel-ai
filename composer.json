@@ -20,7 +20,7 @@
   },
   "require-dev": {
     "clue/phar-composer": "^1.4",
-    "humbug/box": "^4.5",
+    "humbug/box": "^4.6",
     "phpunit/phpunit": "^9.5|^10.0"
   },
   "autoload": {
@@ -39,7 +39,9 @@
     }
   },
   "scripts": {
-    "build:phar": "php -d phar.readonly=0 vendor/bin/box compile",
+    "build:phar": "php -d phar.readonly=0 -d error_reporting=\"E_ALL & ~E_DEPRECATED\" vendor/bin/box compile",
+    "build:phar:clean": "./scripts/build-phar-clean.sh",
+    "build:phar:env": "./scripts/build-phar-env.sh",
     "build:local": "./scripts/build-binaries.sh",
     "build": "vendor/bin/box compile",
     "test": "phpunit --configuration=config/phpunit.xml",

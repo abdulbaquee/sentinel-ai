@@ -14,7 +14,7 @@ sentinel-ai/
 ├── 📁 config/                     # Configuration files
 │   ├── phpcs.xml                  # PHP_CodeSniffer configuration
 │   ├── phpunit.xml                # PHPUnit configuration
-│   └── psalm.xml                  # Psalm configuration
+
 ├── 📁 docs/                       # Documentation
 │   ├── README.md                  # Documentation index
 │   ├── 📁 user-guides/            # User-facing documentation

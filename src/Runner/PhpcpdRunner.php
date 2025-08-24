@@ -31,7 +31,7 @@ class PhpcpdRunner
     public function runWithFileList(array $filePaths, int $minLines = 5): array
     {
         // Filter to ensure only PHP files are included
-        $phpFiles = array_filter($filePaths, function($path) {
+        $phpFiles = array_filter($filePaths, function ($path) {
             return is_file($path) && pathinfo($path, PATHINFO_EXTENSION) === 'php';
         });
 

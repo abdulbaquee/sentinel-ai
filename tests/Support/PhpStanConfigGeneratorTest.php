@@ -11,12 +11,38 @@ class PhpStanConfigGeneratorTest extends TestCase
 {
     private PhpStanConfigGenerator $generator;
     private string $tempDir;
+    private string $testProjectDir;
 
     protected function setUp(): void
     {
         $this->generator = new PhpStanConfigGenerator();
         $this->tempDir = sys_get_temp_dir() . '/sentinel-config-test-' . uniqid();
         mkdir($this->tempDir, 0755, true);
+        
+        // Create test project directory with required bootstrap files
+        $this->testProjectDir = $this->tempDir . '/test-project';
+        mkdir($this->testProjectDir, 0755, true);
+        
+        // Create Laravel bootstrap file
+        mkdir($this->testProjectDir . '/bootstrap', 0755, true);
+        file_put_contents($this->testProjectDir . '/bootstrap/app.php', '<?php return new App\Application;');
+        
+        // Create Symfony bootstrap file
+        mkdir($this->testProjectDir . '/public', 0755, true);
+        file_put_contents($this->testProjectDir . '/public/index.php', '<?php echo "Symfony";');
+        
+        // Create CodeIgniter bootstrap file
+        file_put_contents($this->testProjectDir . '/public/index.php', '<?php echo "CodeIgniter";');
+        
+        // Create CakePHP bootstrap file
+        mkdir($this->testProjectDir . '/webroot', 0755, true);
+        file_put_contents($this->testProjectDir . '/webroot/index.php', '<?php echo "CakePHP";');
+        
+        // Create Laminas bootstrap file (reuse public/index.php)
+        
+        // Create Yii bootstrap file
+        mkdir($this->testProjectDir . '/web', 0755, true);
+        file_put_contents($this->testProjectDir . '/web/index.php', '<?php echo "Yii";');
     }
 
     protected function tearDown(): void
@@ -26,88 +52,88 @@ class PhpStanConfigGeneratorTest extends TestCase
 
     public function testGenerateLaravelConfig(): void
     {
-        $configPath = $this->generator->generate('laravel', $this->tempDir);
+        $result = $this->generator->generate('laravel', $this->tempDir, $this->testProjectDir);
         
-        $this->assertNotNull($configPath);
-        $this->assertFileExists($configPath);
+        $this->assertNotNull($result['configPath']);
+        $this->assertFileExists($result['configPath']);
         
-        $content = file_get_contents($configPath);
+        $content = file_get_contents($result['configPath']);
         $this->assertStringContainsString('larastan/larastan/extension.neon', $content);
         $this->assertStringContainsString('tmpDir:', $content);
     }
 
     public function testGenerateSymfonyConfig(): void
     {
-        $configPath = $this->generator->generate('symfony', $this->tempDir);
+        $result = $this->generator->generate('symfony', $this->tempDir, $this->testProjectDir);
         
-        $this->assertNotNull($configPath);
-        $this->assertFileExists($configPath);
+        $this->assertNotNull($result['configPath']);
+        $this->assertFileExists($result['configPath']);
         
-        $content = file_get_contents($configPath);
+        $content = file_get_contents($result['configPath']);
         $this->assertStringContainsString('phpstan/phpstan-symfony/extension.neon', $content);
         $this->assertStringContainsString('tmpDir:', $content);
     }
 
     public function testGenerateCodeIgniterConfig(): void
     {
-        $configPath = $this->generator->generate('codeigniter', $this->tempDir);
+        $result = $this->generator->generate('codeigniter', $this->tempDir, $this->testProjectDir);
         
-        $this->assertNotNull($configPath);
-        $this->assertFileExists($configPath);
+        $this->assertNotNull($result['configPath']);
+        $this->assertFileExists($result['configPath']);
         
-        $content = file_get_contents($configPath);
+        $content = file_get_contents($result['configPath']);
         $this->assertStringContainsString('codeigniter/phpstan-codeigniter/extension.neon', $content);
         $this->assertStringContainsString('tmpDir:', $content);
     }
 
     public function testGenerateCakePHPConfig(): void
     {
-        $configPath = $this->generator->generate('cakephp', $this->tempDir);
+        $result = $this->generator->generate('cakephp', $this->tempDir, $this->testProjectDir);
         
-        $this->assertNotNull($configPath);
-        $this->assertFileExists($configPath);
+        $this->assertNotNull($result['configPath']);
+        $this->assertFileExists($result['configPath']);
         
-        $content = file_get_contents($configPath);
+        $content = file_get_contents($result['configPath']);
         $this->assertStringContainsString('phungduckien/phpstan-cakephp/extension.neon', $content);
         $this->assertStringContainsString('tmpDir:', $content);
     }
 
     public function testGenerateLaminasConfig(): void
     {
-        $configPath = $this->generator->generate('laminas', $this->tempDir);
+        $result = $this->generator->generate('laminas', $this->tempDir, $this->testProjectDir);
         
-        $this->assertNotNull($configPath);
-        $this->assertFileExists($configPath);
+        $this->assertNotNull($result['configPath']);
+        $this->assertFileExists($result['configPath']);
         
-        $content = file_get_contents($configPath);
+        $content = file_get_contents($result['configPath']);
         $this->assertStringContainsString('slam/phpstan-laminas-framework/extension.neon', $content);
         $this->assertStringContainsString('tmpDir:', $content);
     }
 
     public function testGenerateYiiConfig(): void
     {
-        $configPath = $this->generator->generate('yii', $this->tempDir);
+        $result = $this->generator->generate('yii', $this->tempDir, $this->testProjectDir);
         
-        $this->assertNotNull($configPath);
-        $this->assertFileExists($configPath);
+        $this->assertNotNull($result['configPath']);
+        $this->assertFileExists($result['configPath']);
         
-        $content = file_get_contents($configPath);
+        $content = file_get_contents($result['configPath']);
         $this->assertStringContainsString('proget-hq/phpstan-yii2/extension.neon', $content);
         $this->assertStringContainsString('tmpDir:', $content);
     }
 
     public function testGenerateUnsupportedFramework(): void
     {
-        $configPath = $this->generator->generate('unsupported', $this->tempDir);
+        $result = $this->generator->generate('unsupported', $this->tempDir, $this->testProjectDir);
         
-        $this->assertNull($configPath);
+        $this->assertNull($result['configPath']);
     }
 
     public function testConfigFileHasCorrectStructure(): void
     {
-        $configPath = $this->generator->generate('laravel', $this->tempDir);
+        $result = $this->generator->generate('laravel', $this->tempDir, $this->testProjectDir);
         
-        $content = file_get_contents($configPath);
+        $content = file_get_contents($result['configPath']);
         
         // Should contain parameters section
         $this->assertStringContainsString('parameters:', $content);

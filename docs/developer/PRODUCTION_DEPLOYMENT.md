@@ -439,7 +439,7 @@ time sentinel analyze .
 tar -czf sentinel-cache-backup-$(date +%Y%m%d).tar.gz /var/cache/sentinel
 
 # Backup configuration files
-cp phpcs.xml psalm.xml /backup/
+cp phpcs.xml /backup/
 ```
 
 ### Recovery Procedures

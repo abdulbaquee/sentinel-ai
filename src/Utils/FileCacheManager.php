@@ -401,9 +401,7 @@ class FileCacheManager
     {
         $rulesFiles = [
             'config/phpcs.xml',
-            'config/psalm.xml',
             'config/phpcs.xml.dist',
-            'config/psalm.xml.dist',
             'config/phpunit.xml',
             'config/phpunit.xml.dist'
         ];

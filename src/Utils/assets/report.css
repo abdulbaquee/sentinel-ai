@@ -297,55 +297,55 @@ td:last-child {
 
 /* Responsive Design */
 @media (max-width: 768px) {
-    .container { 
-        padding: 1rem; 
+    .container {
+        padding: 1rem;
         max-width: 100%;
     }
-    
-    .header h1 { 
-        font-size: 2rem; 
+
+    .header h1 {
+        font-size: 2rem;
         flex-direction: column;
         gap: 0.5rem;
     }
-    
+
     .section-header {
         padding: 1rem;
         flex-direction: column;
         align-items: flex-start;
         gap: 0.5rem;
     }
-    
+
     .section-header h2 {
         font-size: 1.1rem;
     }
-    
+
     .status-badge {
         margin-left: 0;
         align-self: flex-end;
     }
-    
+
     .section-content.show {
         padding: 1rem;
     }
-    
+
     table {
         min-width: 400px;
         font-size: 0.8rem;
     }
-    
+
     th, td {
         padding: 0.5rem 0.75rem;
     }
-    
+
     .summary-grid {
         grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
         gap: 1rem;
     }
-    
+
     .summary-card {
         padding: 1rem;
     }
-    
+
     .summary-card .value {
         font-size: 2rem;
     }
@@ -356,22 +356,22 @@ td:last-child {
     .section-header {
         cursor: default;
     }
-    
+
     .section-content {
         max-height: none !important;
         padding: 1rem !important;
         overflow: visible !important;
     }
-    
+
     .search-box {
         display: none;
     }
-    
+
     .table-container {
         overflow: visible;
         border: none;
     }
-    
+
     table {
         min-width: auto;
     }

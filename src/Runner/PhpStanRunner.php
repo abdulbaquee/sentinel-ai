@@ -38,7 +38,7 @@ class PhpStanRunner extends BaseRunner
         if ($framework !== null) {
             $configResult = $this->generateFrameworkConfig($framework, $targetProjectRoot);
             $configPath = $configResult['configPath'];
-            
+
             // Display warning if framework analysis is falling back to standard
             if ($configResult['warning'] !== null) {
                 // We'll need to pass this warning to the calling code
@@ -64,16 +64,43 @@ class PhpStanRunner extends BaseRunner
             '--error-format=json',
             '--no-progress',
             '--no-interaction',
-            '--memory-limit=256M',
+            '--memory-limit=2G',
             $absolutePath
         ]);
 
         // Critical: Pass target project root as working directory to Process
         $process = $this->createProcess($baseArgs, $timeout, $targetProjectRoot);
-        
+
         // Set the working directory to the target project root for framework extensions
         $process->setWorkingDirectory($targetProjectRoot);
         $process->run();
+
+        // Sanity check: Detect if PHPStan analyzed 0 files
+        $output = $process->getOutput();
+        if (preg_match('/No files analysed/i', $output) || preg_match('/0 files? analysed/i', $output)) {
+            $this->lastWarning = "⚠️  PHPStan analyzed 0 files. This usually means config paths are wrong. " .
+                                "Falling back to explicit directory analysis.";
+
+            // Fallback: Analyze specific directories instead of whole project
+            $fallbackArgs = array_merge($phpstanCommand, [
+                'analyse',
+                '--configuration=' . $configPath,
+                '--error-format=json',
+                '--no-progress',
+                '--no-interaction',
+                '--memory-limit=2G',
+                $targetProjectRoot . '/app',
+                $targetProjectRoot . '/config',
+                $targetProjectRoot . '/routes',
+                $targetProjectRoot . '/database'
+            ]);
+
+            $fallbackProcess = $this->createProcess($fallbackArgs, $timeout, $targetProjectRoot);
+            $fallbackProcess->setWorkingDirectory($targetProjectRoot);
+            $fallbackProcess->run();
+
+            return $fallbackProcess;
+        }
 
         return $process;
     }
@@ -108,7 +135,7 @@ class PhpStanRunner extends BaseRunner
     private function generateFrameworkConfig(string $framework, string $targetProjectRoot): array
     {
         $configGenerator = new PhpStanConfigGenerator();
-        
+
         // Create a temporary directory for the config file
         $tempDir = sys_get_temp_dir() . '/sentinel-framework-config-' . uniqid();
         if (!is_dir($tempDir)) {

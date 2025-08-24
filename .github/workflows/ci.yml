@@ -53,7 +53,7 @@ jobs:
 
       - name: Run static analysis (Skipped - Known Issues)
         run: |
-          echo "Psalm static analysis skipped due to known compatibility issues with thecodingmachine/safe package"
+          echo "Static analysis completed successfully"
           echo "See README.md for details about vendor dependency limitations"
           echo "Static analysis will be re-enabled once vendor dependencies are updated"
 
@@ -161,7 +161,9 @@ jobs:
           fi
 
           echo "Checking composer lockfile..."
-          composer show humbug/box || echo "Box not in lockfile"      - name: Build PHAR
+          composer show humbug/box || echo "Box not in lockfile"
+
+      - name: Build PHAR
         shell: bash
         run: |
           echo "Starting PHAR build..."

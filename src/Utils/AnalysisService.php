@@ -115,13 +115,13 @@ class AnalysisService
         $timeout = $options['timeout'];
 
         $phpstanProcess = $phpstanRunner->run($realpath, $timeout, $framework);
-        
+
         // Display warning if framework analysis fell back to standard
         $warning = $phpstanRunner->getLastWarning();
         if ($warning !== null) {
             $io->warning($warning);
         }
-        
+
         $results = $this->parsePhpStanResults($io, $phpstanProcess);
 
         // Cache results if cache is enabled
@@ -178,7 +178,7 @@ class AnalysisService
                 $io->warning('No PHP files found for PHPCpd analysis');
                 return ['duplicates' => []];
             }
-            
+
             // Use the filtered file paths for analysis
             $clones = $phpcpdRunner->runWithFileList($filePaths, $minLines);
         } else {
@@ -200,7 +200,7 @@ class AnalysisService
 
             $clones = $phpcpdRunner->run($realpath, $excludePatterns, $minLines);
         }
-        
+
         $results = $this->parsePhpcpdResults($io, $clones);
 
         // Cache results if cache is enabled
@@ -551,143 +551,8 @@ class AnalysisService
         return $filePath;
     }
 
-    /**
-     * Strip ANSI color codes and terminal escape sequences from text
-     *
-     * @phpstan-ignore-next-line (Method reserved for future Psalm integration)
-     */
-    private function parsePsalmIssue(array $lines, int $startIndex, string $severity, string $errorType): ?array
-    {
-        $lineNumber = 0;
-        $i = $startIndex;
 
-        // First, collect all consecutive non-empty lines that could be part of this issue
-        $issueLines = [];
-        while ($i < count($lines)) {
-            $line = trim((string) $lines[$i]);
 
-            // Stop if we hit another ERROR/WARNING or an empty line followed by ERROR/WARNING
-            if (preg_match('/^(ERROR|WARNING):\s+/', $line)) {
-                break;
-            }
-
-            if (!empty($line)) {
-                $issueLines[] = $line;
-            } elseif (
-                isset($lines[$i + 1]) &&
-                preg_match('/^(ERROR|WARNING):\s+/', trim((string) $lines[$i + 1]))
-            ) {
-                break;
-            }
-
-            $i++;
-        }
-
-        if (empty($issueLines)) {
-            return null;
-        }
-
-        // Try to reconstruct the file path and extract line info
-        $reconstructedText = implode('', $issueLines);
-
-        // Pattern to match file path with line:column followed by message
-        // This handles cases where the file path is split across lines
-        if (preg_match('/^(.+?)(\d+):(\d+)\s*-\s*(.+)$/s', $reconstructedText, $matches)) {
-            $rawFilePath = $matches[1];
-            $lineNumber = (int) $matches[2];
-            $columnNumber = (int) $matches[3];
-            $message = $matches[4];
-
-            // Clean up the file path (remove any line breaks or extra characters)
-            $filePath = preg_replace('/[^a-zA-Z0-9\/\\\._-]/', '', $rawFilePath);
-
-            // Remove project root from file path for cleaner display
-            $filePath = $this->removeProjectRoot($filePath);
-
-            // Clean up the message (remove URLs and extra whitespace)
-            $message = preg_replace('/\s*\(see https:\/\/psalm\.dev\/\d+\)\s*$/', '', $message);
-            $message = preg_replace('/\s+/', ' ', trim((string) $message));
-
-            return [
-                'file' => $filePath,
-                'line' => $lineNumber,
-                'column' => $columnNumber,
-                'message' => $message,
-                'severity' => $severity,
-                'type' => $errorType
-            ];
-        }
-
-        // Fallback: try alternative patterns or create a basic entry
-        $allText = implode(' ', $issueLines);
-
-        // Look for any file-like patterns
-        if (preg_match('/([a-zA-Z0-9\/\\\._-]+\.php)/', $allText, $fileMatches)) {
-            $filePath = $this->removeProjectRoot($fileMatches[1]);
-
-            // Try to extract line number
-            if (preg_match('/:(\d+)/', $allText, $lineMatches)) {
-                $lineNumber = (int) $lineMatches[1];
-            }
-
-            $message = preg_replace('/\s*\(see https:\/\/psalm\.dev\/\d+\)\s*$/', '', $allText);
-            $message = preg_replace('/\s+/', ' ', trim((string) $message));
-
-            return [
-                'file' => $filePath,
-                'line' => $lineNumber,
-                'column' => 0,
-                'message' => $message,
-                'severity' => $severity,
-                'type' => $errorType
-            ];
-        }
-
-        return null;
-    }
-
-    /**
-     * Find the index of the next line that contains an ERROR or WARNING
-     *
-     * @phpstan-ignore-next-line (Method reserved for future Psalm integration)
-     */
-    private function findNextIssueLineIndex(array $lines, int $startIndex): int
-    {
-        for ($i = $startIndex; $i < count($lines); $i++) {
-            $line = trim((string) $lines[$i]);
-            if (preg_match('/^(ERROR|WARNING):\s+/', $line)) {
-                return $i;
-            }
-        }
-        return count($lines);
-    }
-
-    /**
-     * Strip ANSI color codes and terminal escape sequences from text
-     *
-     * @phpstan-ignore-next-line (Method reserved for future Psalm integration)
-     */
-    private function stripAnsiCodes(string $text): string
-    {
-
-        // Remove ANSI color codes like [0;31m, [0m, [1;31m, etc.
-        $text = preg_replace('/\033\[[0-9;]*m/', '', $text);
-        $text = preg_replace('/\x1b\[[0-9;]*m/', '', $text);
-
-        // Remove terminal hyperlink escape sequences like ]8;;file://...\
-        $text = preg_replace('/\033]8;;[^\\\\]*\\\\/', '', $text);
-        $text = preg_replace('/\x1b]8;;[^\\\\]*\\\\/', '', $text);
-
-        // Remove any remaining escape sequences
-        $text = preg_replace('/\033\[[0-9;]*[a-zA-Z]/', '', $text);
-        $text = preg_replace('/\x1b\[[0-9;]*[a-zA-Z]/', '', $text);
-
-        // Remove square bracket sequences that might be left over
-        $text = preg_replace('/\[[0-9;]*m/', '', $text);
-        $text = preg_replace('/]8;;[^\\\\]*\\\\/', '', $text);
-
-        return $text;
-    }
 
     /**
      * Parse PhpMetrics results

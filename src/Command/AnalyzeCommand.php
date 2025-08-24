@@ -73,7 +73,7 @@ class AnalyzeCommand extends BaseCommand
         $this->addCommonReportOptions();
     }
 
-    /** @psalm-suppress UnusedVariable */
+
     protected function execute(InputInterface $input, OutputInterface $output): int
     {
         $io = new SymfonyStyle($input, $output);
@@ -90,12 +90,12 @@ class AnalyzeCommand extends BaseCommand
         $io->comment('Searching for relevant PHP files to analyze...');
         $fileFinder = new FileFinder($realpath);
         $fileCount = $fileFinder->getPhpFileCount();
-        
+
         if ($fileCount === 0) {
             $io->error('No PHP files found to analyze in the specified path.');
             return Command::FAILURE;
         }
-        
+
         $io->text(sprintf('Found %d PHP files to analyze.', $fileCount));
 
         // Initialize cache manager
@@ -193,10 +193,22 @@ class AnalyzeCommand extends BaseCommand
                 $phpStanResults = ['issues' => 0, 'issueDetails' => []];
             } else {
                 $io->text('Cache invalid, running PHPStan analysis');
-                $phpStanResults = $analysisService->runPhpStanAnalysis($io, $realpath, $input, $cacheManager, $frameworkToUse);
+                $phpStanResults = $analysisService->runPhpStanAnalysis(
+                    $io,
+                    $realpath,
+                    $input,
+                    $cacheManager,
+                    $frameworkToUse
+                );
             }
         } else {
-            $phpStanResults = $analysisService->runPhpStanAnalysis($io, $realpath, $input, $cacheManager, $frameworkToUse);
+            $phpStanResults = $analysisService->runPhpStanAnalysis(
+                $io,
+                $realpath,
+                $input,
+                $cacheManager,
+                $frameworkToUse
+            );
         }
         // --- End of PHPStan Logic ---
 
@@ -248,10 +260,22 @@ class AnalyzeCommand extends BaseCommand
                 $phpcpdResults = ['duplicates' => []];
             } else {
                 $io->text('Cache invalid, running PHPCpd analysis');
-                $phpcpdResults = $analysisService->runPhpcpdAnalysis($io, $realpath, $input, $cacheManager, $fileFinder);
+                $phpcpdResults = $analysisService->runPhpcpdAnalysis(
+                    $io,
+                    $realpath,
+                    $input,
+                    $cacheManager,
+                    $fileFinder
+                );
             }
         } else {
-            $phpcpdResults = $analysisService->runPhpcpdAnalysis($io, $realpath, $input, $cacheManager, $fileFinder);
+            $phpcpdResults = $analysisService->runPhpcpdAnalysis(
+                $io,
+                $realpath,
+                $input,
+                $cacheManager,
+                $fileFinder
+            );
         }
         // --- End of PHPCpd Logic ---
 

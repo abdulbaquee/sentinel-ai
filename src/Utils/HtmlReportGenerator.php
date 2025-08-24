@@ -36,7 +36,6 @@ class HtmlReportGenerator
      */
     public function setPhpcsResults(array $results): void
     {
-        /** @psalm-suppress MixedPropertyTypeCoercion */
         $this->phpcsResults = $results;
     }
 
@@ -49,7 +48,6 @@ class HtmlReportGenerator
      */
     public function setPhpStanResults(array $results): void
     {
-        /** @psalm-suppress MixedPropertyTypeCoercion */
         $this->phpStanResults = $results;
     }
 
@@ -62,7 +60,6 @@ class HtmlReportGenerator
      */
     public function setPhpMetricsResults(array $results): void
     {
-        /** @psalm-suppress MixedPropertyTypeCoercion */
         $this->phpMetricsResults = $results;
     }
 
@@ -75,7 +72,6 @@ class HtmlReportGenerator
      */
     public function setPhpcpdResults(array $results): void
     {
-        /** @psalm-suppress MixedPropertyTypeCoercion */
         $this->phpcpdResults = $results;
     }
 

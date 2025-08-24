@@ -178,7 +178,7 @@ echo "✅ Code review passed!"
 | Tool | What It Finds | Example Issues |
 |------|---------------|----------------|
 | **PHP_CodeSniffer** | Code style violations | Missing spaces, wrong indentation |
-| **Psalm** | Potential bugs | Undefined variables, type mismatches |
+| **PHPStan** | Potential bugs | Undefined variables, type mismatches |
 | **PhpMetrics** | Code complexity | Functions too long, too many parameters |
 | **PHPCpd** | Duplicate code | Copy-pasted functions, repeated logic |
 
@@ -191,7 +191,7 @@ Analyzing: /path/to/your/project
 ----------------------------------------
 
 PHP_CodeSniffer Results: Found 5 errors and 12 warnings.
-Psalm Results: Found 23 issues.
+PHPStan Results: Found 0 issues.
 PhpMetrics Results: Average Complexity: 15.2
 PHPCpd Results: Found 8 duplicated blocks.
 

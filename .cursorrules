@@ -9,37 +9,39 @@
   sentinel-ai/
   ├── 📁 .github/          # GitHub workflows and templates
   ├── 📁 bin/              # Development binary (bin/sentinel)
-  ├── 📁 config/           # Configuration files (box.json, phpcs.xml, etc.)
+  ├── 📁 config/           # Configuration files (phpcs.xml, phpstan.neon, etc.)
   ├── 📁 docs/             # All documentation
   │   ├── 📁 user-guides/   # End-user documentation
   │   ├── 📁 developer/     # Developer documentation
   │   ├── 📁 releases/      # Release notes
+  │   ├── 📁 project/       # Project-specific documentation
   │   └── README.md         # Documentation index
   ├── 📁 scripts/          # Build and deployment scripts
   ├── 📁 src/              # Source code
   │   ├── 📁 Command/       # CLI commands
   │   ├── 📁 Report/        # Report generation
   │   ├── 📁 Runner/        # Analysis runners
+  │   ├── 📁 Support/       # Support classes (FrameworkDetector, etc.)
   │   ├── 📁 Utils/         # Utility classes
   │   └── Version.php       # Version information
   ├── 📁 tests/            # Test files
-  ├── 📁 dist/             # Build outputs (gitignored)
-  ├── 📁 .sentinel/        # Cache and reports (gitignored)
+  ├── 📁 vendor/           # Dependencies
   ├── 📄 README.md         # Main project README
   ├── 📄 composer.json     # Dependencies
-  ├── 📄 install.sh        # Linux/macOS installer (ROOT)
-  ├── 📄 install.ps1       # Windows installer (ROOT)
-  └── 📄 uninstall.sh      # Uninstaller (ROOT)
+  ├── 📄 composer.lock     # Lock file
+  ├── 📄 box.json          # PHAR build configuration (ROOT)
+  ├── 📄 LICENSE           # License file
+  └── 📄 .gitignore        # Git ignore rules
   ```
 
 ### **File Naming Conventions**
 
-- **PHP Classes**: PascalCase (e.g., `AnalyzeCommand.php`, `PsalmRunner.php`)
+- **PHP Classes**: PascalCase (e.g., `AnalyzeCommand.php`, `PhpStanRunner.php`)
 - **PHP Files**: PascalCase for classes, camelCase for utilities
 - **Directories**: lowercase with hyphens (e.g., `user-guides/`, `release-notes/`)
 - **Scripts**: lowercase with hyphens (e.g., `build-binaries.sh`, `create-release.sh`)
-- **Configuration**: lowercase with dots (e.g., `box.json`, `phpcs.xml`)
-- **Documentation**: UPPERCASE with underscores (e.g., `USER_GUIDE.md`, `FILE_USAGE_GUIDE.md`)
+- **Configuration**: lowercase with dots (e.g., `phpcs.xml`, `phpstan.neon`)
+- **Documentation**: UPPERCASE with underscores (e.g., `USER_GUIDE.md`, `GLOBAL_INSTALLATION.md`)
 
 ## 🐘 **PHP Coding Standards**
 
@@ -138,10 +140,17 @@ class ExampleCommand extends Command
 
 ### **Documentation Structure**
 
-- **User Guides**: Place in `docs/user-guides/`
-- **Developer Docs**: Place in `docs/developer/`
-- **Release Notes**: Place in `docs/releases/`
-- **Technical Docs**: Place in `docs/` (legacy)
+- **User Guides**: Place in `docs/user-guides/` (e.g., `USER_GUIDE.md`, `GLOBAL_INSTALLATION.md`)
+- **Developer Docs**: Place in `docs/developer/` (e.g., `CONTRIBUTING.md`, `RELEASE_GUIDE.md`)
+- **Release Notes**: Place in `docs/releases/` (e.g., `release-notes-v1.0.5.md`)
+- **Project Docs**: Place in `docs/project/` (e.g., `PROJECT_STRUCTURE.md`)
+
+### **Documentation Consolidation**
+
+- **ALWAYS** consolidate similar documentation files
+- **ALWAYS** avoid redundant documentation
+- **ALWAYS** keep documentation focused and organized by audience
+- **ALWAYS** maintain a single source of truth for each topic
 
 ## 🧪 **Testing Standards**
 
@@ -183,10 +192,11 @@ class ExampleCommand extends Command
 
 ### **PHAR Building**
 
+- **ALWAYS** keep `box.json` in root directory (required for PHAR building)
 - **ALWAYS** use `humbug/box` for PHAR compilation
 - **ALWAYS** test PHAR files before distribution
 - **ALWAYS** update version numbers in `src/Version.php`
-- **ALWAYS** create native-like wrappers for distribution
+- **ALWAYS** suppress deprecation warnings during build when necessary
 
 ## 🚀 **Performance and Security**
 
@@ -225,7 +235,7 @@ class ExampleCommand extends Command
 ### **Static Analysis**
 
 - **ALWAYS** use PHP_CodeSniffer with PSR-12 standard
-- **ALWAYS** use Psalm for static analysis
+- **ALWAYS** use PHPStan for static analysis
 - **ALWAYS** use PhpMetrics for complexity analysis
 - **ALWAYS** use PHPCpd for duplicate detection
 
@@ -233,7 +243,7 @@ class ExampleCommand extends Command
 
 - **ALWAYS** run tests before committing
 - **ALWAYS** check code style with PHP_CodeSniffer
-- **ALWAYS** run static analysis with Psalm
+- **ALWAYS** run static analysis with PHPStan
 - **ALWAYS** ensure no critical issues
 
 ## 🌐 **Git and Version Control**
@@ -256,24 +266,19 @@ class ExampleCommand extends Command
 
 ### **Configuration Files**
 
-- **box.json**: Place in `config/box.json`
+- **box.json**: Place in root directory (required for PHAR building)
 - **phpcs.xml**: Place in `config/phpcs.xml`
+- **phpstan.neon**: Place in `config/phpstan.neon`
 - **phpunit.xml**: Place in `config/phpunit.xml`
-- **psalm.xml**: Place in `config/psalm.xml`
-
-### **Installation Scripts**
-
-- **install.sh**: Place in root directory
-- **install.ps1**: Place in root directory
-- **uninstall.sh**: Place in root directory
-- **ALWAYS** make installation scripts executable
+- **php-cs-fixer.php**: Place in `config/php-cs-fixer.php`
 
 ### **Documentation Files**
 
-- **README.md**: Main project documentation
-- **USER_GUIDE.md**: Complete user guide
-- **QUICK_REFERENCE.md**: Essential commands
-- **FILE_USAGE_GUIDE.md**: File usage guide
+- **README.md**: Main project documentation (comprehensive overview)
+- **USER_GUIDE.md**: Complete user guide (in `docs/user-guides/`)
+- **GLOBAL_INSTALLATION.md**: Installation guide (in `docs/user-guides/`)
+- **CONTRIBUTING.md**: Developer contribution guide (in `docs/developer/`)
+- **RELEASE_GUIDE.md**: Release process guide (in `docs/developer/`)
 
 ## 🎯 **Project-Specific Guidelines**
 
@@ -286,6 +291,7 @@ class ExampleCommand extends Command
 - **ALWAYS** provide HTML reports for analysis results
 - **ALWAYS** support custom rules and configurations
 - **ALWAYS** implement auto-fix functionality safely
+- **ALWAYS** support framework-aware analysis (Laravel, Symfony, etc.)
 
 ### **CLI Best Practices**
 
@@ -294,6 +300,13 @@ class ExampleCommand extends Command
 - **ALWAYS** provide help text for all commands
 - **ALWAYS** implement proper exit codes
 - **ALWAYS** support verbose and quiet modes
+
+### **Framework Support**
+
+- **ALWAYS** maintain framework detection capabilities
+- **ALWAYS** support Laravel, Symfony, CodeIgniter, CakePHP, Laminas, Yii
+- **ALWAYS** generate appropriate PHPStan configurations for frameworks
+- **ALWAYS** provide framework-specific analysis optimizations
 
 ## 🔄 **Maintenance and Updates**
 
@@ -312,6 +325,13 @@ class ExampleCommand extends Command
 - **ALWAYS** test all distribution methods
 - **ALWAYS** update documentation for new features
 - **ALWAYS** create GitHub releases with proper tags
+
+### **Documentation Maintenance**
+
+- **ALWAYS** consolidate redundant documentation
+- **ALWAYS** keep documentation organized by audience
+- **ALWAYS** maintain single source of truth for each topic
+- **ALWAYS** update documentation when code changes
 
 ---
 
@@ -332,7 +352,7 @@ class ExampleCommand extends Command
 composer test
 composer test:coverage
 composer cs:check
-composer psalm
+composer phpstan
 
 # Building
 composer build:phar
@@ -346,8 +366,8 @@ composer build:phar
 - **Documentation**: `docs/`
 - **Configuration**: `config/`
 - **Scripts**: `scripts/`
-- **Build Outputs**: `dist/`
-- **Installation**: Root directory
+- **Build Outputs**: `dist/` (gitignored)
+- **PHAR Config**: `box.json` (root directory)
 
 ### **Key Principles**
 
@@ -358,6 +378,7 @@ composer build:phar
 5. **Optimize for Performance**: Implement caching and efficient algorithms
 6. **Ensure Security**: Validate input and handle errors properly
 7. **Support Users**: Provide clear error messages and helpful documentation
+8. **Consolidate Documentation**: Avoid redundancy and maintain organization
 
 ---
 

@@ -35,12 +35,12 @@ class FrameworkDetector
         if (is_file($projectPath . 'bin/cake') && is_dir($projectPath . 'config')) {
             return 'cakephp';
         }
-        
+
         // Laminas
         if (is_file($projectPath . 'public/index.php') && is_dir($projectPath . 'config/autoload')) {
-             if (strpos(file_get_contents($projectPath . 'composer.json'), 'laminas/laminas-mvc') !== false) {
+            if (strpos(file_get_contents($projectPath . 'composer.json'), 'laminas/laminas-mvc') !== false) {
                 return 'laminas';
-             }
+            }
         }
 
         // Yii 2
