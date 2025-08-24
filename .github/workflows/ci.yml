@@ -190,6 +190,18 @@ jobs:
 
             echo "✅ Using vendor/bin/box.bat for Windows..."
 
+            # Debug: Check Box binary and configuration
+            echo "Checking Box binary..."
+            ls -la vendor/bin/box.bat || echo "box.bat not found"
+            echo "Box binary contents (first few lines):"
+            head -5 vendor/bin/box.bat || echo "Cannot read box.bat"
+            
+            echo "Checking configuration files..."
+            echo "Standard box.json:"
+            cat box.json
+            echo "Windows box-windows.json:"
+            cat box-windows.json
+
             # Create Windows-specific box config without Unix settings
             cat > box-windows.json << 'EOF'
           {
@@ -217,18 +229,42 @@ jobs:
 
             # Build with Windows-specific config
             echo "Building PHAR with Windows-specific config..."
-            if ! php -d phar.readonly=0 vendor/bin/box.bat compile --config=box-windows.json --allow-composer-check-failure; then
+            echo "Box version:"
+            vendor/bin/box.bat --version || echo "Failed to get Box version"
+            
+            # Try global Box if vendor Box fails
+            if ! vendor/bin/box.bat --version; then
+              echo "Vendor Box not working, trying global Box..."
+              composer global require humbug/box
+              echo "$APPDATA/Composer/vendor/bin" >> $GITHUB_PATH
+              box --version || echo "Global Box also failed"
+            fi
+            
+            echo "Testing Box with verbose output..."
+            if ! php -d phar.readonly=0 vendor/bin/box.bat compile --config=box-windows.json --allow-composer-check-failure --verbose; then
               echo "❌ Windows Box compile failed with custom config"
-              echo "Trying with standard box.json config..."
-              if ! php -d phar.readonly=0 vendor/bin/box.bat compile --config=box.json --allow-composer-check-failure; then
+              echo "Error details above. Trying with standard box.json config..."
+              if ! php -d phar.readonly=0 vendor/bin/box.bat compile --config=box.json --allow-composer-check-failure --verbose; then
                 echo "❌ Windows Box compile failed with standard config"
-                echo "Trying with no requirements check..."
-                php -d phar.readonly=0 vendor/bin/box.bat compile --config=box.json --allow-composer-check-failure --no-config
+                echo "Error details above. Trying with no requirements check..."
+                php -d phar.readonly=0 vendor/bin/box.bat compile --config=box.json --allow-composer-check-failure --no-config --verbose
               fi
             fi
             
             echo "Checking if PHAR was created..."
             ls -la *.phar || echo "No PHAR files found"
+            echo "Current directory contents after build:"
+            ls -la
+            
+            # Test basic PHAR creation
+            echo "Testing basic PHAR creation..."
+            echo "<?php echo 'Test PHAR'; ?>" > test.php
+            if php -d phar.readonly=0 -r "Phar::mapPhar('test.phar'); file_put_contents('phar://test.phar/test.php', '<?php echo \"Test PHAR\"; ?>');" 2>/dev/null; then
+              echo "✅ Basic PHAR creation works"
+              ls -la test.phar || echo "Test PHAR not created"
+            else
+              echo "❌ Basic PHAR creation failed"
+            fi
 
           else
             echo "=== Unix/Linux/macOS PHAR Build ==="
