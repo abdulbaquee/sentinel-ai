@@ -293,15 +293,22 @@ jobs:
           php sentinel.phar --version
 
       - name: Remove dev dependencies after build
-        run: composer install --prefer-dist --no-progress --no-dev --optimize-autoloader
+        shell: bash
+        run: |
+          if [ "$RUNNER_OS" = "Windows" ]; then
+            composer install --prefer-dist --no-progress --no-dev --optimize-autoloader --ignore-platform-req=ext-intl
+          else
+            composer install --prefer-dist --no-progress --no-dev --optimize-autoloader
+          fi
 
-      - name: Create native-like wrapper
+      - name: Create native-like wrapper (Unix/Linux/macOS)
+        if: runner.os != 'Windows'
+        shell: bash
         run: |
           mkdir -p dist
 
           # Create wrapper script for Unix-like systems
-          if [ "$RUNNER_OS" != "Windows" ]; then
-            cat > dist/sentinel-${{ matrix.target }} << 'EOF'
+          cat > dist/sentinel-${{ matrix.target }} << 'EOF'
           #!/bin/bash
           # Sentinel AI Native-like Wrapper
 
@@ -331,37 +338,43 @@ jobs:
           # Run the PHAR with all arguments
           exec php "$PHAR_FILE" "$@"
           EOF
-            chmod +x dist/sentinel-${{ matrix.target }}
-          else
-            # Create batch file for Windows
-            cat > dist/sentinel-${{ matrix.target }}.bat << 'EOF'
-          @echo off
-          REM Sentinel AI Native-like Wrapper for Windows
-
-          set SCRIPT_DIR=%~dp0
-          set PHAR_FILE=%SCRIPT_DIR%sentinel.phar
-
-          REM Check if PHAR exists
-          if not exist "%PHAR_FILE%" (
-              echo Error: Sentinel AI PHAR not found at %PHAR_FILE%
-              exit /b 1
-          )
-
-          REM Check if PHP is available
-          php --version >nul 2>&1
-          if errorlevel 1 (
-              echo Error: PHP is required to run Sentinel AI
-              echo Please install PHP 8.2 or higher
-              exit /b 1
-          )
-
-          REM Run the PHAR with all arguments
-          php "%PHAR_FILE%" %*
-          EOF
-          fi
+          chmod +x dist/sentinel-${{ matrix.target }}
 
           # Copy the PHAR file to dist
           cp sentinel.phar dist/
+
+      - name: Create native-like wrapper (Windows)
+        if: runner.os == 'Windows'
+        shell: cmd
+        run: |
+          mkdir dist
+
+          # Create batch file for Windows
+          echo @echo off > dist\sentinel-${{ matrix.target }}.bat
+          echo REM Sentinel AI Native-like Wrapper for Windows >> dist\sentinel-${{ matrix.target }}.bat
+          echo. >> dist\sentinel-${{ matrix.target }}.bat
+          echo set SCRIPT_DIR=%%~dp0 >> dist\sentinel-${{ matrix.target }}.bat
+          echo set PHAR_FILE=%%SCRIPT_DIR%%sentinel.phar >> dist\sentinel-${{ matrix.target }}.bat
+          echo. >> dist\sentinel-${{ matrix.target }}.bat
+          echo REM Check if PHAR exists >> dist\sentinel-${{ matrix.target }}.bat
+          echo if not exist "%%PHAR_FILE%%" ( >> dist\sentinel-${{ matrix.target }}.bat
+          echo     echo Error: Sentinel AI PHAR not found at %%PHAR_FILE%% >> dist\sentinel-${{ matrix.target }}.bat
+          echo     exit /b 1 >> dist\sentinel-${{ matrix.target }}.bat
+          echo ) >> dist\sentinel-${{ matrix.target }}.bat
+          echo. >> dist\sentinel-${{ matrix.target }}.bat
+          echo REM Check if PHP is available >> dist\sentinel-${{ matrix.target }}.bat
+          echo php --version ^>nul 2^>^&1 >> dist\sentinel-${{ matrix.target }}.bat
+          echo if errorlevel 1 ( >> dist\sentinel-${{ matrix.target }}.bat
+          echo     echo Error: PHP is required to run Sentinel AI >> dist\sentinel-${{ matrix.target }}.bat
+          echo     echo Please install PHP 8.2 or higher >> dist\sentinel-${{ matrix.target }}.bat
+          echo     exit /b 1 >> dist\sentinel-${{ matrix.target }}.bat
+          echo ) >> dist\sentinel-${{ matrix.target }}.bat
+          echo. >> dist\sentinel-${{ matrix.target }}.bat
+          echo REM Run the PHAR with all arguments >> dist\sentinel-${{ matrix.target }}.bat
+          echo php "%%PHAR_FILE%%" %%* >> dist\sentinel-${{ matrix.target }}.bat
+
+          # Copy the PHAR file to dist
+          copy sentinel.phar dist\
 
       - name: Upload artifact
         uses: actions/upload-artifact@v4
