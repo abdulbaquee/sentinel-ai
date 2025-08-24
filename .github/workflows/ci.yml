@@ -138,15 +138,15 @@ jobs:
         run: |
           echo "Checking for Box..."
           if [ "$RUNNER_OS" = "Windows" ]; then
-            echo "Windows: Checking for box.bat..."
-            if [ ! -f "vendor/bin/box.bat" ]; then
-              echo "❌ box.bat not found in vendor/bin/"
+            echo "Windows: Checking for box..."
+            if [ ! -f "vendor/bin/box" ]; then
+              echo "❌ box not found in vendor/bin/"
               echo "Attempting to install Box globally..."
               composer global require humbug/box
               echo "$APPDATA/Composer/vendor/bin" >> $GITHUB_PATH
             else
-              echo "✅ box.bat found in vendor/bin/"
-              vendor/bin/box.bat --version
+              echo "✅ box found in vendor/bin/"
+              vendor/bin/box --version
             fi
           else
             echo "Unix/Linux/macOS: Checking for box..."
@@ -180,27 +180,25 @@ jobs:
           if [ "$RUNNER_OS" = "Windows" ]; then
             echo "=== Windows PHAR Build ==="
 
-            # Check for box.bat existence
-            if [ ! -f "vendor/bin/box.bat" ]; then
-              echo "❌ vendor/bin/box.bat not found!"
+            # Check for box existence
+            if [ ! -f "vendor/bin/box" ]; then
+              echo "❌ vendor/bin/box not found!"
               echo "Available files in vendor/bin/:"
               ls -la vendor/bin/ || echo "vendor/bin/ not found"
               exit 1
             fi
 
-            echo "✅ Using vendor/bin/box.bat for Windows..."
+            echo "✅ Using vendor/bin/box for Windows..."
 
             # Debug: Check Box binary and configuration
             echo "Checking Box binary..."
-            ls -la vendor/bin/box.bat || echo "box.bat not found"
-            echo "Box binary contents (first few lines):"
-            head -5 vendor/bin/box.bat || echo "Cannot read box.bat"
+            ls -la vendor/bin/box || echo "box not found"
+            echo "Box version:"
+            vendor/bin/box --version || echo "Failed to get Box version"
             
             echo "Checking configuration files..."
             echo "Standard box.json:"
             cat box.json
-            echo "Windows box-windows.json:"
-            cat box-windows.json
 
             # Create Windows-specific box config without Unix settings
             cat > box-windows.json << 'EOF'
@@ -229,25 +227,14 @@ jobs:
 
             # Build with Windows-specific config
             echo "Building PHAR with Windows-specific config..."
-            echo "Box version:"
-            vendor/bin/box.bat --version || echo "Failed to get Box version"
-            
-            # Try global Box if vendor Box fails
-            if ! vendor/bin/box.bat --version; then
-              echo "Vendor Box not working, trying global Box..."
-              composer global require humbug/box
-              echo "$APPDATA/Composer/vendor/bin" >> $GITHUB_PATH
-              box --version || echo "Global Box also failed"
-            fi
-            
             echo "Testing Box with verbose output..."
-            if ! php -d phar.readonly=0 vendor/bin/box.bat compile --config=box-windows.json --allow-composer-check-failure --verbose; then
+            if ! php -d phar.readonly=0 vendor/bin/box compile --config=box-windows.json --allow-composer-check-failure --verbose; then
               echo "❌ Windows Box compile failed with custom config"
               echo "Error details above. Trying with standard box.json config..."
-              if ! php -d phar.readonly=0 vendor/bin/box.bat compile --config=box.json --allow-composer-check-failure --verbose; then
+              if ! php -d phar.readonly=0 vendor/bin/box compile --config=box.json --allow-composer-check-failure --verbose; then
                 echo "❌ Windows Box compile failed with standard config"
                 echo "Error details above. Trying with no requirements check..."
-                php -d phar.readonly=0 vendor/bin/box.bat compile --config=box.json --allow-composer-check-failure --no-config --verbose
+                php -d phar.readonly=0 vendor/bin/box compile --config=box.json --allow-composer-check-failure --no-config --verbose
               fi
             fi
             
