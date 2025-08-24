@@ -88,7 +88,10 @@ class AnalyzeCommand extends BaseCommand
 
         // Initialize FileFinder for intelligent file selection
         $io->comment('Searching for relevant PHP files to analyze...');
-        $fileFinder = new FileFinder($realpath);
+        
+        // Handle single file vs directory
+        $analysisPath = is_file($realpath) ? dirname($realpath) : $realpath;
+        $fileFinder = new FileFinder($analysisPath);
         $fileCount = $fileFinder->getPhpFileCount();
 
         if ($fileCount === 0) {
@@ -106,7 +109,7 @@ class AnalyzeCommand extends BaseCommand
 
         if ($useCache) {
             $io->comment('Incremental analysis cache enabled');
-            $changedFiles = $cacheManager->getChangedFiles($realpath);
+            $changedFiles = $cacheManager->getChangedFiles($analysisPath);
             if (!empty($changedFiles)) {
                 $io->text('Changed files detected: ' . count($changedFiles));
             } else {
@@ -133,7 +136,7 @@ class AnalyzeCommand extends BaseCommand
 
         // Check cache first
         if ($useCache) {
-            $cachedResults = $cacheManager->getCachedResults('phpcs', $realpath);
+            $cachedResults = $cacheManager->getCachedResults('phpcs', $analysisPath);
             if ($cachedResults !== null) {
                 $io->text('Using cached PHP_CodeSniffer results');
                 /** @var array{errors: int, warnings: int, issues: array<mixed>} $phpcsResults */
@@ -179,7 +182,7 @@ class AnalyzeCommand extends BaseCommand
 
         // Check cache first
         if ($useCache) {
-            $cachedResults = $cacheManager->getCachedResults('phpstan', $realpath);
+            $cachedResults = $cacheManager->getCachedResults('phpstan', $analysisPath);
             if ($cachedResults !== null) {
                 $io->text('Using cached PHPStan results');
                 /** @var array{issues: int, issueDetails: array<mixed>} $phpStanResults */
@@ -217,7 +220,7 @@ class AnalyzeCommand extends BaseCommand
 
         // Check cache first
         if ($useCache) {
-            $cachedResults = $cacheManager->getCachedResults('phpmetrics', $realpath);
+            $cachedResults = $cacheManager->getCachedResults('phpmetrics', $analysisPath);
             if ($cachedResults !== null) {
                 $io->text('Using cached PhpMetrics results');
                 /** @var array{complexity: float, functions: int} $phpMetricsResults */
@@ -226,8 +229,7 @@ class AnalyzeCommand extends BaseCommand
                 // Display summary for cached results
                 $complexity = $phpMetricsResults['complexity'];
                 $functions = $phpMetricsResults['functions'];
-                $io->writeln(sprintf('PhpMetrics Results: Average Cyclomatic Complexity: %.2f', $complexity));
-                $io->writeln(sprintf('Total Functions Analyzed: %d', $functions));
+                $io->writeln(sprintf('PhpMetrics Results: Average complexity %.2f across %d functions.', $complexity, $functions));
             } elseif ($cacheOnly) {
                 $io->warning('No valid cache found for PhpMetrics, skipping analysis');
                 $phpMetricsResults = ['complexity' => 0.0, 'functions' => 0];
@@ -245,7 +247,7 @@ class AnalyzeCommand extends BaseCommand
 
         // Check cache first
         if ($useCache) {
-            $cachedResults = $cacheManager->getCachedResults('phpcpd', $realpath);
+            $cachedResults = $cacheManager->getCachedResults('phpcpd', $analysisPath);
             if ($cachedResults !== null) {
                 $io->text('Using cached PHPCpd results');
                 /** @var array{duplicates: array<mixed>} $phpcpdResults */
@@ -293,7 +295,7 @@ class AnalyzeCommand extends BaseCommand
 
             // Check cache first
             if ($useCache) {
-                $cachedResults = $cacheManager->getCachedResults('security', $realpath);
+                $cachedResults = $cacheManager->getCachedResults('security', $analysisPath);
                 if ($cachedResults !== null) {
                     $io->text('Using cached Security analysis results');
                     /** @var array{total_issues: int, vulnerabilities: array<mixed>, security_issues: array<mixed>, outdated_packages: array<mixed>} $securityResults */
