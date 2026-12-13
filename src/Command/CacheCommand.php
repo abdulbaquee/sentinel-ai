@@ -23,7 +23,7 @@ class CacheCommand extends BaseCommand
                 'clear-tool',
                 null,
                 InputOption::VALUE_REQUIRED,
-                'Clear cache for specific tool (phpcs, phpmetrics, phpcpd)'
+                'Clear cache for specific tool (phpcs, phpstan, phpmetrics, phpcpd)'
             )
             ->addOption('stats', 's', InputOption::VALUE_NONE, 'Show cache statistics')
             ->addOption('status', null, InputOption::VALUE_NONE, 'Show cache status')
@@ -53,7 +53,7 @@ class CacheCommand extends BaseCommand
         // Handle clear specific tool cache
         $clearTool = $input->getOption('clear-tool');
         if ($clearTool !== null) {
-            $validTools = ['phpcs', 'phpmetrics', 'phpcpd'];
+            $validTools = ['phpcs', 'phpstan', 'phpmetrics', 'phpcpd'];
             if (!in_array($clearTool, $validTools)) {
                 $io->error("Invalid tool. Valid tools are: " . implode(', ', $validTools));
                 return self::FAILURE;
@@ -111,12 +111,12 @@ class CacheCommand extends BaseCommand
     {
         $io->section("Cache Status for: {$path}");
 
-        $tools = ['phpcs', 'phpmetrics', 'phpcpd'];
+        $tools = ['phpcs', 'phpstan', 'phpmetrics', 'phpcpd'];
         $statusRows = [];
 
         foreach ($tools as $tool) {
-            $isValid = $cacheManager->isCacheValid($tool, $path);
-            $cachedResults = $cacheManager->getCachedResults($tool, $path);
+            $isValid = $cacheManager->isCacheValid($tool, $path, null);
+            $cachedResults = $cacheManager->getCachedResults($tool, $path, null);
 
             $status = $isValid ? '<info>Valid</info>' : '<error>Invalid/Expired</error>';
             $hasResults = $cachedResults !== null ? 'Yes' : 'No';

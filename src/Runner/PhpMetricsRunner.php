@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Sentinel\Runner;
 
 use Sentinel\Support\ToolExecutor;
+use Sentinel\Utils\ProcessBuilder;
 use Symfony\Component\Process\Process;
 
 class PhpMetricsRunner extends BaseRunner
@@ -28,23 +29,10 @@ class PhpMetricsRunner extends BaseRunner
         // Determine the target project root (where the code being analyzed is located)
         $targetProjectRoot = $this->findTargetProjectRoot($absolutePath);
 
-        // Get executable path using ToolExecutor
         $phpmetricsPath = $this->toolExecutor->getExecutablePath('phpmetrics');
-
-        // Always convert to absolute path since we're changing working directory
-        if (!is_file($phpmetricsPath)) {
-            $phpmetricsPath = realpath($this->projectRoot . '/' . $phpmetricsPath);
-        } else {
-            $phpmetricsPath = realpath($phpmetricsPath);
-        }
-
         $phpmetricsCommand = [PHP_BINARY, $phpmetricsPath];
 
-        // Create a temporary report directory on host filesystem
-        $reportDir = sys_get_temp_dir() . '/sentinel-phpmetrics-' . uniqid();
-        if (!is_dir($reportDir)) {
-            mkdir($reportDir, 0755, true);
-        }
+        $reportDir = $this->toolExecutor->getTempDir() . '/report';
 
         // Build robust command following ChatGPT's approach
         $baseArgs = array_merge($phpmetricsCommand, [
@@ -55,7 +43,7 @@ class PhpMetricsRunner extends BaseRunner
         // Critical: Pass target project root as working directory to Process
         // This ensures PhpMetrics can find dependencies and analyze correctly
         $process = $this->createProcess($baseArgs, $timeout, $targetProjectRoot);
-        $process->run();
+        ProcessBuilder::run($process);
 
         return $process;
     }

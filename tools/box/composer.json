@@ -1,0 +1,16 @@
+{
+  "name": "abdulbaquee/sentinel-build-toolchain",
+  "description": "Locked Sentinel PHAR build toolchain",
+  "type": "project",
+  "license": "MIT",
+  "require": {
+    "php": ">=8.2 <8.4",
+    "humbug/box": "~4.6.2"
+  },
+  "config": {
+    "sort-packages": true,
+    "platform": {
+      "php": "8.2.0"
+    }
+  }
+}

@@ -1,76 +1,17 @@
-# 🚀 Quick Release Guide - Fix Download URL Issue
+# Maintainer release procedure
 
-## ❌ **Problem**
-The URL `https://github.com/abdulbaquee/sentinel-ai/releases/latest/download/sentinel.phar` shows "not found" because there are no GitHub releases created yet.
+Approved future public product name: **WebGrapple Sentinel**. Keep the CLI command `sentinel`, distribution filename `sentinel.phar`, existing repository names and tagline “See your code. More clearly.” This checkpoint does not rename the repository or package.
 
-## ✅ **Solution**
+Run packaging with actual PHP CLI 8.2.x or 8.3.x, Composer, Git, Bash, and rsync. Keep end-user installation instructions in the [installation guide](../user-guides/GLOBAL_INSTALLATION.md).
 
-### Step 1: Merge the Feature Branch
-First, merge the production readiness changes:
+- Run `./scripts/build-phar-clean.sh --candidate` for development builds. The script prints a private temporary directory. Candidate artifacts are always placed in its `non-publishable` directory. The canonical build requires the three outer Composer audits and a nested executable-archive audit; it fails closed when advisory retrieval or nested inventory verification cannot be completed. The current PHPStan 1.12.34 artifact does not pass this gate.
+- After independent acceptance, identify the approved full commit. From a clean checkout of that commit, run `./scripts/create-release.sh APPROVED_FULL_COMMIT`. The builder exports the approved commit into a disposable source directory, installs the locked development dependencies for tests, and separately installs production dependencies for packaging. Box is installed from the independent `tools/box/composer.lock` and stays outside the runtime vendor directory.
+- Check the private test log, nested dependency audit evidence, and build record beside the staged assets. The record binds the commit, application and toolchain locks, test log, nested audit evidence, and all public artifact hashes. Never copy the record, test log, or nested audit evidence into the release.
+- Run `./scripts/verify-release.sh --candidate /path/to/non-publishable`. It verifies the exact asset set and validates the PHAR structure without executing the stub or reading PHP serialization metadata. Candidate integrity is not publication approval.
+- For publication handoff from the approved commit, run `./scripts/verify-release.sh --release /path/to/publishable /path/to/private-record APPROVED_FULL_COMMIT`. This performs a fresh nested audit of the exact staged PHAR bytes, then verifies the private build record, clean approved HEAD, locks, test evidence, recorded nested evidence, freshness and exact artifact digests. Digest-bound build evidence alone is not accepted as a substitute for the fresh audit.
+- Nested audit responses must preserve JSON object/array types. Null or object-shaped advisory lists are rejected. Optional Packagist fields may be null or omitted where the live contract permits; `cve` and `severity` accept null or omission, severity strings use the documented vocabulary, and the advisory identifier and affected-version range are still evaluated. Evidence timestamps must use absolute UTC `YYYY-MM-DDTHH:MM:SSZ`; relative, stale, future or invalid calendar values are rejected. Signatures must use approved SHA-256/SHA-512 digests of the exact algorithm-specific length with consistent strength classification. Build-record verification reuses the stored build timestamp.
+- Exercise the verified package in disposable projects. Publication is manual and requires explicit owner approval after independent re-verification. Use the official versioned release repository and its matching release assets.
 
-1. **Create Pull Request**: Go to https://github.com/abdulbaquee/sentinel-ai/pull/new/feat/production-readiness
-2. **Review**: Let GitHub Copilot review the changes
-3. **Merge**: Merge the PR to main branch
+The expected assets are `sentinel.phar`, `RELEASE-NOTES.md`, `LICENSE`, and `SHA256SUMS`. Vendor notices belong in the PHAR. Verify their completeness against the production dependency inventory before publication. The PHAR contains readable PHP source.
 
-### Step 2: Create GitHub Release
-After merging, create a proper release:
-
-#### Option A: Use the Release Script (Recommended)
-```bash
-# Switch to main branch
-git checkout main
-git pull origin main
-
-# Run the release script
-./scripts/create-release.sh
-```
-
-#### Option B: Manual Release
-1. **Build PHAR**: `composer build`
-2. **Create Tag**: `git tag -a v1.0.0 -m "Release v1.0.0 - Production Ready"`
-3. **Push Tag**: `git push origin v1.0.0`
-4. **Go to GitHub**: https://github.com/abdulbaquee/sentinel-ai/releases
-5. **Edit Release**: Click "Edit" on the v1.0.0 tag
-6. **Upload PHAR**: Attach `sentinel.phar` file
-7. **Mark Latest**: Check "Set as the latest release"
-8. **Publish**: Click "Update release"
-
-### Step 3: Verify Download URL
-After creating the release, test the URL:
-```bash
-curl -I https://github.com/abdulbaquee/sentinel-ai/releases/latest/download/sentinel.phar
-```
-
-## 🎯 **Expected Result**
-- ✅ Download URL will work
-- ✅ Installation scripts will work
-- ✅ Documentation will be accurate
-- ✅ Users can download and install Sentinel AI
-
-## 📋 **What the Release Script Does**
-- ✅ Checks if PHAR file exists (builds if needed)
-- ✅ Gets current version from PHAR
-- ✅ Validates git status
-- ✅ Creates comprehensive release notes
-- ✅ Creates and pushes git tag
-- ✅ Provides step-by-step instructions
-
-## 🔗 **After Release**
-These URLs will work:
-- **Latest**: `https://github.com/abdulbaquee/sentinel-ai/releases/latest/download/sentinel.phar`
-- **Specific**: `https://github.com/abdulbaquee/sentinel-ai/releases/download/v1.0.0/sentinel.phar`
-
-## 🚨 **Important Notes**
-- The PHAR file must be attached to the GitHub release
-- The release must be marked as "Latest release"
-- The release must be published (not draft)
-- File size: ~93MB (normal for PHAR with dependencies)
-
----
-
-**Next Steps**: 
-1. Merge the feature branch PR
-2. Run the release script
-3. Create the GitHub release
-4. Test the download URL
-5. Update any documentation that references the old URL
+A checksum establishes equality with the obtained manifest. A replaced artifact and a matching replaced manifest can pass that check. Archive integrity signatures prove archive integrity relative to the signature, not independent publisher authentication. A clean advisory audit does not prove complete security. Filesystem report checks are best-effort and are not race-free against an active attacker.

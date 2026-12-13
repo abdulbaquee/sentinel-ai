@@ -1,5 +1,7 @@
 # Sentinel AI v1.0.6 - Cross-Platform CI/CD Excellence
 
+> **Obsolete installation instructions.** This historical record is retained for traceability. Do not pipe installers or download binaries from `main`/`latest`. Use the approval-gated [v1.0.7 installation guide](../user-guides/GLOBAL_INSTALLATION.md) after publication.
+
 **Release Date:** August 24, 2025
 
 ## 🎉 Major Infrastructure Improvements

@@ -1,5 +1,7 @@
 # Sentinel AI v1.0.0 - Initial Production Release
 
+> **Obsolete installation instructions.** This historical record is retained for traceability. Do not pipe installers or download binaries from `main`/`latest`. Use the approval-gated [v1.0.7 installation guide](../user-guides/GLOBAL_INSTALLATION.md) after publication.
+
 ## 🎉 Initial Production Release
 
 This is the first production release of Sentinel AI, marking the debut of our intelligent AI-powered code review system for PHP projects.

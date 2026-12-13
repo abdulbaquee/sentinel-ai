@@ -1,5 +1,7 @@
 # Sentinel AI v1.0.1 - Production Improvements & CI/CD Integration
 
+> **Obsolete installation instructions.** This historical record is retained for traceability. Do not pipe installers or download binaries from `main`/`latest`. Use the approval-gated [v1.0.7 installation guide](../user-guides/GLOBAL_INSTALLATION.md) after publication.
+
 ## 🎉 Production Improvements Release
 
 This release enhances Sentinel AI with production-ready improvements, CI/CD integration, and better version management.

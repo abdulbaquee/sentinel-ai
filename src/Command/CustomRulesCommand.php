@@ -184,6 +184,7 @@ class CustomRulesCommand extends BaseCommand
         // Create rule array
         /** @var array{pattern: string, severity: string, message: string, file_types: array<string>} $rule */
         $rule = [
+            'type' => 'regex',
             'pattern' => $pattern,
             'severity' => $severity,
             'message' => $message,
@@ -235,34 +236,6 @@ class CustomRulesCommand extends BaseCommand
         if (empty($rules)) {
             $io->info('No rules to validate.');
             return Command::SUCCESS;
-        }
-
-        $io->section('Validating Custom Rules');
-
-        $validRules = 0;
-        $invalidRules = 0;
-        $errors = [];
-
-        foreach ($rules as $ruleName => $rule) {
-            if ($this->ruleManager->validatePattern($rule['pattern'])) {
-                $validRules++;
-                $io->text("✓ $ruleName: Valid");
-            } else {
-                $invalidRules++;
-                $io->text("✗ $ruleName: Invalid pattern");
-                $errors[] = "Rule '$ruleName' has invalid regex pattern: {$rule['pattern']}";
-            }
-        }
-
-        $io->newLine();
-        $io->writeln("Validation complete: {$validRules} valid, {$invalidRules} invalid");
-
-        if (!empty($errors)) {
-            $io->section('Validation Errors:');
-            foreach ($errors as $error) {
-                $io->text("• {$error}");
-            }
-            return Command::FAILURE;
         }
 
         $io->success('All rules are valid.');
@@ -369,20 +342,12 @@ class CustomRulesCommand extends BaseCommand
                 }
             }
 
-            if (!$this->ruleManager->validatePattern($rule['pattern'])) {
-                $io->text("Skipping rule '$actualRuleName': Invalid regex pattern");
+            $typedRule = $rule;
+            if (!$this->ruleManager->isValidRule($actualRuleName, $typedRule)) {
+                $io->error("Invalid rule schema: $actualRuleName");
                 $errorCount++;
                 continue;
             }
-
-            // Create typed rule array
-            $typedRule = [
-                'pattern' => $rule['pattern'],
-                'severity' => $rule['severity'],
-                'message' => $rule['message'],
-                'file_types' => isset($rule['file_types']) && is_array($rule['file_types']) ?
-                    $rule['file_types'] : ['php']
-            ];
 
             if ($this->ruleManager->saveRule($actualRuleName, $typedRule)) {
                 $importedCount++;

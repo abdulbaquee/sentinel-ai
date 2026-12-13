@@ -1,5 +1,7 @@
 # PHAR Build Deprecation Warning Fixes
 
+> Historical material. For v1.0.7, follow the [current maintainer procedure](RELEASE_GUIDE.md) and the [verified PHAR installation guide](../user-guides/GLOBAL_INSTALLATION.md). Commands below are archived and should not be used for the current release.
+
 ## 🔍 **Problem Overview**
 
 When building the Sentinel AI PHAR file with PHP 8.4, you may encounter numerous deprecation warnings from the `thecodingmachine/safe` package. These warnings are caused by PHP 8.4's stricter type system requirements for nullable parameters.

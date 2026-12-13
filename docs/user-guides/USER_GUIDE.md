@@ -1,498 +1,71 @@
-# 🛡️ Sentinel AI - Complete Developer's Guide
+# Use Sentinel in an existing PHP project
 
-**The easiest way to review your PHP code automatically!**
+After [verifying the release PHAR](GLOBAL_INSTALLATION.md), open a shell at the root of a trusted project. Replace `/path/to/tools/sentinel.phar` with the path to your verified PHAR. Choose a PHP file and source directory that exist in your application. Running the PHAR does not require Composer, Box, private repository access or administrator privileges. The analyzed project may or may not use Composer; framework-specific analysis may require that project's own installed dependencies.
 
-[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
-[![PHP Version](https://img.shields.io/badge/php-%3E%3D8.2-blue.svg)](https://php.net/)
-
-## 🚀 **Quick Start (5 minutes)**
-
-### **Step 1: Install Sentinel AI**
-```bash
-# One command installation (Linux/macOS)
-curl -sSL https://raw.githubusercontent.com/abdulbaquee/sentinel-ai/main/install.sh | bash
-
-# Windows (run PowerShell as Administrator)
-Invoke-Expression (Invoke-WebRequest -Uri "https://raw.githubusercontent.com/abdulbaquee/sentinel-ai/main/install.ps1" -UseBasicParsing).Content
+```sh
+php /path/to/tools/sentinel.phar analyze src/Example.php --no-cache
+php /path/to/tools/sentinel.phar analyze src --ignore='src/generated/*' --no-cache
 ```
 
-### **Step 2: Run Your First Analysis**
-```bash
-# Go to your PHP project
-cd /path/to/your/php/project
+The `--ignore` example excludes matching paths from the coding-standard check. Relative patterns are resolved from one documented root: the nearest directory containing `composer.json`; otherwise the current working directory when the target is inside it; otherwise the analyzed directory (or the single file's directory). PHPCS analysis, discovery, preview and writes use the same normalization. Literal leading dots in hidden directory names are preserved: `.generated/*` and `./.generated/*` both exclude a `.generated` directory in analysis and auto-fix. Analyzer scope still depends on the analyzer and its configuration. Console output identifies the tool and shows available findings with filenames, lines, and messages. Open the generated HTML file manually using the printed path. Use `--html-report=/path/to/report.html` to request a second copy and keep its companion `report.css` beside it. The compatibility option `--no-open` remains accepted. Report destinations that traverse symbolic links or hard-linked destination files are rejected. `--timeout` accepts whole seconds from 1 to 3600; invalid values fail before analysis or writes.
 
-# Analyze your code
-sentinel analyze
+| Tool | Result |
+| --- | --- |
+| PHPStan | PHP static-analysis findings |
+| PHP_CodeSniffer | Coding-standard diagnostics |
+| PhpMetrics | Code complexity and method counts where supported |
+| Duplicate detection | Heuristic matches for duplicated source |
+| Custom rules | Text matches from the project ruleset |
+| Architecture | Experimental heuristic analysis for directories |
+| Security | Unavailable in this release |
 
-# That's it! 🎉
+Use exit 0 to mean the requested analysis completed. A completed scan may contain findings. Exit 1 indicates that a tool or report failed or that analysis was incomplete. Symfony Console can also reject invalid command usage before analysis begins. With `--cache-only`, missing entries make the result incomplete. Optional custom rules, architecture, and security cannot be requested in cache-only mode. `--no-cache` disables Sentinel analyzer cache access. Analyzer-specific storage may still be used. Cache reuse is bypassed for custom PHPCS standards, PHPStan project configuration, framework-specific PHPStan runs, and PHPStan runs with an installed project vendor directory.
+
+## Preview and apply style fixes
+
+```sh
+php /path/to/tools/sentinel.phar autofix src --dry-run --risk-level=low --ignore='src/generated/*'
+php /path/to/tools/sentinel.phar autofix src --risk-level=low --ignore='src/generated/*'
+git diff
 ```
 
-## 📁 **Which Sentinel File to Use?**
+Auto-fix accepts a file or directory and uses bundled coding standards such as PSR12. Select one of `--risk-level=low|medium|high`, `--categories`, `--interactive`, or `--show-categories`. Categories include formatting, brackets_braces, naming, and structure. A selected sniff can apply several corrections across eligible files. `--dry-run` invokes PHPCS only. `--force` bypasses confirmations. Exit 0 covers a completed preview, successful selected fixes, no eligible changes, or a declined operation. Exit 1 includes failed discovery, partial fixes, output-limit failures and tool failure. Invalid selectors, standards or timeout values exit 2. If PHP_CodeSniffer exceeds its output limit after partial writes, Sentinel reports the changed files and returns a controlled failure instead of a fatal shutdown. Review the Git diff after applying fixes and run your project tests. After a failed write, inspect any partial changes before retrying.
 
-Sentinel AI provides multiple executable options depending on your needs:
+## Project configuration and trust
 
-### **🚀 For End Users (After Installation)**
-```bash
-# After running install.sh or install.ps1
-sentinel analyze /path/to/project/
-sentinel autofix /path/to/project/ --force
-```
-- **Best for**: Daily use, production environments
-- **Requires**: Global installation via install script
-- **Works from**: Any directory on your system
+For ordinary packaged analysis, keep your application's Composer dependencies as they are. Framework integrations may require a matching application framework version, bootstrap files, and project dependencies already installed. Laravel-specific analysis requires `laravel/framework` to be installed in the analyzed project and is limited to the Larastan 2.x range 9.52.20+, 10.48.28+ or 11.41.3+ below 12; otherwise Sentinel reports standard PHPStan fallback. Review any reported fallback or analyzer error. PHPStan configuration, framework bootstrap files, Composer autoloaders, and PHP_CodeSniffer standards and plugins can execute project-controlled PHP during analysis or a preview. Sentinel is not a sandbox. Avoid exposing sensitive credentials when analyzing untrusted projects and use appropriate isolation.
 
-### **📦 For Direct Use (No Installation)**
-```bash
-# Download and use directly
-./dist/sentinel analyze /path/to/project/
-./dist/sentinel autofix /path/to/project/ --force
-```
-- **Best for**: Quick testing, portable use
-- **Requires**: PHP installed on target system
-- **Works from**: The directory containing the binary
+## Custom rule example
 
-### **🔧 For Developers**
-```bash
-# Development version (requires dependencies)
-./bin/sentinel analyze src/
-./bin/sentinel autofix src/ --force
-```
-- **Best for**: Development, debugging, testing new features
-- **Requires**: PHP + Composer dependencies installed
-- **Works from**: Project root directory
+Create `.sentinel/custom-rules.json` at the project root.
 
-### **📋 File Comparison**
-
-| File | Size | Type | Use Case | Command |
-|------|------|------|----------|---------|
-| `sentinel` (global) | - | Global binary | **Daily use** | `sentinel analyze` |
-| `dist/sentinel` | 901 bytes | Shell wrapper | **Production** | `./dist/sentinel analyze` |
-| `bin/sentinel` | 925 bytes | Shell script | Development | `./bin/sentinel analyze` |
-| `dist/sentinel.phar` | 489KB | PHAR archive | Direct PHAR | `./dist/sentinel.phar analyze` |
-
-### **🎯 Quick Decision Guide**
-
-- **"I want to install it globally"** → Use `install.sh` → Then use `sentinel analyze`
-- **"I want to test it quickly"** → Use `./dist/sentinel analyze`
-- **"I'm developing the tool"** → Use `./bin/sentinel analyze`
-- **"I prefer direct PHAR access"** → Use `./dist/sentinel.phar analyze`
-
-**All versions provide identical functionality** - the difference is just in how they're packaged and distributed!
-
-## 📖 **What is Sentinel AI?**
-
-Sentinel AI is your **automated code reviewer** that:
-- 🔍 **Finds bugs** before they reach production
-- 🎨 **Checks code style** automatically
-- 📊 **Measures code quality** with metrics
-- 🔧 **Fixes simple issues** automatically
-- 📈 **Tracks improvements** over time
-
-Think of it as having a **senior developer** review every line of your code!
-
-## 🛠️ **Basic Usage**
-
-### **Analyze Your Code**
-```bash
-# Analyze current directory
-sentinel analyze
-
-# Analyze specific folder
-sentinel analyze src/
-
-# Analyze specific file
-sentinel analyze app/User.php
-
-# Analyze with custom settings
-sentinel analyze --timeout=60 --ignore=vendor,tests
-```
-
-### **Auto-Fix Code Issues**
-```bash
-# See what can be fixed (dry run)
-sentinel autofix src/ --dry-run
-
-# Actually fix the issues
-sentinel autofix src/ --force
-
-# Fix only specific types of issues
-sentinel autofix src/ --categories="style,formatting"
-
-# Interactive mode (choose what to fix)
-sentinel autofix src/
-```
-
-### **Check Cache Status**
-```bash
-# See what's cached
-sentinel cache --status
-
-# Clear cache (force fresh analysis)
-sentinel cache --clear
-
-# See cache statistics
-sentinel cache --stats
-```
-
-## 🎯 **Real-World Examples**
-
-### **Example 1: Daily Code Review**
-```bash
-# Every morning, review your changes
-cd /path/to/your/project
-sentinel analyze
-
-# Fix any style issues automatically
-sentinel autofix . --force
-
-# Check if everything is clean
-sentinel analyze --no-cache
-```
-
-### **Example 2: Before Committing**
-```bash
-# Add this to your pre-commit hook
-#!/bin/bash
-sentinel analyze . --timeout=30
-if [ $? -ne 0 ]; then
-    echo "❌ Code review failed! Fix issues before committing."
-    exit 1
-fi
-echo "✅ Code review passed!"
-```
-
-### **Example 3: CI/CD Pipeline**
-```bash
-# In your GitHub Actions workflow
-- name: Code Review
-  run: |
-    sentinel analyze . --timeout=60
-    sentinel autofix . --force
-    sentinel analyze . --no-cache
-```
-
-## 📊 **Understanding the Results**
-
-### **What Each Tool Does**
-
-| Tool | What It Finds | Example Issues |
-|------|---------------|----------------|
-| **PHP_CodeSniffer** | Code style violations | Missing spaces, wrong indentation |
-| **PHPStan** | Potential bugs | Undefined variables, type mismatches |
-| **PhpMetrics** | Code complexity | Functions too long, too many parameters |
-| **PHPCpd** | Duplicate code | Copy-pasted functions, repeated logic |
-
-### **Reading the Output**
-```
-Sentinel AI
-===========
-
-Analyzing: /path/to/your/project
-----------------------------------------
-
-PHP_CodeSniffer Results: Found 5 errors and 12 warnings.
-PHPStan Results: Found 0 issues.
-PhpMetrics Results: Average Complexity: 15.2
-PHPCpd Results: Found 8 duplicated blocks.
-
-[OK] HTML report generated: /path/to/report.html
-```
-
-### **HTML Report**
-- 📊 **Visual dashboard** with charts and graphs
-- 🔍 **Detailed issue list** with line numbers
-- 📈 **Trends over time** (if you run regularly)
-- 🎯 **Actionable recommendations**
-
-## 🔧 **Advanced Features**
-
-### **Custom Rules**
-```bash
-# Create your own rules
-sentinel custom-rules --create my-rule
-
-# List your rules
-sentinel custom-rules --list
-
-# Export/import rules
-sentinel custom-rules --export rules.json
-sentinel custom-rules --import rules.json
-```
-
-### **Security Analysis**
-```bash
-# Enable security checks
-sentinel analyze --security
-
-# This checks for:
-# - Known vulnerabilities in dependencies
-# - SQL injection patterns
-# - XSS vulnerabilities
-# - Insecure file operations
-```
-
-### **Architecture Analysis**
-```bash
-# Check code architecture
-sentinel analyze --architecture
-
-# This finds:
-# - Circular dependencies
-# - God classes (too many responsibilities)
-# - Code smells
-# - Design pattern violations
-```
-
-## ⚙️ **Configuration Options**
-
-### **Common Options**
-```bash
-# Set timeout (default: 300 seconds)
-sentinel analyze --timeout=60
-
-# Use different coding standard
-sentinel analyze --standard=PSR2
-
-# Ignore specific folders/files
-sentinel analyze --ignore=vendor,tests,node_modules
-
-# Generate custom report location
-sentinel analyze --html-report=my-reports/
-
-# Don't open browser automatically
-sentinel analyze --no-open
-```
-
-### **Auto-Fix Options**
-```bash
-# Fix only specific risk levels
-sentinel autofix . --risk-level=low
-
-# Interactive mode (ask before each fix)
-sentinel autofix . --interactive
-
-# Show what categories are available
-sentinel autofix . --show-categories
-```
-
-## 🚨 **Troubleshooting**
-
-### **Common Issues**
-
-#### **"PHP_CodeSniffer binary not found"**
-```bash
-# Install dependencies in your project
-composer install
-
-# Or install globally
-composer global require squizlabs/php_codesniffer
-```
-
-#### **"Analysis takes too long"**
-```bash
-# Increase timeout
-sentinel analyze --timeout=600
-
-# Use cache (faster for unchanged files)
-sentinel analyze --cache-only
-
-# Ignore large directories
-sentinel analyze --ignore=vendor,node_modules,storage
-```
-
-#### **"Too many false positives"**
-```bash
-# Create custom rules to ignore specific patterns
-sentinel custom-rules --create ignore-false-positives
-
-# Use different standards
-sentinel analyze --standard=PSR2
-```
-
-### **Getting Help**
-```bash
-# Show all commands
-sentinel list
-
-# Get help for specific command
-sentinel analyze --help
-sentinel autofix --help
-
-# Show version
-sentinel --version
-```
-
-## 🎯 **Best Practices**
-
-### **For Individual Developers**
-1. **Run daily**: `sentinel analyze` before starting work
-2. **Auto-fix regularly**: `sentinel autofix . --force`
-3. **Check before commits**: Add to pre-commit hooks
-4. **Review reports**: Look at HTML reports weekly
-
-### **For Teams**
-1. **Set standards**: Agree on coding standards
-2. **CI/CD integration**: Add to build pipelines
-3. **Regular reviews**: Schedule weekly code quality reviews
-4. **Track metrics**: Monitor complexity trends
-
-### **For Projects**
-1. **Start early**: Use from project beginning
-2. **Customize rules**: Create project-specific rules
-3. **Document standards**: Share configuration with team
-4. **Regular cleanup**: Schedule monthly code cleanup
-
-## 📈 **Measuring Success**
-
-### **Key Metrics to Track**
-- **Issues per file**: Should decrease over time
-- **Average complexity**: Keep under 15
-- **Duplicate code**: Aim for < 5% of codebase
-- **Style violations**: Should be near zero
-
-### **Setting Goals**
-```bash
-# Example: Track weekly progress
-echo "Week 1: $(sentinel analyze . | grep -o '[0-9]* issues')"
-echo "Week 2: $(sentinel analyze . | grep -o '[0-9]* issues')"
-# ... track improvement over time
-```
-
-## 🔄 **Integration Examples**
-
-### **VS Code Integration**
 ```json
-// .vscode/settings.json
 {
-    "php.validate.executablePath": "/usr/bin/php",
-    "php.suggest.basic": false,
-    "files.associations": {
-        "*.php": "php"
-    }
+  "review-debug-marker": {
+    "type": "regex",
+    "pattern": "/TODO_DEBUG/",
+    "severity": "warning",
+    "message": "Remove the temporary debug marker before review."
+  }
 }
 ```
 
-### **Git Hooks**
-```bash
-#!/bin/bash
-# .git/hooks/pre-commit
-sentinel analyze . --timeout=30
-if [ $? -ne 0 ]; then
-    echo "❌ Code review failed!"
-    exit 1
-fi
+```sh
+php /path/to/tools/sentinel.phar analyze src/Example.php --custom-rules --no-cache
+php /path/to/tools/sentinel.phar analyze src --custom-rules --no-cache
 ```
 
-### **Docker Integration**
-```dockerfile
-# Dockerfile
-FROM php:8.2-cli
-COPY --from=composer:latest /usr/bin/composer /usr/bin/composer
-RUN curl -sSL https://raw.githubusercontent.com/abdulbaquee/sentinel-ai/main/install.sh | bash
-CMD ["sentinel", "analyze", "."]
-```
+A PHP comment containing `TODO_DEBUG` produces a finding. The same text can match in strings because rules use textual matching. Invalid rules or workload limit exhaustion fail the scan. Use `--help` with `analyze`, `autofix`, `cache`, or `custom-rules` for the installed version's options.
 
-## 🎉 **Success Stories**
+## Troubleshooting
 
-### **Before Sentinel AI**
-- ❌ Manual code reviews took hours
-- ❌ Inconsistent coding standards
-- ❌ Bugs found in production
-- ❌ No code quality metrics
-
-### **After Sentinel AI**
-- ✅ Automated reviews in minutes
-- ✅ Consistent code style
-- ✅ Bugs caught early
-- ✅ Measurable quality improvements
-
-## 🆘 **Need Help?**
-
-### **Documentation**
-- 📖 **This Guide**: Complete usage instructions
-- 🔧 **Implementation Guide**: Technical details
-- 🧪 **Test Results**: System verification
-
-### **Community**
-- 🐛 **Issues**: Report bugs on GitHub
-- 💡 **Feature Requests**: Suggest improvements
-- 🤝 **Contributions**: Help improve Sentinel AI
-
-### **Support**
-```bash
-# Get help for any command
-sentinel --help
-sentinel analyze --help
-sentinel autofix --help
-
-# Check system status
-sentinel cache --status
-```
-
-## �� **Command Reference**
-
-### **Main Commands**
-```bash
-sentinel analyze [path] [options]     # Analyze code quality
-sentinel autofix [path] [options]     # Auto-fix code issues
-sentinel cache [options]              # Manage analysis cache
-sentinel custom-rules [options]       # Manage custom rules
-sentinel list                         # Show all commands
-sentinel --version                    # Show version
-sentinel --help                       # Show help
-```
-
-### **Common Options**
-```bash
---timeout=300                         # Set timeout in seconds
---standard=PSR12                      # Set coding standard
---ignore=vendor,tests                 # Ignore directories
---force                               # Skip confirmations
---dry-run                             # Preview changes only
---no-cache                            # Disable caching
---html-report=path                    # Custom report location
-```
-
-## 🎯 **Quick Reference Card**
-
-### **Daily Workflow**
-```bash
-# Morning routine
-sentinel analyze
-sentinel autofix . --force
-sentinel analyze --no-cache
-
-# Before committing
-sentinel analyze . --timeout=30
-
-# Weekly review
-sentinel analyze . --html-report=weekly-reports/
-```
-
-### **Common Patterns**
-```bash
-# New project setup
-sentinel analyze . --ignore=vendor,tests
-sentinel autofix . --force
-
-# Large project analysis
-sentinel analyze . --timeout=600 --ignore=vendor,node_modules
-
-# Team code review
-sentinel analyze . --html-report=team-reports/ --no-open
-```
-
----
-
-## 🚀 **Ready to Get Started?**
-
-1. **Install**: `curl -sSL https://raw.githubusercontent.com/abdulbaquee/sentinel-ai/main/install.sh | bash`
-2. **Analyze**: `sentinel analyze`
-3. **Fix**: `sentinel autofix . --force`
-4. **Repeat**: Make it part of your daily workflow!
-
-**🎯 Your code will be cleaner, safer, and more maintainable in no time!**
-
----
-
-*This guide covers everything you need to know to use Sentinel AI effectively. For technical details and advanced configuration, see the [Implementation Guide](IMPLEMENTATION_SUMMARY.md) and [Test Results](TEST_RESULTS.md).*
+| Symptom | Recovery |
+| --- | --- |
+| PHP version or extension error | Switch to a supported PHP CLI, enable the named extension, then rerun the version check. |
+| Checksum failure | Stop and download the matching versioned assets again. |
+| Invalid analysis path | Run from the project root and check the file exists and is readable. Quote paths with spaces. |
+| Analyzer failure | Read the named analyzer's diagnostic, correct its trusted configuration or prerequisites, and rerun. |
+| Report write failure | Use a writable project or report directory and rerun. |
+| Invalid custom rules | Correct the named JSON file or rule and retry. |
+| Cache error or miss | Run a fresh scan with `--no-cache`. Recheck the project cache permissions before enabling caching. |
+| Partial auto-fix | Review `git diff`, address the remaining violation or restore only the changes you choose, then preview again. |

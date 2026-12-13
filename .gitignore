@@ -1,5 +1,6 @@
 # Composer
 /vendor/
+/tools/box/vendor/
 
 # Environment files
 .env
@@ -63,6 +64,7 @@ config/local.*
 
 # Distribution and build artifacts
 /dist/
+/.release-build/
 sentinel.phar
 *.phar
 

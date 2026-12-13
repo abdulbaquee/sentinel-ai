@@ -2,10 +2,10 @@ parameters:
     level: 6
     excludePaths:
         - src/Version.php
-    checkMissingIterableValueType: false
-    checkGenericClassInNonGenericObjectType: false
     reportUnmatchedIgnoredErrors: false
     ignoreErrors:
+        - identifier: missingType.iterableValue
+        - identifier: missingType.generics
         # Allow mixed types for configuration arrays
         - '#Parameter \#\d+ \$\w+ of function \w+ expects .*, mixed given#'
         # Allow dynamic property access for flexibility

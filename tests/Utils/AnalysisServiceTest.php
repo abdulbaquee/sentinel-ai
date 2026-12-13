@@ -4,8 +4,12 @@ namespace Tests\Utils;
 
 use PHPUnit\Framework\TestCase;
 use Sentinel\Utils\AnalysisService;
+use Sentinel\Utils\FileCacheManager;
+use Sentinel\Utils\AnalysisStatus;
 use Symfony\Component\Console\Style\SymfonyStyle;
 use Symfony\Component\Console\Input\ArrayInput;
+use Symfony\Component\Console\Input\InputDefinition;
+use Symfony\Component\Console\Input\InputOption;
 use Symfony\Component\Console\Output\BufferedOutput;
 
 /**
@@ -106,31 +110,6 @@ class AnalysisServiceTest extends TestCase
     }
 
     /**
-     * Test removeProjectRoot helper method functionality
-     */
-    public function testRemoveProjectRoot(): void
-    {
-        $reflection = new \ReflectionClass($this->analysisService);
-        $method = $reflection->getMethod('removeProjectRoot');
-        $method->setAccessible(true);
-
-        // Test with absolute path containing project root
-        $absolutePath = $this->testProjectRoot . '/src/Command/AnalyzeCommand.php';
-        $result = $method->invoke($this->analysisService, $absolutePath);
-        $this->assertEquals('src/Command/AnalyzeCommand.php', $result);
-
-        // Test with relative path
-        $relativePath = 'src/Utils/FileHelper.php';
-        $result = $method->invoke($this->analysisService, $relativePath);
-        $this->assertEquals('src/Utils/FileHelper.php', $result);
-
-        // Test with just filename
-        $filename = 'test.php';
-        $result = $method->invoke($this->analysisService, $filename);
-        $this->assertEquals('test.php', $result);
-    }
-
-    /**
      * Test that service uses proper traits
      */
     public function testServiceUsesRequiredTraits(): void
@@ -180,5 +159,57 @@ class AnalysisServiceTest extends TestCase
         $this->assertEquals('input', $parameters[2]->getName());
         $this->assertEquals('cacheManager', $parameters[3]->getName());
         $this->assertEquals('framework', $parameters[4]->getName());
+    }
+
+    public function testNoCacheWritesAreDisabled(): void
+    {
+        $projectRoot = dirname(__DIR__, 2);
+        $service = new AnalysisService($projectRoot);
+        $service->setCacheWritesEnabled(false);
+
+        $cacheManager = new FileCacheManager($this->testProjectRoot);
+        $output = new BufferedOutput();
+        $io = new SymfonyStyle($this->createInput(), $output);
+
+        $result = $service->runPhpcsAnalysis(
+            $io,
+            $projectRoot . '/tests/fixtures/fixable_autofix.php',
+            $this->createInput(),
+            $cacheManager
+        );
+
+        $this->assertSame(AnalysisStatus::SUCCESS, $result['status']);
+        $this->assertSame([], glob($cacheManager->getCacheDir() . '/*.json') ?: []);
+    }
+
+    public function testSecurityAnalysisIsExplicitlyUnavailable(): void
+    {
+        $service = new AnalysisService(dirname(__DIR__, 2));
+        $output = new BufferedOutput();
+        $input = $this->createInput();
+        $io = new SymfonyStyle($input, $output);
+        $cacheManager = new FileCacheManager($this->testProjectRoot);
+
+        $result = $service->runSecurityAnalysis($io, $this->testProjectRoot, $input, $cacheManager);
+
+        $this->assertSame(AnalysisStatus::UNAVAILABLE, $result['status']);
+        $this->assertFalse($result['available']);
+        $this->assertSame(0, $result['total_issues']);
+        $this->assertStringContainsString('not implemented', (string) $result['error']);
+    }
+
+    private function createInput(): ArrayInput
+    {
+        return new ArrayInput(
+            [
+                '--standard' => 'PSR12',
+                '--timeout' => 60,
+            ],
+            new InputDefinition([
+                new InputOption('standard', 's', InputOption::VALUE_REQUIRED, '', 'PSR12'),
+                new InputOption('ignore', 'i', InputOption::VALUE_REQUIRED, '', null),
+                new InputOption('timeout', 't', InputOption::VALUE_REQUIRED, '', 300),
+            ])
+        );
     }
 }

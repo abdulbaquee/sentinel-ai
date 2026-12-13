@@ -1,5 +1,7 @@
 # 🚀 Sentinel AI v1.0.3 Release Notes
 
+> **Obsolete installation instructions.** This historical record is retained for traceability. Do not pipe installers or download binaries from `main`/`latest`. Use the approval-gated [v1.0.7 installation guide](../user-guides/GLOBAL_INSTALLATION.md) after publication.
+
 **Release Date:** January 27, 2025  
 **PHP Compatibility:** 8.2, 8.3, 8.4  
 **Status:** ✅ Production Ready

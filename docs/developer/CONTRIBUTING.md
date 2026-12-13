@@ -1,5 +1,7 @@
 # Contributing to Sentinel AI
 
+> Historical material. For v1.0.7, follow the [current maintainer procedure](RELEASE_GUIDE.md) and the [verified PHAR installation guide](../user-guides/GLOBAL_INSTALLATION.md). Commands below are archived and should not be used for the current release.
+
 Thank you for your interest in contributing to Sentinel AI! We're excited to have you join our community of developers working to create the best AI-powered code review tool for PHP.
 
 ## Ways to Contribute

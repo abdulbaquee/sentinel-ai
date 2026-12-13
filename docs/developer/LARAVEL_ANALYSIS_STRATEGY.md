@@ -1,5 +1,7 @@
 # 🛡️ Sentinel AI - Laravel Analysis Strategy & Implementation Guide
 
+> **Correction (v1.0.7):** The bundled Larastan 2.11.2 requires Illuminate `9.52.20+`, `10.48.28+` or `11.41.3+` below Laravel 12. Sentinel now reads the installed/locked Laravel version, not the declared Composer constraint, and falls back explicitly when the version is unknown, unsupported, or `laravel/framework` is absent from the target vendor directory. The obsolete `11.16` cutoff and dual-PHAR proposal below are historical strategy notes, not current release behavior.
+
 ## 📋 Table of Contents
 
 1. [Executive Summary](#executive-summary)
@@ -43,9 +45,9 @@
 ### Version Compatibility Matrix
 | Laravel Version | Larastan Version | PHPStan Version | Status |
 |-----------------|------------------|-----------------|---------|
-| < 9.52.20 | Not supported | 1.x | ❌ Fallback |
-| 9.52.20 - 11.15.x | 2.x | 1.x | ✅ Full support |
-| 11.16+ | 3.x | 2.x | ❌ Current failure |
+| < 9.52.20, or 10.x < 10.48.28, or 11.x < 11.41.3 | Not supported by bundled 2.11 | 1.x | ❌ Explicit fallback |
+| 9.52.20+ below 10, 10.48.28+ below 11, 11.41.3+ below 12 | 2.11 | 1.12 | ✅ Framework analysis when target vendor is installed |
+| 12.x | 3.x | 2.x | ❌ Not supported by this release |
 
 ---
 

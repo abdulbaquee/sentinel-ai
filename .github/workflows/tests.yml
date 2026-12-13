@@ -6,13 +6,16 @@ on:
   pull_request:
     branches: [main, develop]
 
+permissions:
+  contents: read
+
 jobs:
   test:
     runs-on: ubuntu-latest
 
     strategy:
       matrix:
-        php: [8.2, 8.3, 8.4]
+        php: ["8.2", "8.3"]
 
     steps:
       - uses: actions/checkout@v4
@@ -26,7 +29,15 @@ jobs:
           ini-values: memory_limit=512M
 
       - name: Validate composer.json and composer.lock
-        run: composer validate --strict
+        run: |
+          composer validate --strict --no-check-publish
+          composer validate --working-dir=tools/box --strict --no-check-publish
+
+      - name: Audit locked dependencies (production, dev, and Box toolchain)
+        run: |
+          composer audit --locked --no-dev --format=json --no-interaction
+          composer audit --locked --format=json --no-interaction
+          composer audit --working-dir=tools/box --locked --format=json --no-interaction
 
       - name: Cache Composer packages
         id: composer-cache
@@ -54,20 +65,12 @@ jobs:
 
       - name: Run code style check
         run: composer cs:check
-        continue-on-error: true
 
       - name: Run static analysis
-        run: composer phpstan
-        continue-on-error: true
+        run: php vendor/bin/phpstan analyse --configuration=config/phpstan.neon --no-progress --memory-limit=256M src
 
       - name: Test Sentinel AI functionality
         run: |
           chmod +x bin/sentinel
           php bin/sentinel --version
-          php bin/sentinel analyze src/Version.php --timeout=30
-
-      - name: Build PHAR (Skipped - Known Issues)
-        run: |
-          echo "PHAR build skipped due to known Symfony Console compatibility issues"
-          echo "See README.md for details about PHAR distribution limitations"
-          echo "Source installation is recommended and fully functional"
+          php bin/sentinel analyze src/Version.php --timeout=30 --no-cache --no-open

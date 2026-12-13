@@ -1,18 +1,13 @@
 {
   "main": "bin/sentinel",
   "output": "sentinel.phar",
-  "directories": ["src", "config"],
+  "directories": ["src", "config", "vendor"],
   "files": ["LICENSE"],
-  "finder": [
-    {
-      "in": "vendor",
-      "exclude": [
-        "Tests",
-        "tests",
-        "test",
-        "docs"
-      ]
-    }
+  "blacklist": [
+    "config/phpunit.xml",
+    "config/phpunit.xml.dist",
+    "config/php-cs-fixer.php",
+    "config/.phpunit.result.cache"
   ],
   "exclude-composer-files": false,
   "exclude-dev-files": false,

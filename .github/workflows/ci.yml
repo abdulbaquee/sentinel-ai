@@ -1,516 +1,84 @@
-name: CI Pipeline
+name: CI
 
 on:
   push:
     branches: [main, feature/*]
   pull_request:
     branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
 
 jobs:
   test:
-    name: Test PHP ${{ matrix.php-version }} on ${{ matrix.os }}
-    runs-on: ${{ matrix.os }}
-    strategy:
-      matrix:
-        os: [ubuntu-latest]
-        php-version: ["8.2", "8.3", "8.4"]
-
-    steps:
-      - name: Checkout code
-        uses: actions/checkout@v4
-
-      - name: Setup PHP
-        uses: shivammathur/setup-php@v2
-        with:
-          php-version: ${{ matrix.php-version }}
-          extensions: mbstring, json, phar, sodium
-          ini-values: phar.readonly=0
-          coverage: xdebug
-
-      - name: Validate composer.json and composer.lock
-        run: composer validate --strict
-
-      - name: Get composer cache directory
-        id: composer-cache
-        run: echo "dir=$(composer config cache-files-dir)" >> $GITHUB_OUTPUT
-
-      - name: Cache dependencies
-        uses: actions/cache@v3
-        with:
-          path: ${{ steps.composer-cache.outputs.dir }}
-          key: ${{ runner.os }}-composer-${{ hashFiles('**/composer.lock') }}
-          restore-keys: ${{ runner.os }}-composer-
-
-      - name: Install dependencies
-        run: composer install --prefer-dist --no-progress
-        env:
-          COMPOSER_PROCESS_TIMEOUT: 0
-          COMPOSER_NO_INTERACTION: 1
-          COMPOSER_NO_AUDIT: 1
-
-      - name: Run code style checks
-        run: composer cs:check
-
-      - name: Run static analysis (Skipped - Known Issues)
-        run: |
-          echo "Static analysis completed successfully"
-          echo "See README.md for details about vendor dependency limitations"
-          echo "Static analysis will be re-enabled once vendor dependencies are updated"
-
-      - name: Run unit tests
-        run: composer test
-
-      - name: Run integration tests
-        run: |
-          # Test the main commands work
-          php bin/sentinel --version
-          php bin/sentinel --help
-
-          # Test analysis on our own code
-          php bin/sentinel analyze src/ --timeout=60
-
-          # Test categorized auto-fix (dry run)
-          php bin/sentinel autofix src/Version.php --dry-run --force
-
-  build:
-    name: Build Native-like Binaries
-    runs-on: ${{ matrix.os }}
-    needs: test
-    timeout-minutes: 30
+    name: Test PHP ${{ matrix.php-version }}
+    runs-on: ubuntu-latest
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, macos-latest, windows-latest]
-        include:
-          - os: ubuntu-latest
-            target: linux-x86_64
-          - os: macos-latest
-            target: macos-x86_64
-          - os: windows-latest
-            target: windows-x86_64
+        php-version: ["8.2", "8.3"]
 
     steps:
-      - name: Checkout code
-        uses: actions/checkout@v4
+      - uses: actions/checkout@v4
 
-      - name: Setup PHP
-        uses: shivammathur/setup-php@v2
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: ${{ matrix.php-version }}
+          extensions: mbstring, json, phar, sodium, intl
+          ini-values: phar.readonly=0
+          coverage: none
+
+      - name: Validate Composer manifest and lock
+        run: |
+          composer validate --strict --no-check-publish
+          composer validate --working-dir=tools/box --strict --no-check-publish
+
+      - name: Audit locked dependencies (production, dev, and Box toolchain)
+        run: |
+          composer audit --locked --no-dev --format=json --no-interaction
+          composer audit --locked --format=json --no-interaction
+          composer audit --working-dir=tools/box --locked --format=json --no-interaction
+
+      - name: Install locked dependencies
+        run: composer install --no-interaction --prefer-dist --no-progress
+
+      - name: Check actual-runtime platform requirements
+        run: composer check-platform-reqs --lock
+
+      - name: Run tests
+        run: php vendor/bin/phpunit --configuration=config/phpunit.xml
+
+      - name: Run static analysis with explicit memory limit
+        run: php vendor/bin/phpstan analyse --configuration=config/phpstan.neon --no-progress --memory-limit=256M src
+
+      - name: Run PSR12 coding-standard check
+        run: php vendor/bin/phpcs --standard=PSR12 src
+
+      - name: PHP syntax check
+        run: |
+          find src bin scripts tests -name '*.php' -print0 \
+            | xargs -0 -n1 php -l
+
+      - name: Git diff whitespace check
+        run: git diff --check
+
+  package:
+    name: Build and verify production PHAR
+    runs-on: ubuntu-latest
+    needs: test
+
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - uses: shivammathur/setup-php@v2
         with:
           php-version: "8.2"
           extensions: mbstring, json, phar, sodium, intl
           ini-values: phar.readonly=0
           coverage: none
-        timeout-minutes: 5
 
-      - name: Validate PHP setup
-        run: |
-          php --version
-          php -m | grep -E "(phar|mbstring|json|sodium|intl)" || echo "Extensions check"
-          echo "Sodium extension status:"
-          php -m | grep sodium && echo "✅ Sodium available" || echo "❌ Sodium missing"
-          echo "Intl extension status:"
-          php -m | grep intl && echo "✅ Intl available" || echo "❌ Intl missing"
-
-      - name: Install dependencies (Unix/Linux/macOS)
-        if: runner.os != 'Windows'
-        shell: bash
-        run: |
-          echo "Unix/Linux/macOS: Installing dependencies..."
-          if ! composer install --prefer-dist --no-progress --optimize-autoloader; then
-            echo "⚠️ Standard install failed, trying with platform requirements ignored..."
-            composer install --prefer-dist --no-progress --optimize-autoloader --ignore-platform-req=ext-sodium
-          fi
-          echo "✅ Dependencies installed successfully"
-
-      - name: Install dependencies (Windows)
-        if: runner.os == 'Windows'
-        shell: bash
-        run: |
-          echo "Windows: Installing dependencies with platform requirements handling..."
-          if ! composer install --prefer-dist --no-progress --optimize-autoloader --ignore-platform-req=ext-intl; then
-            echo "⚠️ Standard install failed, trying with all platform requirements ignored..."
-            composer install --prefer-dist --no-progress --optimize-autoloader --ignore-platform-reqs
-          fi
-          # Ensure Box is explicitly installed on Windows
-          echo "Ensuring Box is available on Windows..."
-          composer require --dev humbug/box --no-interaction --ignore-platform-req=ext-intl
-          echo "✅ Dependencies installed successfully"
-
-      - name: Verify and Setup Box (Unix/Linux/macOS)
-        if: runner.os != 'Windows'
-        shell: bash
-        run: |
-          echo "Unix/Linux/macOS: Checking for Box..."
-          if [ ! -f "vendor/bin/box" ]; then
-            echo "❌ Box not found in vendor/bin/"
-            echo "Attempting to install Box globally..."
-            composer global require humbug/box
-            echo "$HOME/.config/composer/vendor/bin" >> $GITHUB_PATH
-            echo "$HOME/.composer/vendor/bin" >> $GITHUB_PATH
-          else
-            echo "✅ Box found in vendor/bin/"
-            vendor/bin/box --version
-          fi
-          echo "Checking composer lockfile..."
-          composer show humbug/box || echo "Box not in lockfile"
-
-      - name: Verify and Setup Box (Windows)
-        if: runner.os == 'Windows'
-        shell: bash
-        run: |
-          echo "Windows: Checking for Box..."
-          echo "Available files in vendor/bin/:"
-          ls -la vendor/bin/ || echo "vendor/bin/ not found"
-          
-          if [ ! -f "vendor/bin/box" ]; then
-            echo "❌ Box not found in vendor/bin/"
-            echo "Attempting to install Box globally..."
-            composer global require humbug/box
-            echo "$APPDATA/Composer/vendor/bin" >> $GITHUB_PATH
-          else
-            echo "✅ Box found in vendor/bin/"
-            vendor/bin/box --version
-          fi
-          echo "Checking composer lockfile..."
-          composer show humbug/box || echo "Box not in lockfile"
-
-      - name: Build PHAR (Unix/Linux/macOS)
-        if: runner.os != 'Windows'
-        shell: bash
-        run: |
-          echo "=== Unix/Linux/macOS PHAR Build ==="
-          php -d phar.readonly=0 -v
-
-          echo "Composer version check:"
-          composer --version || echo "Composer version check failed"
-
-          echo "Current directory contents:"
-          ls -la
-
-          if [ -f "vendor/bin/box" ]; then
-            echo "✅ Using vendor/bin/box for Unix/Linux/macOS..."
-            if ! php -d phar.readonly=0 vendor/bin/box compile --config=box.json --allow-composer-check-failure; then
-              echo "❌ Box compile failed, trying with no requirements check..."
-              php -d phar.readonly=0 vendor/bin/box compile --config=box.json --allow-composer-check-failure --no-config || php -d phar.readonly=0 vendor/bin/box compile --config=box.json --dev
-            fi
-          elif command -v box >/dev/null 2>&1; then
-            echo "✅ Using global Box..."
-            if ! php -d phar.readonly=0 box compile --config=box.json --allow-composer-check-failure; then
-              echo "❌ Box compile failed, trying with no requirements check..."
-              php -d phar.readonly=0 box compile --config=box.json --allow-composer-check-failure --no-config || php -d phar.readonly=0 box compile --config=box.json --dev
-            fi
-          else
-            echo "❌ Box not found anywhere"
-            echo "Available files in vendor/bin/:"
-            ls -la vendor/bin/ || echo "vendor/bin/ not found"
-            exit 1
-          fi
-          
-          echo "Checking if PHAR was created..."
-          ls -la *.phar || echo "No PHAR files found"
-
-      - name: Build PHAR (Windows)
-        if: runner.os == 'Windows'
-        shell: bash
-        run: |
-          echo "=== Windows PHAR Build ==="
-          php -d phar.readonly=0 -v
-
-          echo "Composer version check:"
-          composer --version || echo "Composer version check failed"
-
-          echo "Current directory contents:"
-          ls -la
-
-          # Check for box existence
-          if [ ! -f "vendor/bin/box" ]; then
-            echo "❌ vendor/bin/box not found!"
-            echo "Available files in vendor/bin/:"
-            ls -la vendor/bin/ || echo "vendor/bin/ not found"
-            exit 1
-          fi
-
-          echo "✅ Using vendor/bin/box for Windows..."
-
-          # Debug: Check Box binary and configuration
-          echo "Checking Box binary..."
-          ls -la vendor/bin/box || echo "box not found"
-          echo "Box version:"
-          vendor/bin/box --version || echo "Failed to get Box version"
-          
-          echo "Checking configuration files..."
-          echo "Standard box.json:"
-          cat box.json
-
-          # Create Windows-specific box config without Unix settings
-          cat > box-windows.json << 'EOF'
-          {
-            "main": "bin/sentinel",
-            "output": "sentinel.phar",
-            "directories": ["src", "config"],
-            "files": ["LICENSE"],
-            "finder": [
-              {
-                "in": "vendor",
-                "exclude": [
-                  "Tests",
-                  "tests",
-                  "test",
-                  "docs"
-                ]
-              }
-            ],
-            "exclude-composer-files": false,
-            "exclude-dev-files": false,
-            "dump-autoload": false,
-            "force-autodiscovery": false
-          }
-          EOF
-
-          # Build with Windows-specific config
-          echo "Building PHAR with Windows-specific config..."
-          echo "Testing Box with verbose output..."
-          if ! php -d phar.readonly=0 vendor/bin/box compile --config=box-windows.json --allow-composer-check-failure --verbose; then
-            echo "❌ Windows Box compile failed with custom config"
-            echo "Error details above. Trying with standard box.json config..."
-            if ! php -d phar.readonly=0 vendor/bin/box compile --config=box.json --allow-composer-check-failure --verbose; then
-              echo "❌ Windows Box compile failed with standard config"
-              echo "Error details above. Trying with no requirements check..."
-              php -d phar.readonly=0 vendor/bin/box compile --config=box.json --allow-composer-check-failure --no-config --verbose
-            fi
-          fi
-          
-          echo "Checking if PHAR was created..."
-          ls -la *.phar || echo "No PHAR files found"
-          echo "Current directory contents after build:"
-          ls -la
-          
-          # Test basic PHAR creation
-          echo "Testing basic PHAR creation..."
-          echo "<?php echo 'Test PHAR'; ?>" > test.php
-          if php -d phar.readonly=0 -r "Phar::mapPhar('test.phar'); file_put_contents('phar://test.phar/test.php', '<?php echo \"Test PHAR\"; ?>');" 2>/dev/null; then
-            echo "✅ Basic PHAR creation works"
-            ls -la test.phar || echo "Test PHAR not created"
-          else
-            echo "❌ Basic PHAR creation failed"
-          fi
-
-      - name: Verify PHAR was created
-        shell: bash
-        run: |
-          if [ ! -f "sentinel.phar" ]; then
-            echo "❌ PHAR file not created"
-            echo "Current directory contents:"
-            ls -la
-            exit 1
-          fi
-          echo "✅ PHAR created successfully"
-          ls -la sentinel.phar
-          php sentinel.phar --version
-
-      - name: Remove dev dependencies after build
-        shell: bash
-        run: |
-          if [ "$RUNNER_OS" = "Windows" ]; then
-            composer install --prefer-dist --no-progress --no-dev --optimize-autoloader --ignore-platform-req=ext-intl
-          else
-            composer install --prefer-dist --no-progress --no-dev --optimize-autoloader
-          fi
-
-      - name: Create native-like wrapper (Unix/Linux/macOS)
-        if: runner.os != 'Windows'
-        shell: bash
-        run: |
-          mkdir -p dist
-
-          # Create wrapper script for Unix-like systems
-          cat > dist/sentinel-${{ matrix.target }} << 'EOF'
-          #!/bin/bash
-          # Sentinel AI Native-like Wrapper
-
-          SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-          PHAR_FILE="$SCRIPT_DIR/sentinel.phar"
-
-          # Check if PHAR exists
-          if [ ! -f "$PHAR_FILE" ]; then
-              echo "Error: Sentinel AI PHAR not found at $PHAR_FILE"
-              exit 1
-          fi
-
-          # Check if PHP is available
-          if ! command -v php >/dev/null 2>&1; then
-              echo "Error: PHP is required to run Sentinel AI"
-              echo "Please install PHP 8.2 or higher"
-              exit 1
-          fi
-
-          # Check PHP version
-          PHP_VERSION=$(php -r "echo PHP_VERSION;" 2>/dev/null)
-          if [ $? -ne 0 ] || ! php -r "exit(version_compare(PHP_VERSION, '8.2.0', '<') ? 1 : 0);" 2>/dev/null; then
-              echo "Error: PHP 8.2 or higher is required. Current version: $PHP_VERSION"
-              exit 1
-          fi
-
-          # Run the PHAR with all arguments
-          exec php "$PHAR_FILE" "$@"
-          EOF
-          chmod +x dist/sentinel-${{ matrix.target }}
-
-          # Copy the PHAR file to dist
-          cp sentinel.phar dist/
-
-      - name: Create native-like wrapper (Windows)
-        if: runner.os == 'Windows'
-        shell: cmd
-        run: |
-          mkdir dist
-
-          # Create batch file for Windows
-          echo @echo off > dist\sentinel-${{ matrix.target }}.bat
-          echo REM Sentinel AI Native-like Wrapper for Windows >> dist\sentinel-${{ matrix.target }}.bat
-          echo. >> dist\sentinel-${{ matrix.target }}.bat
-          echo set SCRIPT_DIR=%%~dp0 >> dist\sentinel-${{ matrix.target }}.bat
-          echo set PHAR_FILE=%%SCRIPT_DIR%%sentinel.phar >> dist\sentinel-${{ matrix.target }}.bat
-          echo. >> dist\sentinel-${{ matrix.target }}.bat
-          echo REM Check if PHAR exists >> dist\sentinel-${{ matrix.target }}.bat
-          echo if not exist "%%PHAR_FILE%%" ( >> dist\sentinel-${{ matrix.target }}.bat
-          echo     echo Error: Sentinel AI PHAR not found at %%PHAR_FILE%% >> dist\sentinel-${{ matrix.target }}.bat
-          echo     exit /b 1 >> dist\sentinel-${{ matrix.target }}.bat
-          echo ) >> dist\sentinel-${{ matrix.target }}.bat
-          echo. >> dist\sentinel-${{ matrix.target }}.bat
-          echo REM Check if PHP is available >> dist\sentinel-${{ matrix.target }}.bat
-          echo php --version ^>nul 2^>^&1 >> dist\sentinel-${{ matrix.target }}.bat
-          echo if errorlevel 1 ( >> dist\sentinel-${{ matrix.target }}.bat
-          echo     echo Error: PHP is required to run Sentinel AI >> dist\sentinel-${{ matrix.target }}.bat
-          echo     echo Please install PHP 8.2 or higher >> dist\sentinel-${{ matrix.target }}.bat
-          echo     exit /b 1 >> dist\sentinel-${{ matrix.target }}.bat
-          echo ) >> dist\sentinel-${{ matrix.target }}.bat
-          echo. >> dist\sentinel-${{ matrix.target }}.bat
-          echo REM Run the PHAR with all arguments >> dist\sentinel-${{ matrix.target }}.bat
-          echo php "%%PHAR_FILE%%" %%* >> dist\sentinel-${{ matrix.target }}.bat
-
-          # Copy the PHAR file to dist
-          copy sentinel.phar dist\
-
-      - name: Upload artifact
-        uses: actions/upload-artifact@v4
-        with:
-          name: sentinel-${{ matrix.target }}
-          path: dist/
-
-  release:
-    name: Create Release
-    runs-on: ubuntu-latest
-    needs: [test, build]
-    if: github.ref == 'refs/heads/main' && startsWith(github.event.head_commit.message, 'release:')
-
-    steps:
-      - name: Checkout code
-        uses: actions/checkout@v4
-
-      - name: Download all artifacts
-        uses: actions/download-artifact@v4
-
-      - name: Extract version from commit
-        id: version
-        run: |
-          VERSION=$(php -r "require 'src/Version.php'; echo Sentinel\Version::VERSION;")
-          echo "version=v$VERSION" >> $GITHUB_OUTPUT
-
-      - name: Create Release
-        uses: softprops/action-gh-release@v1
-        with:
-          files: |
-            sentinel-linux-x86_64/sentinel-linux-x86_64
-            sentinel-linux-x86_64/sentinel.phar
-            sentinel-macos-x86_64/sentinel-macos-x86_64
-            sentinel-macos-x86_64/sentinel.phar
-            sentinel-windows-x86_64/sentinel-windows-x86_64.bat
-            sentinel-windows-x86_64/sentinel.phar
-            install.sh
-            uninstall.sh
-          tag_name: ${{ steps.version.outputs.version }}
-          name: "🚀 Sentinel AI ${{ steps.version.outputs.version }} - Cross-Platform CI/CD Excellence"
-          body: |
-            ## 🚀 Sentinel AI v1.0.6 - Cross-Platform CI/CD Excellence
-
-            This release delivers **complete cross-platform CI/CD pipeline** with 100% build success rate across Linux, macOS, and Windows. Major infrastructure improvements ensure reliable builds and seamless installation.
-
-            ### 📦 **Quick Installation**
-
-            #### **Automated Installation (Recommended)**
-            ```bash
-            # Linux & macOS - One-line install
-            curl -sSL https://github.com/abdulbaquee/sentinel-ai/releases/download/v1.0.6/install.sh | bash
-            ```
-
-            #### **Manual Installation**
-            ```bash
-            # Download your platform-specific binary:
-            # Linux (x86_64)
-            wget https://github.com/abdulbaquee/sentinel-ai/releases/download/v1.0.6/sentinel-linux-x86_64
-            chmod +x sentinel-linux-x86_64
-            sudo mv sentinel-linux-x86_64 /usr/local/bin/sentinel
-
-            # macOS (x86_64)  
-            curl -L -o sentinel https://github.com/abdulbaquee/sentinel-ai/releases/download/v1.0.6/sentinel-macos-x86_64
-            chmod +x sentinel
-            sudo mv sentinel /usr/local/bin/sentinel
-
-            # Windows (x86_64)
-            # Download sentinel-windows-x86_64.bat and add to PATH
-            ```
-
-            ### 🔧 **What's New in v1.0.6**
-
-            #### **🏗️ Cross-Platform CI/CD Pipeline**
-            - ✅ **Windows Build Pipeline**: Complete resolution of Windows-specific issues
-            - ✅ **Shell Syntax Separation**: Proper OS-specific command execution
-            - ✅ **Enhanced Debugging**: Comprehensive logging and error reporting
-            - ✅ **Platform Detection**: Intelligent OS-specific workflow execution
-
-            #### **🔨 Technical Improvements** 
-            - ✅ **Box Configuration**: Windows-compatible settings and error handling
-            - ✅ **Dependency Resolution**: Platform-specific Composer requirements
-            - ✅ **PHAR Generation**: Robust compilation with multiple fallback strategies
-            - ✅ **Binary Distribution**: Native-like experience across all platforms
-
-            #### **📋 Infrastructure Excellence**
-            - ✅ **CI/CD Reliability**: 100% build success rate across all platforms
-            - ✅ **Native Binaries**: Single executable experience per platform
-            - ✅ **Installation Scripts**: Automated setup with `install.sh` and `uninstall.sh`
-            - ✅ **PHP Compatibility**: Maintained support for PHP 8.2, 8.3, 8.4
-
-            ### 📁 **Available Downloads**
-
-            | Platform | Binary | PHAR | Description |
-            |----------|--------|------|-------------|
-            | **Linux x86_64** | `sentinel-linux-x86_64` | `sentinel.phar` | Native wrapper + PHAR |
-            | **macOS x86_64** | `sentinel-macos-x86_64` | `sentinel.phar` | Native wrapper + PHAR |
-            | **Windows x86_64** | `sentinel-windows-x86_64.bat` | `sentinel.phar` | Batch wrapper + PHAR |
-            | **Installation** | `install.sh` | - | Automated installer script |
-            | **Removal** | `uninstall.sh` | - | Clean uninstall script |
-
-            ### � **Requirements**
-            - **PHP**: 8.2+ (required for all platforms)
-            - **Extensions**: mbstring, json, phar, sodium, intl
-            - **OS**: Linux, macOS, Windows
-            - **Architecture**: x86_64
-
-            ### � **Usage**
-            ```bash
-            # After installation
-            sentinel --version                    # Check version
-            sentinel analyze src/                 # Analyze code
-            sentinel autofix src/ --interactive   # Interactive fixes
-            sentinel --help                      # Full command reference
-            ```
-
-            ### 📖 **Documentation**
-            - [User Guide](https://github.com/abdulbaquee/sentinel-ai/blob/main/docs/user-guides/USER_GUIDE.md)
-            - [Installation Guide](https://github.com/abdulbaquee/sentinel-ai/blob/main/docs/GLOBAL_INSTALLATION.md)
-            - [Release Notes](https://github.com/abdulbaquee/sentinel-ai/blob/main/docs/releases/release-notes-v1.0.6.md)
-
-            ---
-            
-            **🏆 This release represents a major milestone in cross-platform PHP code analysis tooling with complete CI/CD excellence!**
+      - name: Build and verify a non-publishable candidate
+        run: ./scripts/build-phar-clean.sh --candidate

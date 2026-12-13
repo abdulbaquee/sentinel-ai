@@ -6,7 +6,6 @@ use Sentinel\Runner\PhpcsRunner;
 use Sentinel\Runner\PhpStanRunner;
 use Sentinel\Runner\PhpMetricsRunner;
 use Sentinel\Runner\PhpcpdRunner;
-use Sentinel\Runner\SecurityVulnerabilityRunner;
 use Sentinel\Runner\ArchitectureAnalyzerRunner;
 use Sentinel\Support\FileFinder;
 use Symfony\Component\Console\Style\SymfonyStyle;
@@ -22,13 +21,59 @@ class AnalysisService
     use ProjectRootTrait;
     use InputOptionsTrait;
 
-    /** @var int */
-    /** @var int */
-    private const PHPSTAN_ISSUES_FOUND_EXIT_CODE = 1;
+    private ToolResultParser $resultParser;
+    private bool $cacheWritesEnabled = true;
 
     public function __construct(string $projectRoot)
     {
         $this->initializeProjectRoot($projectRoot);
+        $this->resultParser = new ToolResultParser($projectRoot);
+    }
+
+    /**
+     * Disable cache writes for --no-cache runs.
+     */
+    public function setCacheWritesEnabled(bool $enabled): void
+    {
+        $this->cacheWritesEnabled = $enabled;
+    }
+
+    /**
+     * Build the cache context for an analyzer invocation.
+     *
+     * The context is part of cache validity: changing the coding standard,
+     * framework selection, phpcpd threshold or other analysis option must not
+     * reuse results produced under different options.
+     *
+     * @param array<string, mixed> $extra
+     * @return array<string, mixed>
+     */
+    public function getCacheContext(
+        string $tool,
+        InputInterface $input,
+        ?string $framework = null,
+        array $extra = []
+    ): array {
+        $options = $this->extractCommonOptions($input);
+
+        $context = match ($tool) {
+            'phpcs' => [
+                'standard' => $options['standard'],
+                'ignore' => $options['ignore'],
+            ],
+            'phpstan' => [
+                'framework' => $framework,
+                'standard' => $options['standard'],
+                'ignore' => $options['ignore'],
+            ],
+            'phpcpd' => [
+                'min_lines' => (int) $input->getOption('min-lines'),
+            ],
+            'phpmetrics' => [],
+            default => [],
+        };
+
+        return array_merge($context, $extra);
     }
 
     /**
@@ -52,24 +97,13 @@ class AnalysisService
     }
 
     /**
-     * Display error output in a formatted way
-     */
-    private function displayErrorOutput(SymfonyStyle $io, string $errorOutput): void
-    {
-        if (!empty(trim($errorOutput))) {
-            $io->text('Error output:');
-            $io->text($errorOutput);
-        }
-    }
-
-    /**
      * Run PHPCS analysis with caching support
      */
     public function runPhpcsAnalysis(
         SymfonyStyle $io,
         string $realpath,
         InputInterface $input,
-        FileCacheManager $cacheManager
+        ?FileCacheManager $cacheManager
     ): array {
         $phpcsRunner = new PhpcsRunner($this->projectRoot);
         $options = $this->extractCommonOptions($input);
@@ -90,9 +124,18 @@ class AnalysisService
 
         $results = $this->parsePhpcsResults($io, $phpcsProcess);
 
-        // Cache results if cache is enabled
-        if ($cacheManager->isCacheEnabled()) {
-            $cacheManager->storeResults('phpcs', $realpath, $results);
+        // Never cache a failed or incomplete run.
+        if (
+            $this->cacheWritesEnabled
+            && $cacheManager !== null && $cacheManager->isCacheEnabled()
+            && ($results['status'] ?? AnalysisStatus::SUCCESS) === AnalysisStatus::SUCCESS
+        ) {
+            $cacheManager->storeResults(
+                'phpcs',
+                $realpath,
+                $results,
+                $this->getCacheContext('phpcs', $input)
+            );
         }
 
         return $results;
@@ -105,7 +148,7 @@ class AnalysisService
         SymfonyStyle $io,
         string $realpath,
         InputInterface $input,
-        FileCacheManager $cacheManager,
+        ?FileCacheManager $cacheManager,
         ?string $framework = null
     ): array {
         $phpstanRunner = new PhpStanRunner($this->projectRoot);
@@ -124,9 +167,18 @@ class AnalysisService
 
         $results = $this->parsePhpStanResults($io, $phpstanProcess);
 
-        // Cache results if cache is enabled
-        if ($cacheManager->isCacheEnabled()) {
-            $cacheManager->storeResults('phpstan', $realpath, $results);
+        // Never cache a failed or incomplete run.
+        if (
+            $this->cacheWritesEnabled
+            && $cacheManager !== null && $cacheManager->isCacheEnabled()
+            && ($results['status'] ?? AnalysisStatus::SUCCESS) === AnalysisStatus::SUCCESS
+        ) {
+            $cacheManager->storeResults(
+                'phpstan',
+                $realpath,
+                $results,
+                $this->getCacheContext('phpstan', $input, $framework)
+            );
         }
 
         return $results;
@@ -139,7 +191,7 @@ class AnalysisService
         SymfonyStyle $io,
         string $realpath,
         InputInterface $input,
-        FileCacheManager $cacheManager
+        ?FileCacheManager $cacheManager
     ): array {
         $phpMetricsRunner = new PhpMetricsRunner($this->projectRoot);
         $options = $this->extractCommonOptions($input);
@@ -150,9 +202,18 @@ class AnalysisService
         $process = $phpMetricsRunner->run($realpath, $timeout);
         $results = $this->parsePhpMetricsResults($io, $process);
 
-        // Cache results if cache is enabled
-        if ($cacheManager->isCacheEnabled()) {
-            $cacheManager->storeResults('phpmetrics', $realpath, $results);
+        // Never cache a failed or incomplete run.
+        if (
+            $this->cacheWritesEnabled
+            && $cacheManager !== null && $cacheManager->isCacheEnabled()
+            && ($results['status'] ?? AnalysisStatus::SUCCESS) === AnalysisStatus::SUCCESS
+        ) {
+            $cacheManager->storeResults(
+                'phpmetrics',
+                $realpath,
+                $results,
+                $this->getCacheContext('phpmetrics', $input)
+            );
         }
 
         return $results;
@@ -165,14 +226,16 @@ class AnalysisService
         SymfonyStyle $io,
         string $realpath,
         InputInterface $input,
-        FileCacheManager $cacheManager,
+        ?FileCacheManager $cacheManager,
         ?FileFinder $fileFinder = null
     ): array {
         $phpcpdRunner = new PhpcpdRunner();
         $minLines = (int) $input->getOption('min-lines');
 
         // Use FileFinder if provided for more efficient analysis
-        if ($fileFinder !== null) {
+        if (is_file($realpath)) {
+            $clones = $phpcpdRunner->runWithFileList([$realpath], $minLines);
+        } elseif ($fileFinder !== null) {
             $filePaths = $fileFinder->getPhpFilePaths();
             if (empty($filePaths)) {
                 $io->warning('No PHP files found for PHPCpd analysis');
@@ -203,9 +266,13 @@ class AnalysisService
 
         $results = $this->parsePhpcpdResults($io, $clones);
 
-        // Cache results if cache is enabled
-        if ($cacheManager->isCacheEnabled()) {
-            $cacheManager->storeResults('phpcpd', $realpath, $results);
+        if ($this->cacheWritesEnabled && $cacheManager !== null && $cacheManager->isCacheEnabled()) {
+            $cacheManager->storeResults(
+                'phpcpd',
+                $realpath,
+                $results,
+                $this->getCacheContext('phpcpd', $input)
+            );
         }
 
         return $results;
@@ -218,31 +285,20 @@ class AnalysisService
         SymfonyStyle $io,
         string $realpath,
         InputInterface $input,
-        FileCacheManager $cacheManager
+        ?FileCacheManager $cacheManager
     ): array {
-        $securityRunner = new SecurityVulnerabilityRunner($this->projectRoot);
-        $options = $this->extractCommonOptions($input);
-
-        /** @var int $timeout */
-        $timeout = $options['timeout'];
-
-        // Run the security analysis process
-        $securityRunner->run($realpath, $timeout);
-
-        // For now, return a basic structure since the security runner is simplified
-        $results = [
+        // Security analysis is a placeholder in this release. It must not be
+        // represented as a verified clean scan merely because it returned no
+        // findings, and it must not fail for unrelated target-project reasons.
+        return [
+            'status' => AnalysisStatus::UNAVAILABLE,
+            'available' => false,
             'vulnerabilities' => [],
             'outdated_packages' => [],
             'security_issues' => [],
-            'total_issues' => 0
+            'total_issues' => 0,
+            'error' => 'Security analysis is not implemented in this release and cannot verify a clean result.',
         ];
-
-        // Cache results if cache is enabled
-        if ($cacheManager->isCacheEnabled()) {
-            $cacheManager->storeResults('security', $realpath, $results);
-        }
-
-        return $results;
     }
 
     /**
@@ -254,25 +310,26 @@ class AnalysisService
         InputInterface $input
     ): array {
         $customRuleManager = new CustomRuleManager($this->projectRoot);
-        $finder = new \Symfony\Component\Finder\Finder();
-
-        $finder
-            ->files()
-            ->name('*.php')
-            ->in($realpath)
-            ->exclude(['vendor', 'node_modules', '.git', '.sentinel'])
-            ->ignoreDotFiles(true)
-            ->ignoreVCS(true);
+        $rules = $customRuleManager->loadCustomRules();
+        $files = [$realpath];
+        if (is_dir($realpath)) {
+            $files = (new \Symfony\Component\Finder\Finder())
+                ->files()
+                ->name('*.php')
+                ->in($realpath)
+                ->exclude(['vendor', 'node_modules', '.git', '.sentinel']);
+        }
 
         $allIssues = [];
         $fileCount = 0;
-
-        foreach ($finder as $file) {
-            $fileIssues = $customRuleManager->applyCustomRulesToFile($file->getRealPath());
-            if (!empty($fileIssues)) {
-                $allIssues = array_merge($allIssues, $fileIssues);
+        foreach ($files as $file) {
+            if (++$fileCount > 1000) {
+                throw new \RuntimeException('Custom rules file count limit exceeded.');
             }
-            $fileCount++;
+            $allIssues = array_merge($allIssues, $customRuleManager->applyCustomRulesToFile((string) $file, $rules));
+            if (count($allIssues) > 10000) {
+                throw new \RuntimeException('Custom rules project finding limit exceeded.');
+            }
         }
 
         $results = [
@@ -291,7 +348,7 @@ class AnalysisService
         SymfonyStyle $io,
         string $realpath,
         InputInterface $input,
-        FileCacheManager $cacheManager
+        ?FileCacheManager $cacheManager
     ): array {
         $architectureRunner = new ArchitectureAnalyzerRunner($this->projectRoot);
         $options = $this->extractCommonOptions($input);
@@ -299,21 +356,22 @@ class AnalysisService
         /** @var int $timeout */
         $timeout = $options['timeout'];
 
-        // Run the architecture analysis process
-        $architectureRunner->run($realpath, $timeout);
-
-        // For now, return a basic structure since the architecture runner is simplified
-        $results = [
-            'circular_dependencies' => [],
-            'architecture_issues' => [],
-            'dependency_graph' => [],
-            'total_issues' => 0
-        ];
-
-        // Cache results if cache is enabled
-        if ($cacheManager->isCacheEnabled()) {
-            $cacheManager->storeResults('architecture', $realpath, $results);
+        try {
+            $results = $architectureRunner->run($realpath, $timeout);
+        } catch (\Throwable $e) {
+            return [
+                'status' => AnalysisStatus::FAILURE,
+                'experimental' => true,
+                'circular_dependencies' => [],
+                'architecture_issues' => [],
+                'dependency_graph' => [],
+                'total_issues' => 0,
+                'error' => 'Architecture analysis failed: ' . $e->getMessage(),
+            ];
         }
+
+        $results['status'] = AnalysisStatus::EXPERIMENTAL;
+        $results['experimental'] = true;
 
         return $results;
     }
@@ -323,44 +381,17 @@ class AnalysisService
      */
     private function parsePhpcsResults(SymfonyStyle $io, \Symfony\Component\Process\Process $process): array
     {
-        $exitCode = $process->getExitCode();
-        $output = $process->getOutput();
-        $errorOutput = $process->getErrorOutput();
+        $result = $this->resultParser->parsePhpcs($process);
 
-        // Check for process errors
-        if (!$process->isSuccessful() && !in_array($exitCode, [0, 1, 2])) {
-            $io->error('PHPCS process failed with exit code: ' . (string) $exitCode);
-            if (!empty($errorOutput)) {
-                $this->displayErrorOutput($io, $errorOutput);
-            }
-            return ['errors' => 0, 'warnings' => 0, 'issues' => []];
+        if ($result['status'] !== AnalysisStatus::SUCCESS) {
+            $io->error((string) ($result['error'] ?? 'PHPCS analysis failed.'));
+            return $result;
         }
 
-        // Parse JSON output
-        $cleanJsonOutput = $this->extractFirstJsonObject($output);
-        if (empty(trim($cleanJsonOutput))) {
-            $io->success('PHP_CodeSniffer Results: Found 0 errors and 0 warnings.');
-            return ['errors' => 0, 'warnings' => 0, 'issues' => []];
-        }
-
-        /** @var array<string, mixed>|null $data */
-        $data = json_decode($cleanJsonOutput, true);
-        if (json_last_error() !== JSON_ERROR_NONE) {
-            $io->error('Failed to parse PHPCS output: ' . json_last_error_msg());
-            return ['errors' => 0, 'warnings' => 0, 'issues' => []];
-        }
-
-        if ($data === null || !$this->isValidPhpcsOutput($data)) {
-            $io->error('PHPCS output was not in the expected format.');
-            return ['errors' => 0, 'warnings' => 0, 'issues' => []];
-        }
-
-        // Extract totals
-        /** @var array<string, mixed> $data */
-        /** @var array<string, mixed> $totals */
-        $totals = $data['totals'];
-        $errorCount = (int) ($totals['errors'] ?? 0);
-        $warningCount = (int) ($totals['warnings'] ?? 0);
+        $errorCount = $result['errors'];
+        $warningCount = $result['warnings'];
+        /** @var array<int, array<string, mixed>> $issues */
+        $issues = $result['issues'];
 
         $io->writeln(
             sprintf(
@@ -370,49 +401,18 @@ class AnalysisService
             )
         );
 
-        // Display detailed results if there are issues
         if ($errorCount > 0 || $warningCount > 0) {
             $io->newLine();
             $io->comment('Detailed Results:');
 
             $rows = [];
-            $issues = [];
-            /** @var array<string, array<string, mixed>> $files */
-            $files = $data['files'];
-            foreach ($files as $filename => $fileData) {
-                /** @var array<string, mixed> $fileData */
-                /** @var array<int, array<string, mixed>> $messages */
-                $messages = $fileData['messages'];
-                foreach ($messages as $message) {
-                    $relativePath = str_replace($this->projectRoot . '/', '', $filename);
-                    /** @var string $messageType */
-                    $messageType = $message['type'];
-                    $type = $messageType === 'ERROR'
-                        ? "<error>{$messageType}</error>"
-                        : "<fg=yellow>{$messageType}</fg=yellow>";
-                    /** @var int $line */
-                    $line = $message['line'];
-                    /** @var string $messageText */
-                    $messageText = $message['message'];
-                    /** @var string $source */
-                    $source = $message['source'] ?? '';
-                    /** @var bool $fixable */
-                    $fixable = $message['fixable'] ?? false;
-                    /** @var int $severity */
-                    $severity = $message['severity'] ?? 5;
-                    $rows[] = [$relativePath, $line, $type, $messageText];
-
-                    // Store for HTML report (enhanced with categorization data)
-                    $issues[] = [
-                        'type' => $messageType,
-                        'file' => $relativePath,
-                        'line' => $line,
-                        'message' => $messageText,
-                        'source' => $source,
-                        'fixable' => $fixable,
-                        'severity' => $severity
-                    ];
-                }
+            foreach ($issues as $issue) {
+                /** @var string $messageType */
+                $messageType = (string) $issue['type'];
+                $type = $messageType === 'ERROR'
+                    ? "<error>{$messageType}</error>"
+                    : "<fg=yellow>{$messageType}</fg=yellow>";
+                $rows[] = [$issue['file'], $issue['line'], $type, $issue['message']];
             }
 
             if (!empty($rows)) {
@@ -420,11 +420,7 @@ class AnalysisService
             }
         }
 
-        return [
-            'errors' => $errorCount,
-            'warnings' => $warningCount,
-            'issues' => $issues ?? []
-        ];
+        return $result;
     }
 
     /**
@@ -432,34 +428,30 @@ class AnalysisService
      */
     private function parsePhpStanResults(SymfonyStyle $io, \Symfony\Component\Process\Process $process): array
     {
-        $exitCode = $process->getExitCode();
-        $output = $process->getOutput();
-        $errorOutput = $process->getErrorOutput();
+        $result = $this->resultParser->parsePhpStan($process);
 
-        // Check for process errors
-        if (!$process->isSuccessful() && $exitCode !== self::PHPSTAN_ISSUES_FOUND_EXIT_CODE) {
-            $io->error('PHPStan process failed with exit code: ' . (string) $exitCode);
-            if (!empty($errorOutput)) {
-                $this->displayErrorOutput($io, $errorOutput);
-            }
-            return ['issues' => 0, 'issueDetails' => []];
+        if ($result['status'] !== AnalysisStatus::SUCCESS) {
+            $io->error((string) ($result['error'] ?? 'PHPStan analysis failed.'));
+            return $result;
         }
 
-        // Parse PHPStan JSON results
-        $issueDetails = $this->parsePhpStanOutput($output);
-        $issueCount = count($issueDetails);
+        $issueCount = $result['issues'];
+        /** @var array<int, array<string, mixed>> $issueDetails */
+        $issueDetails = $result['issueDetails'];
 
         $io->writeln(sprintf('PHPStan Results: Found %d issues.', $issueCount));
 
-        // Display detailed results if there are issues
         if ($issueCount > 0) {
             $io->newLine();
             $io->comment('Detailed Results:');
 
             $rows = [];
-            /** @var array{file: string, line: int, severity: string, message: string} $issue */
             foreach ($issueDetails as $issue) {
-                $severity = $issue['severity'] === 'error' ? "<error>ERROR</error>" : "<fg=yellow>WARNING</fg=yellow>";
+                /** @var string $severityName */
+                $severityName = (string) $issue['severity'];
+                $severity = $severityName === 'error'
+                    ? "<error>ERROR</error>"
+                    : "<fg=yellow>WARNING</fg=yellow>";
                 $rows[] = [
                     $issue['file'],
                     $issue['line'],
@@ -471,84 +463,7 @@ class AnalysisService
             $io->table(['File', 'Line', 'Severity', 'Message'], $rows);
         }
 
-        return [
-            'issues' => $issueCount,
-            'issueDetails' => $issueDetails
-        ];
-    }
-
-    /**
-     * Parse PHPStan JSON output format
-     */
-    private function parsePhpStanOutput(string $output): array
-    {
-        $issues = [];
-
-        if (empty($output)) {
-            return $issues;
-        }
-
-        // PHPStan outputs JSON format
-        $data = json_decode($output, true);
-
-        if (json_last_error() !== JSON_ERROR_NONE || !is_array($data)) {
-            return $issues;
-        }
-
-        // PHPStan JSON structure:
-        // {"totals":{"errors":X,"file_errors":Y},"files":{"filename":{"errors":N,"messages":[...]}}}
-        if (!isset($data['files']) || !is_array($data['files'])) {
-            return $issues;
-        }
-
-        foreach ($data['files'] as $filename => $fileData) {
-            if (!isset($fileData['messages']) || !is_array($fileData['messages'])) {
-                continue;
-            }
-
-            foreach ($fileData['messages'] as $message) {
-                $filePath = $this->removeProjectRoot($filename);
-
-                $issues[] = [
-                    'file' => $filePath,
-                    'line' => $message['line'] ?? 0,
-                    'column' => 0,
-                    'message' => $message['message'] ?? '',
-                    'severity' => 'error', // PHPStan mainly reports errors
-                    'type' => 'Static Analysis'
-                ];
-            }
-        }
-
-        return $issues;
-    }
-
-    /**
-     * Remove project root path from file path for cleaner display
-     *
-     * @param string $filePath The file path to process
-     *
-     * @return string The processed file path
-     */
-    private function removeProjectRoot(string $filePath): string
-    {
-        $projectRoot = $this->projectRoot;
-
-        // Normalize both paths
-        $normalizedRoot = rtrim(str_replace('\\', '/', $projectRoot), '/');
-        $normalizedFile = str_replace('\\', '/', $filePath);
-
-        // Remove the project root if the file path starts with it
-        if (strpos($normalizedFile, $normalizedRoot . '/') === 0) {
-            return substr($normalizedFile, strlen($normalizedRoot) + 1);
-        }
-
-        // Also handle cases where the file path doesn't have the full project root
-        if (strpos($normalizedFile, '/') === 0) {
-            return ltrim($normalizedFile, '/');
-        }
-
-        return $filePath;
+        return $result;
     }
 
 
@@ -561,60 +476,22 @@ class AnalysisService
         SymfonyStyle $io,
         \Symfony\Component\Process\Process $process
     ): array {
-        $exitCode = $process->getExitCode();
-        $process->getOutput();
-        $errorOutput = $process->getErrorOutput();
+        $result = $this->resultParser->parsePhpMetrics($process);
 
-        // Check for process errors
-        if (!$process->isSuccessful()) {
-            $io->error('PhpMetrics process failed with exit code: ' . (string) $exitCode);
-            if (!empty($errorOutput)) {
-                $this->displayErrorOutput($io, $errorOutput);
-            }
-            return ['complexity' => 0.0, 'functions' => 0];
+        if ($result['status'] !== AnalysisStatus::SUCCESS) {
+            $io->error((string) ($result['error'] ?? 'PhpMetrics analysis failed.'));
+            return $result;
         }
 
-        // Parse text output
-        $output = $process->getOutput();
-        $lines = explode("\n", $output);
-        $averageComplexity = 0.0;
-        $functionCount = 0;
-        $foundComplexity = false;
-        $foundFunctions = false;
-
-        foreach ($lines as $line) {
-            $line = trim($line);
-
-            // Look for complexity metric (should be in the Complexity section)
-            if (str_contains($line, 'Average Cyclomatic complexity by class')) {
-                // Extract the number after the spaces
-                $parts = preg_split('/\s+/', $line);
-                if (count($parts) >= 2) {
-                    $averageComplexity = (float) end($parts);
-                    $foundComplexity = true;
-                }
-            } elseif (str_contains($line, 'Methods') && !str_contains($line, 'Methods by class')) {
-                // Extract the number after the spaces
-                $parts = preg_split('/\s+/', $line);
-                if (count($parts) >= 2) {
-                    $functionCount = (int) end($parts);
-                    $foundFunctions = true;
-                }
-            }
-        }
-
-        if (!$foundComplexity || !$foundFunctions) {
-            $io->error('Could not find expected metrics in PhpMetrics output.');
-            return ['complexity' => 0.0, 'functions' => 0];
-        }
+        /** @var float $averageComplexity */
+        $averageComplexity = $result['complexity'];
+        /** @var int $functionCount */
+        $functionCount = $result['functions'];
 
         $io->writeln(sprintf('PhpMetrics Results: Average Cyclomatic Complexity: %.2f', $averageComplexity));
         $io->writeln(sprintf('Total Functions Analyzed: %d', $functionCount));
 
-        return [
-            'complexity' => $averageComplexity,
-            'functions' => $functionCount
-        ];
+        return $result;
     }
 
     /**
@@ -622,7 +499,10 @@ class AnalysisService
      */
     private function parsePhpcpdResults(SymfonyStyle $io, array $clones): array
     {
-        $results = ['duplicates' => []];
+        $results = [
+            'status' => AnalysisStatus::SUCCESS,
+            'duplicates' => [],
+        ];
         $cloneCount = count($clones);
         $io->writeln(sprintf('PHPCpd Results: Found %d duplicated code blocks.', $cloneCount));
 
@@ -654,13 +534,5 @@ class AnalysisService
         }
 
         return $results;
-    }
-
-    /**
-     * Check if PHPCS output is valid
-     */
-    private function isValidPhpcsOutput(array $data): bool
-    {
-        return isset($data['totals']) && is_array($data['totals']) && isset($data['files']);
     }
 }

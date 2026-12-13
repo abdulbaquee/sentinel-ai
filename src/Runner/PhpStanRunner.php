@@ -6,6 +6,8 @@ namespace Sentinel\Runner;
 
 use Sentinel\Support\ToolExecutor;
 use Sentinel\Support\PhpStanConfigGenerator;
+use Sentinel\Utils\ProcessBuilder;
+use Sentinel\Utils\ProjectRootResolver;
 use Symfony\Component\Process\Process;
 
 class PhpStanRunner extends BaseRunner
@@ -28,9 +30,8 @@ class PhpStanRunner extends BaseRunner
         }
 
         // Determine the target project root (where the code being analyzed is located)
-        $targetProjectRoot = $this->findTargetProjectRoot($absolutePath);
+        $targetProjectRoot = ProjectRootResolver::resolve($absolutePath);
 
-        // Get executable path using ToolExecutor
         $phpstanPath = $this->toolExecutor->getExecutablePath('phpstan');
         $phpstanCommand = [PHP_BINARY, $phpstanPath];
 
@@ -46,13 +47,8 @@ class PhpStanRunner extends BaseRunner
                 $this->lastWarning = $configResult['warning'];
             }
         } else {
-            // Choose config using shared logic in BaseRunner
-            $configPath = $this->resolveConfigPath(
-                $targetProjectRoot,
-                'phpstan.neon',
-                'sentinel_phpstan_config',
-                'PHPStan'
-            );
+            $projectConfig = $targetProjectRoot . '/phpstan.neon';
+            $configPath = is_file($projectConfig) ? $projectConfig : $this->toolExecutor->getPhpStanConfig();
         }
 
         $this->validateConfigFile($configPath, 'PHPStan');
@@ -68,65 +64,23 @@ class PhpStanRunner extends BaseRunner
             $absolutePath
         ]);
 
+        if (isset($configResult) && !$configResult['fallback']) {
+            $baseArgs[] = '--autoload-file=' . $this->toolExecutor->getPhpStanExtensionAutoloader($targetProjectRoot);
+        }
+
         // Critical: Pass target project root as working directory to Process
         $process = $this->createProcess($baseArgs, $timeout, $targetProjectRoot);
 
         // Set the working directory to the target project root for framework extensions
-        $process->setWorkingDirectory($targetProjectRoot);
-        $process->run();
-
-        // Sanity check: Detect if PHPStan analyzed 0 files
-        $output = $process->getOutput();
-        if (preg_match('/No files analysed/i', $output) || preg_match('/0 files? analysed/i', $output)) {
-            $this->lastWarning = "⚠️  PHPStan analyzed 0 files. This usually means config paths are wrong. " .
-                                "Falling back to explicit directory analysis.";
-
-            // Fallback: Analyze specific directories instead of whole project
-            $fallbackArgs = array_merge($phpstanCommand, [
-                'analyse',
-                '--configuration=' . $configPath,
-                '--error-format=json',
-                '--no-progress',
-                '--no-interaction',
-                '--memory-limit=2G',
-                $targetProjectRoot . '/app',
-                $targetProjectRoot . '/config',
-                $targetProjectRoot . '/routes',
-                $targetProjectRoot . '/database'
-            ]);
-
-            $fallbackProcess = $this->createProcess($fallbackArgs, $timeout, $targetProjectRoot);
-            $fallbackProcess->setWorkingDirectory($targetProjectRoot);
-            $fallbackProcess->run();
-
-            return $fallbackProcess;
+        $temp = $this->toolExecutor->getTempDir();
+        $process->setEnv(['TMPDIR' => $temp, 'TMP' => $temp, 'TEMP' => $temp]);
+        try {
+            ProcessBuilder::run($process);
+        } finally {
+            $this->toolExecutor->cleanup();
         }
 
         return $process;
-    }
-
-    /**
-     * Find the project root of the target being analyzed
-     */
-    private function findTargetProjectRoot(string $path): string
-    {
-        // If it's a file, use its directory
-        if (is_file($path)) {
-            $dir = dirname($path);
-        } else {
-            $dir = $path;
-        }
-
-        // Look for composer.json to find the actual project root
-        while ($dir !== dirname($dir)) {
-            if (is_file($dir . '/composer.json')) {
-                return $dir;
-            }
-            $dir = dirname($dir);
-        }
-
-        // Fallback to the directory containing the path
-        return is_file($path) ? dirname($path) : $path;
     }
 
     /**
@@ -136,13 +90,9 @@ class PhpStanRunner extends BaseRunner
     {
         $configGenerator = new PhpStanConfigGenerator();
 
-        // Create a temporary directory for the config file
-        $tempDir = sys_get_temp_dir() . '/sentinel-framework-config-' . uniqid();
-        if (!is_dir($tempDir)) {
-            mkdir($tempDir, 0755, true);
-        }
+        $tempDir = $this->toolExecutor->getTempDir();
 
-        $result = $configGenerator->generate($framework, $tempDir, $targetProjectRoot);
+        $result = $configGenerator->generate($framework, $tempDir, $targetProjectRoot, $this->toolExecutor);
         if ($result['configPath'] === null) {
             throw new \RuntimeException($result['warning'] ?? "Unsupported framework: {$framework}");
         }

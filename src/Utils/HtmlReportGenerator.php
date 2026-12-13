@@ -16,6 +16,13 @@ class HtmlReportGenerator
     /** @var array<string, mixed> */
     private array $phpcpdResults;
 
+    private array $optionalResults = [];
+
+    public function setOptionalResults(array $results): void
+    {
+        $this->optionalResults = $results;
+    }
+
     public function __construct(string $projectName, string $analysisPath)
     {
         $this->projectName = $projectName;
@@ -83,6 +90,24 @@ class HtmlReportGenerator
         $html .= $this->getPhpStanSection();
         $html .= $this->getPhpMetricsSection();
         $html .= $this->getPhpcpdSection();
+        foreach (
+            [
+            'security' => 'Security analysis',
+            'architecture' => 'Architecture analysis',
+            'custom-rules' => 'Custom rules',
+            ] as $key => $title
+        ) {
+            $result = $this->optionalResults[$key] ?? null;
+            if ($result === null) {
+                continue;
+            }
+            if (($result['status'] ?? null) !== AnalysisStatus::SUCCESS) {
+                $html .= $this->unavailableSection($title, $result);
+            } else {
+                $count = $this->escape($result['total_issues'] ?? '');
+                $html .= "<section class='section'><h2>$title</h2><p>Findings: $count</p></section>";
+            }
+        }
         $html .= $this->getHtmlFooter();
 
         return $html;
@@ -91,15 +116,30 @@ class HtmlReportGenerator
     /**
      * Copy CSS file to the same directory as the HTML report
      */
-    public function copyCssFile(string $htmlReportPath): void
+    public function copyCssFile(string $htmlReportPath, ?string $boundary = null): void
     {
         $cssSourcePath = __DIR__ . '/assets/report.css';
-        $cssTargetDir = dirname($htmlReportPath);
-        $cssTargetPath = $cssTargetDir . '/report.css';
+        $cssTargetPath = dirname($htmlReportPath) . '/report.css';
 
-        if (file_exists($cssSourcePath)) {
-            copy($cssSourcePath, $cssTargetPath);
-        }
+        SafeReportWriter::writeFromFile($cssSourcePath, $cssTargetPath, $boundary);
+    }
+
+    private function escape(mixed $value): string
+    {
+        return htmlspecialchars(is_scalar($value) ? (string) $value : '', ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+    }
+
+    private function unavailableSection(string $title, array $result): string
+    {
+        $label = match ($result['status'] ?? null) {
+            AnalysisStatus::FAILURE => 'Failed',
+            AnalysisStatus::UNAVAILABLE => 'Unavailable',
+            AnalysisStatus::EXPERIMENTAL => 'Experimental',
+            default => 'Incomplete',
+        };
+        $diagnostic = $this->escape($result['error'] ?? '');
+        return "<section class='section'><h2>$title</h2>"
+            . "<span class='status-badge warning'>$label</span><p>$diagnostic</p></section>";
     }
 
     private function getHtmlHeader(): string
@@ -111,9 +151,8 @@ class HtmlReportGenerator
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Sentinel AI - Code Quality Report</title>
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <meta http-equiv="Content-Security-Policy"
+          content="default-src 'none'; style-src 'self'; base-uri 'none'; form-action 'none'">
     <link rel="stylesheet" href="report.css">
 </head>
 <body>
@@ -161,37 +200,65 @@ HTML;
             $duplicates = count($this->phpcpdResults['duplicates']);
         }
 
+        $projectName = $this->escape($this->projectName);
+        $analysisPath = $this->escape($this->analysisPath);
+        $styleComplete = ($this->phpcsResults['status'] ?? null) === AnalysisStatus::SUCCESS;
+        $staticComplete = ($this->phpStanResults['status'] ?? null) === AnalysisStatus::SUCCESS;
+        $metricsComplete = ($this->phpMetricsResults['status'] ?? null) === AnalysisStatus::SUCCESS;
+        $duplicatesComplete = ($this->phpcpdResults['status'] ?? null) === AnalysisStatus::SUCCESS;
+        $complete = $styleComplete && $staticComplete && $metricsComplete && $duplicatesComplete;
+        foreach ($this->optionalResults as $result) {
+            if (
+                in_array($result['status'] ?? null, [
+                AnalysisStatus::FAILURE,
+                AnalysisStatus::UNAVAILABLE,
+                AnalysisStatus::INCOMPLETE,
+                ], true)
+            ) {
+                $complete = false;
+            }
+        }
         $totalErrors = $phpcsErrors + $phpStanIssues;
         $formattedComplexity = number_format($complexity, 2);
         $overallStatus = $this->getOverallStatus($totalErrors, $totalWarnings, $complexity, $duplicates);
+
+        $displayErrors = $styleComplete && $staticComplete ? (string) $totalErrors : 'Unavailable';
+        $displayWarnings = $styleComplete ? (string) $totalWarnings : 'Unavailable';
+        $displayComplexity = $metricsComplete ? $formattedComplexity : 'Unavailable';
+        $displayDuplicates = $duplicatesComplete ? (string) $duplicates : 'Unavailable';
+        if (!$complete) {
+            $overallStatus = array_fill_keys(array_keys($overallStatus), 'warning');
+        }
+        $summary = !$complete ? 'Incomplete' : ($totalErrors || $totalWarnings || $duplicates
+            ? 'Findings reported' : 'Analysis complete');
 
         return <<<HTML
         <section class="summary">
             <h2>📊 Analysis Summary</h2>
             <div class="summary-grid">
                 <div class="summary-card">
-                    <div class="value {$overallStatus['phpcs']}">{$totalErrors}</div>
+                    <div class="value {$overallStatus['phpcs']}">{$displayErrors}</div>
                     <div class="label">Total Errors</div>
                 </div>
                 <div class="summary-card">
-                    <div class="value {$overallStatus['warnings']}">{$totalWarnings}</div>
+                    <div class="value {$overallStatus['warnings']}">{$displayWarnings}</div>
                     <div class="label">Total Warnings</div>
                 </div>
                 <div class="summary-card">
-                    <div class="value {$overallStatus['complexity']}">{$formattedComplexity}</div>
+                    <div class="value {$overallStatus['complexity']}">{$displayComplexity}</div>
                     <div class="label">Avg. Complexity</div>
                 </div>
                 <div class="summary-card">
-                    <div class="value {$overallStatus['duplicates']}">{$duplicates}</div>
+                    <div class="value {$overallStatus['duplicates']}">{$displayDuplicates}</div>
                     <div class="label">Duplicate Blocks</div>
                 </div>
             </div>
             <div class="project-meta">
-                <strong>Project:</strong> {$this->projectName}<br>
-                <strong>Analyzed Path:</strong> {$this->analysisPath}<br>
+                <strong>Project:</strong> {$projectName}<br>
+                <strong>Analyzed Path:</strong> {$analysisPath}<br>
                 <strong>Analysis Date:</strong> {$this->timestamp}<br>
                 <strong>Overall Status:</strong>
-                <span class="status-badge {$overallStatus['overall']}">Action Required</span>
+                <span class="status-badge {$overallStatus['overall']}">{$summary}</span>
             </div>
         </section>
 HTML;
@@ -199,6 +266,10 @@ HTML;
 
     private function getPhpcsSection(): string
     {
+        if (($this->phpcsResults['status'] ?? null) !== AnalysisStatus::SUCCESS) {
+            return $this->unavailableSection('Code Style Analysis', $this->phpcsResults);
+        }
+
         // Safely extract values with proper type checking
         $errors = 0;
         $warnings = 0;
@@ -220,8 +291,7 @@ HTML;
 
         $issuesHtml = '';
         if (!empty($issues) && is_array($issues)) {
-            $issuesHtml = '<input type="text" class="search-box" onkeyup="filterTable(\'phpcs-table\', this.value)" ' .
-                'placeholder="Filter issues by file or message...">';
+            $issuesHtml = '';
             $issuesHtml .= '<div class="table-container">';
             $issuesHtml .= '<table id="phpcs-table"><thead><tr><th>File</th><th>Line</th><th>Type</th>' .
                 '<th>Message</th></tr></thead><tbody>';
@@ -232,9 +302,10 @@ HTML;
                     isset($issue['type'], $issue['file'], $issue['line'], $issue['message'])
                 ) {
                     $typeClass = $issue['type'] === 'ERROR' ? 'error' : 'warning';
-                    $issuesHtml .= "<tr><td>{$issue['file']}</td><td>{$issue['line']}</td>" .
-                        "<td><span class='{$typeClass}'>{$issue['type']}</span></td>" .
-                        "<td>{$issue['message']}</td></tr>";
+                    $issuesHtml .= "<tr><td>" . $this->escape($issue['file']) . "</td>" .
+                        "<td>" . $this->escape($issue['line']) . "</td>" .
+                        "<td><span class='{$typeClass}'>" . $this->escape($issue['type']) . "</span></td>" .
+                        "<td>" . $this->escape($issue['message']) . "</td></tr>";
                 }
             }
             $issuesHtml .= '</tbody></table></div>';
@@ -245,7 +316,7 @@ HTML;
 
         return <<<HTML
         <section class="section">
-            <div class="section-header" onclick="toggleSection('phpcs-content')">
+            <div class="section-header">
                 <h2>
                     <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24"
                          fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"
@@ -257,10 +328,9 @@ HTML;
                 </h2>
                 <div>
                     <span class="status-badge {$status}">{$statusText}</span>
-                    <span class="chevron">›</span>
                 </div>
             </div>
-            <div id="phpcs-content" class="section-content">
+            <div id="phpcs-content" class="section-content show">
                 <p>Found {$errors} errors and {$warnings} warnings.</p>
                 {$issuesHtml}
             </div>
@@ -270,6 +340,10 @@ HTML;
 
     private function getPhpStanSection(): string
     {
+        if (($this->phpStanResults['status'] ?? null) !== AnalysisStatus::SUCCESS) {
+            return $this->unavailableSection('Static Code Analysis (PHPStan)', $this->phpStanResults);
+        }
+
         // Safely extract values with proper type checking
         $issues = 0;
         $issueDetails = [];
@@ -286,9 +360,7 @@ HTML;
 
         $issuesHtml = '';
         if (!empty($issueDetails) && is_array($issueDetails)) {
-            $issuesHtml = '<input type="text" class="search-box" ' .
-                'onkeyup="filterTable(\'phpstan-table\', this.value)" ' .
-                'placeholder="Filter issues by file or message...">';
+            $issuesHtml = '';
             $issuesHtml .= '<div class="table-container">';
             $issuesHtml .= '<table id="phpstan-table"><thead><tr><th>File</th><th>Line</th>' .
                 '<th>Severity</th><th>Message</th></tr></thead><tbody>';
@@ -298,9 +370,10 @@ HTML;
                     is_array($issue) &&
                     isset($issue['file'], $issue['line'], $issue['severity'], $issue['message'])
                 ) {
-                    $issuesHtml .= "<tr><td>{$issue['file']}</td><td>{$issue['line']}</td>" .
-                        "<td><span class='error'>{$issue['severity']}</span></td>" .
-                        "<td>{$issue['message']}</td></tr>";
+                    $issuesHtml .= "<tr><td>" . $this->escape($issue['file']) . "</td>" .
+                        "<td>" . $this->escape($issue['line']) . "</td>" .
+                        "<td><span class='error'>" . $this->escape($issue['severity']) . "</span></td>" .
+                        "<td>" . $this->escape($issue['message']) . "</td></tr>";
                 }
             }
             $issuesHtml .= '</tbody></table></div>';
@@ -310,7 +383,7 @@ HTML;
 
         return <<<HTML
         <section class="section">
-            <div class="section-header" onclick="toggleSection('phpstan-content')">
+            <div class="section-header">
                 <h2>
                     <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24"
                          fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"
@@ -321,10 +394,9 @@ HTML;
                 </h2>
                 <div>
                     <span class="status-badge {$status}">{$statusText}</span>
-                    <span class="chevron">›</span>
                 </div>
             </div>
-            <div id="phpstan-content" class="section-content">
+            <div id="phpstan-content" class="section-content show">
                 <p>Found {$issues} issues.</p>
                 {$issuesHtml}
             </div>
@@ -334,6 +406,10 @@ HTML;
 
     private function getPhpMetricsSection(): string
     {
+        if (($this->phpMetricsResults['status'] ?? null) !== AnalysisStatus::SUCCESS) {
+            return $this->unavailableSection('Code Complexity Analysis', $this->phpMetricsResults);
+        }
+
         // Safely extract values with proper type checking
         $complexity = 0.0;
         $functions = 0;
@@ -352,7 +428,7 @@ HTML;
 
         return <<<HTML
         <section class="section">
-            <div class="section-header" onclick="toggleSection('phpmetrics-content')">
+            <div class="section-header">
                 <h2>
                     <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none"
                         stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
@@ -363,10 +439,9 @@ HTML;
                 </h2>
                 <div>
                     <span class="status-badge {$status}">{$statusText}</span>
-                    <span class="chevron">›</span>
                 </div>
             </div>
-            <div id="phpmetrics-content" class="section-content">
+            <div id="phpmetrics-content" class="section-content show">
                 <p>Average Cyclomatic Complexity: {$formattedComplexity}</p>
                 <p>Total Functions Analyzed: {$functions}</p>
                 <div class="complexity-guidelines">
@@ -390,6 +465,10 @@ HTML;
      */
     private function getPhpcpdSection(): string
     {
+        if (($this->phpcpdResults['status'] ?? null) !== AnalysisStatus::SUCCESS) {
+            return $this->unavailableSection('Duplicate Code Detection', $this->phpcpdResults);
+        }
+
         $duplicates = [];
         if (isset($this->phpcpdResults['duplicates']) && is_array($this->phpcpdResults['duplicates'])) {
             $duplicates = $this->phpcpdResults['duplicates'];
@@ -400,9 +479,7 @@ HTML;
 
         $duplicatesHtml = '';
         if (!empty($duplicates)) {
-            $duplicatesHtml = '<input type="text" class="search-box" ' .
-                'onkeyup="filterTable(\'phpcpd-table\', this.value)" ' .
-                'placeholder="Filter duplicates by file...">';
+            $duplicatesHtml = '';
             $duplicatesHtml .= '<div class="table-container">';
             $duplicatesHtml .= '<table id="phpcpd-table"><thead><tr><th>Duplication</th>' .
                 '<th>File A</th><th>File B</th></tr></thead><tbody>';
@@ -412,11 +489,11 @@ HTML;
                     continue;
                 }
 
-                $lines = isset($duplicate['lines']) ? (string)$duplicate['lines'] : '0';
-                $file1 = isset($duplicate['file1']) ? (string)$duplicate['file1'] : '';
-                $file2 = isset($duplicate['file2']) ? (string)$duplicate['file2'] : '';
-                $startLine1 = isset($duplicate['startLine1']) ? (string)$duplicate['startLine1'] : '';
-                $startLine2 = isset($duplicate['startLine2']) ? (string)$duplicate['startLine2'] : '';
+                $lines = $this->escape($duplicate['lines'] ?? '');
+                $file1 = $this->escape($duplicate['file1'] ?? '');
+                $file2 = $this->escape($duplicate['file2'] ?? '');
+                $startLine1 = $this->escape($duplicate['startLine1'] ?? '');
+                $startLine2 = $this->escape($duplicate['startLine2'] ?? '');
 
                 $duplicatesHtml .= "<tr><td>{$lines} lines duplicated</td>" .
                     "<td>{$file1}:{$startLine1}</td>" .
@@ -429,7 +506,7 @@ HTML;
 
         return <<<HTML
         <section class="section">
-            <div class="section-header" onclick="toggleSection('phpcpd-content')">
+            <div class="section-header">
                 <h2>
                     <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none"
                         stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
@@ -442,10 +519,9 @@ HTML;
                 </h2>
                 <div>
                     <span class="status-badge {$status}">{$statusText}</span>
-                    <span class="chevron">›</span>
                 </div>
             </div>
-            <div id="phpcpd-content" class="section-content">
+            <div id="phpcpd-content" class="section-content show">
                 <p>Found {$count} duplicated code blocks.</p>
                 {$duplicatesHtml}
             </div>
@@ -462,46 +538,11 @@ HTML;
     {
         return <<<HTML
         <footer class="footer">
-            <p>Generated by Sentinel AI - Intelligent Code Quality Analysis</p>
+            <p>Generated by Sentinel AI</p>
             <p>Report generated on {$this->timestamp}</p>
         </footer>
     </div>
 
-    <script>
-        function toggleSection(sectionId) {
-            const content = document.getElementById(sectionId);
-            if (content) {
-                content.classList.toggle('show');
-            }
-        }
-
-        function filterTable(tableId, filterValue) {
-            const table = document.getElementById(tableId);
-            const tr = table.getElementsByTagName("tr");
-            const filter = filterValue.toUpperCase();
-
-            for (let i = 1; i < tr.length; i++) { // Start from 1 to skip header row
-                const row = tr[i];
-                const rowText = row.textContent || row.innerText;
-                if (rowText.toUpperCase().indexOf(filter) > -1) {
-                    row.style.display = "";
-                } else {
-                    row.style.display = "none";
-                }
-            }
-        }
-
-        document.addEventListener('DOMContentLoaded', function() {
-            document.querySelectorAll('.section-header').forEach(header => {
-                const content = header.nextElementSibling;
-                if (content && content.classList.contains('section-content')) {
-                    if (header.parentElement.querySelector('.status-badge.danger, .status-badge.warning')) {
-                         content.classList.add('show');
-                    }
-                }
-            });
-        });
-    </script>
 </body>
 </html>
 HTML;

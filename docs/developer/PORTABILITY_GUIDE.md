@@ -1,5 +1,7 @@
 # 🌍 Sentinel AI - Portability Guide
 
+> Historical material. For v1.0.7, follow the [current maintainer procedure](RELEASE_GUIDE.md) and the [verified PHAR installation guide](../user-guides/GLOBAL_INSTALLATION.md). Commands below are archived and should not be used for the current release.
+
 **Ensuring your Sentinel AI project works on any system, any path, any OS!**
 
 ## 🎯 **What Makes a Project Portable?**

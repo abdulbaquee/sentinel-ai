@@ -39,7 +39,7 @@ class FileCacheManagerTest extends TestCase
     {
         $tool = 'phpcs';
         $path = 'src';
-        $results = ['errors' => 5, 'warnings' => 10];
+        $results = ['status' => 'success', 'errors' => 0, 'warnings' => 0, 'issues' => []];
 
         $this->cacheManager->storeResults($tool, $path, $results);
         
@@ -55,7 +55,7 @@ class FileCacheManagerTest extends TestCase
     {
         $tool = 'phpcs';
         $path = 'src';
-        $results = ['errors' => 5, 'warnings' => 10];
+        $results = ['status' => 'success', 'errors' => 0, 'warnings' => 0, 'issues' => []];
 
         $this->cacheManager->storeResults($tool, $path, $results);
         
@@ -71,12 +71,11 @@ class FileCacheManagerTest extends TestCase
 
     public function testGetChangedFiles(): void
     {
-        $this->markTestSkipped('This test needs to be fixed - issue with file path handling in getCurrentFileHashes');
         
         $path = 'src';
         
         // Store initial cache
-        $this->cacheManager->storeResults('phpcs', $path, []);
+        $this->cacheManager->storeResults('phpcs', $path, ['status' => 'success', 'errors' => 0, 'warnings' => 0, 'issues' => []]);
         
         // Get changed files (should be empty initially)
         $changedFiles = $this->cacheManager->getChangedFiles($path);
@@ -87,14 +86,14 @@ class FileCacheManagerTest extends TestCase
         
         // Get changed files (should now include the modified file)
         $changedFiles = $this->cacheManager->getChangedFiles($path);
-        $this->assertContains('test.php', $changedFiles);
+        $this->assertContains('src/test.php', $changedFiles);
     }
 
     public function testClearCache(): void
     {
         $tool = 'phpcs';
         $path = 'src';
-        $results = ['errors' => 5, 'warnings' => 10];
+        $results = ['status' => 'success', 'errors' => 0, 'warnings' => 0, 'issues' => []];
 
         $this->cacheManager->storeResults($tool, $path, $results);
         
@@ -112,7 +111,7 @@ class FileCacheManagerTest extends TestCase
     {
         $tool = 'phpcs';
         $path = 'src';
-        $results = ['errors' => 5, 'warnings' => 10];
+        $results = ['status' => 'success', 'errors' => 0, 'warnings' => 0, 'issues' => []];
 
         $this->cacheManager->storeResults($tool, $path, $results);
         
@@ -123,6 +122,138 @@ class FileCacheManagerTest extends TestCase
         $this->assertArrayHasKey('cache_directory', $stats);
         $this->assertGreaterThan(0, $stats['total_cache_files']);
         $this->assertGreaterThan(0, $stats['total_cache_size']);
+    }
+
+    public function testCacheInvalidationOnCodingStandardChange(): void
+    {
+        $path = 'src';
+        $results = ['status' => 'success', 'errors' => 0, 'warnings' => 0, 'issues' => []];
+
+        $this->cacheManager->storeResults('phpcs', $path, $results, ['standard' => 'PSR12']);
+
+        $this->assertNotNull(
+            $this->cacheManager->getCachedResults('phpcs', $path, ['standard' => 'PSR12'])
+        );
+        $this->assertNull(
+            $this->cacheManager->getCachedResults('phpcs', $path, ['standard' => 'Squiz'])
+        );
+    }
+
+    public function testFrameworkSelectionBypassesCache(): void
+    {
+        $path = 'src';
+        $results = ['status' => 'success', 'issues' => 0, 'issueDetails' => []];
+
+        $this->cacheManager->storeResults('phpstan', $path, $results, ['framework' => 'laravel']);
+
+        $this->assertNull(
+            $this->cacheManager->getCachedResults('phpstan', $path, ['framework' => 'laravel'])
+        );
+        $this->assertNull(
+            $this->cacheManager->getCachedResults('phpstan', $path, ['framework' => 'symfony'])
+        );
+    }
+
+    public function testCacheInvalidationOnConfigurationChange(): void
+    {
+        $path = 'src';
+        $results = ['status' => 'success', 'errors' => 0, 'warnings' => 0, 'issues' => []];
+        $configFile = $this->testProjectRoot . '/config/phpcs.xml';
+        mkdir(dirname($configFile), 0755, true);
+        file_put_contents($configFile, '<ruleset><rule ref="PSR12"/></ruleset>');
+
+        $this->cacheManager->storeResults('phpcs', $path, $results, ['standard' => 'PSR12']);
+        $this->assertTrue($this->cacheManager->isCacheValid('phpcs', $path, ['standard' => 'PSR12']));
+
+        file_put_contents($configFile, '<ruleset><rule ref="PSR1"/></ruleset>');
+
+        $this->assertFalse($this->cacheManager->isCacheValid('phpcs', $path, ['standard' => 'PSR12']));
+    }
+
+    public function testCacheInvalidationOnDependencyLockChange(): void
+    {
+        $path = 'src';
+        $results = ['status' => 'success', 'errors' => 0, 'warnings' => 0, 'issues' => []];
+        $lockFile = $this->testProjectRoot . '/composer.lock';
+        file_put_contents($lockFile, '{"packages":[]}');
+
+        $this->cacheManager->storeResults('phpcs', $path, $results, ['standard' => 'PSR12']);
+        $this->assertTrue($this->cacheManager->isCacheValid('phpcs', $path, ['standard' => 'PSR12']));
+
+        file_put_contents($lockFile, '{"packages":[{"name":"example/package"}]}');
+
+        $this->assertFalse($this->cacheManager->isCacheValid('phpcs', $path, ['standard' => 'PSR12']));
+    }
+
+    public function testFailedAnalyzerResultIsNeverServedFromCache(): void
+    {
+        $path = 'src';
+        $failed = [
+            'status' => 'failure',
+            'errors' => 0,
+            'warnings' => 0,
+            'issues' => [],
+            'error' => 'tool failed',
+        ];
+
+        $this->cacheManager->storeResults('phpcs', $path, $failed, ['standard' => 'PSR12']);
+
+        $this->assertFalse($this->cacheManager->isCacheValid('phpcs', $path, ['standard' => 'PSR12']));
+        $this->assertNull($this->cacheManager->getCachedResults('phpcs', $path, ['standard' => 'PSR12']));
+    }
+
+    public function testCustomStandardsAndProjectPhpStanIncludesBypassCache(): void
+    {
+        $root = $this->testProjectRoot;
+        file_put_contents($root . '/composer.json', '{}');
+        file_put_contents($root . '/phpstan.neon', "includes:\n    - shared.neon\n");
+        file_put_contents($root . '/shared.neon', "parameters:\n    level: 6\n");
+        file_put_contents($root . '/ruleset.xml', '<ruleset name="fixture"><rule ref="PSR12"/></ruleset>');
+        $style = ['status' => 'success', 'errors' => 0, 'warnings' => 0, 'issues' => []];
+        $static = ['status' => 'success', 'issues' => 0, 'issueDetails' => []];
+        $options = ['standard' => $root . '/ruleset.xml'];
+        $this->cacheManager->storeResults('phpcs', 'src', $style, $options);
+        $this->cacheManager->storeResults('phpstan', 'src', $static);
+        self::assertNull($this->cacheManager->getCachedResults('phpcs', 'src', $options));
+        self::assertNull($this->cacheManager->getCachedResults('phpstan', 'src'));
+    }
+
+    public function testMalformedCachedEntryIsRejected(): void
+    {
+        $this->cacheManager->storeResults('phpcs', 'src', [
+            'status' => 'success',
+            'errors' => 0,
+            'warnings' => 0,
+            'issues' => [],
+        ]);
+
+        $files = glob($this->cacheManager->getCacheDir() . '/v3-phpcs_*.json') ?: [];
+        $this->assertCount(1, $files);
+        file_put_contents($files[0], '{"cache_version":3,"tool":"phpcs"');
+
+        $this->assertNull($this->cacheManager->getCachedResults('phpcs', 'src'));
+        $this->assertFalse($this->cacheManager->isCacheValid('phpcs', 'src'));
+    }
+
+    public function testCacheWritesAreAtomicAndPrivate(): void
+    {
+        $this->cacheManager->storeResults('phpcs', 'src', [
+            'status' => 'success',
+            'errors' => 0,
+            'warnings' => 0,
+            'issues' => [],
+        ]);
+
+        $files = glob($this->cacheManager->getCacheDir() . '/v3-*.json') ?: [];
+        $this->assertNotEmpty($files);
+        foreach ($files as $file) {
+            $this->assertSame(0600, fileperms($file) & 0777, 'Cache entries must be private.');
+        }
+        $this->assertSame(
+            [],
+            glob($this->cacheManager->getCacheDir() . '/.sentinel-write-*') ?: [],
+            'Atomic writes must not leave staging files behind.'
+        );
     }
 
     private function removeDirectory(string $dir): void

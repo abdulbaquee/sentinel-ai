@@ -11,7 +11,8 @@ trait TempFileCleanupTrait
      */
     private function cleanupTempDirectory(string $tempDir, ?SymfonyStyle $io = null): void
     {
-        if (!is_dir($tempDir)) {
+        clearstatcache(true, $tempDir);
+        if (is_link($tempDir) || !is_dir($tempDir)) {
             return;
         }
 

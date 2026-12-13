@@ -1,140 +1,133 @@
-#!/bin/bash
+#!/usr/bin/env bash
+set -euo pipefail
+umask 077
 
-# Sentinel AI Clean PHAR Build Script
-# This script builds the PHAR file while suppressing deprecation warnings
+root="$(cd "$(dirname "$0")/.." && pwd)"
+cd "$root"
 
-set -e
-
-# Colors for output
-RED='\033[0;31m'
-GREEN='\033[0;32m'
-YELLOW='\033[1;33m'
-BLUE='\033[0;34m'
-NC='\033[0m' # No Color
-
-# Function to print colored output
-print_status() {
-    echo -e "${BLUE}[INFO]${NC} $1"
+fail() {
+    printf 'ERROR: %s\n' "$1" >&2
+    exit 1
 }
 
-print_success() {
-    echo -e "${GREEN}[SUCCESS]${NC} $1"
+verify_audit() {
+    local label="$1"
+    shift
+    local output
+    output="$("$@")" || fail "Dependency audit failed or advisory data unavailable (${label})."
+    php -r '
+        $raw = stream_get_contents(STDIN);
+        $data = json_decode($raw, true);
+        if (!is_array($data) || !array_key_exists("advisories", $data) || !array_key_exists("abandoned", $data)) {
+            fwrite(STDERR, "Incomplete dependency audit output.\n");
+            exit(1);
+        }
+        if ($data["advisories"] !== [] || $data["abandoned"] !== []) {
+            fwrite(STDERR, "Security advisories or abandoned packages detected.\n");
+            exit(1);
+        }
+    ' <<< "$output" || fail "Dependency audit verification failed (${label})."
 }
 
-print_warning() {
-    echo -e "${YELLOW}[WARNING]${NC} $1"
-}
+mode="${1:---candidate}"
+publishable=false
+revision="$(git rev-parse --verify HEAD)"
+status="$(git status --porcelain=v1 --untracked-files=all)"
+case "$mode" in
+    --candidate)
+        [[ $# -le 1 ]] || fail "Usage: $0 --candidate"
+        ;;
+    --release)
+        [[ $# -eq 2 ]] || fail "Usage: $0 --release APPROVED_FULL_COMMIT"
+        [[ "$2" =~ ^[a-f0-9]{40}$ && "$2" == "$revision" ]] || fail 'Approved commit must be the full HEAD SHA.'
+        [[ -z "$status" ]] || fail 'Release requires a clean source tree.'
+        [[ "${SENTINEL_SKIP_TESTS:-0}" != 1 ]] || fail 'A release requires tests.'
+        ;;
+    *) fail 'Expected --candidate or --release APPROVED_FULL_COMMIT.' ;;
+esac
 
-print_error() {
-    echo -e "${RED}[ERROR]${NC} $1"
-}
+command -v php >/dev/null || fail 'PHP CLI is required.'
+command -v composer >/dev/null || fail 'Composer is required.'
+php -r 'exit(PHP_VERSION_ID >= 80200 && PHP_VERSION_ID < 80400 ? 0 : 1);' \
+    || fail 'Packaging requires actual PHP CLI 8.2.x or 8.3.x.'
 
-# Function to check if command exists
-command_exists() {
-    command -v "$1" >/dev/null 2>&1
-}
+build="$(mktemp -d "${TMPDIR:-/tmp}/sentinel-build.XXXXXXXX")"
+printf 'Private build directory: %s\n' "$build"
+source="$build/source"
+runtime="$build/runtime"
+assets="$build/staged-assets"
+record="$build/private"
+mkdir "$source" "$runtime" "$assets" "$record"
 
-# Function to check requirements
-check_requirements() {
-    print_status "Checking build requirements..."
-    
-    # Check PHP
-    if ! command_exists php; then
-        print_error "PHP is not installed or not in PATH"
-        exit 1
-    fi
-    
-    # Check Composer
-    if ! command_exists composer; then
-        print_error "Composer is not installed or not in PATH"
-        exit 1
-    fi
-    
-    # Check PHP version
-    PHP_VERSION=$(php -r "echo PHP_VERSION;")
-    print_status "PHP version: $PHP_VERSION"
-    
-    if ! php -r "exit(version_compare(PHP_VERSION, '8.2.0', '<') ? 1 : 0);"; then
-        print_error "PHP 8.2 or higher is required. Current version: $PHP_VERSION"
-        exit 1
-    fi
-    
-    print_success "Build requirements met"
-}
+if [[ "$mode" == --release ]]; then
+    git archive "$revision" | tar -xf - -C "$source"
+else
+    git ls-files --cached --others --exclude-standard -z \
+        | rsync -a --from0 --files-from=- ./ "$source/"
+fi
 
-# Function to install dependencies
-install_dependencies() {
-    print_status "Installing dependencies..."
-    
-    if [ ! -d "vendor" ]; then
-        composer install --optimize-autoloader
-    else
-        composer install --optimize-autoloader --no-interaction
-    fi
-    
-    print_success "Dependencies installed"
-}
+cd "$source"
+composer validate --strict --no-check-publish
+composer check-platform-reqs --lock
+composer validate --working-dir=tools/box --strict --no-check-publish
+composer check-platform-reqs --working-dir=tools/box --lock
+composer install --working-dir=tools/box --no-interaction --prefer-dist --no-progress
+composer install --no-interaction --prefer-dist --no-progress
+if [[ "${SENTINEL_SKIP_TESTS:-0}" == 1 ]]; then
+    printf '%s\n' 'Tests skipped. This candidate is non-publishable.'
+else
+    php vendor/bin/phpunit --configuration=config/phpunit.xml --fail-on-skipped | tee "$record/tests.log"
+fi
 
-# Function to build PHAR with suppressed warnings
-build_phar_clean() {
-    print_status "Building PHAR file (suppressing deprecation warnings)..."
-    
-    if [ -f "sentinel.phar" ]; then
-        print_warning "PHAR file already exists, removing..."
-        rm -f sentinel.phar
-    fi
-    
-    # Build PHAR with deprecation warnings suppressed
-    php -d error_reporting="E_ALL & ~E_DEPRECATED" \
-        -d phar.readonly=0 \
-        vendor/bin/box compile 2>/dev/null || {
-        print_error "PHAR build failed"
-        exit 1
-    }
-    
-    if [ ! -f "sentinel.phar" ]; then
-        print_error "PHAR build failed - file not created"
-        exit 1
-    fi
-    
-    # Get file size
-    PHAR_SIZE=$(ls -lh sentinel.phar | awk '{print $5}')
-    print_success "PHAR file built successfully (Size: $PHAR_SIZE)"
-}
+verify_audit "application production" composer audit --locked --no-dev --format=json --no-interaction
+verify_audit "application full" composer audit --locked --format=json --no-interaction
+verify_audit "box toolchain" composer audit --working-dir=tools/box --locked --format=json --no-interaction
 
-# Function to test PHAR
-test_phar() {
-    print_status "Testing PHAR file..."
-    
-    if ! php sentinel.phar --version >/dev/null 2>&1; then
-        print_error "PHAR file test failed"
-        exit 1
-    fi
-    
-    VERSION=$(php sentinel.phar --version)
-    print_success "PHAR test passed: $VERSION"
-}
+if [[ "$mode" == --release ]]; then
+    php vendor/bin/phpstan analyse --configuration=config/phpstan.neon --no-progress --memory-limit=256M src
+    php vendor/bin/phpcs --standard=PSR12 src
+fi
 
-# Function to set permissions
-set_permissions() {
-    print_status "Setting executable permissions..."
-    chmod +x sentinel.phar
-    print_success "Permissions set"
-}
+cp -R bin src config "$runtime/"
+cp box.json composer.json composer.lock LICENSE "$runtime/"
+composer install --working-dir="$runtime" --no-dev --no-interaction --prefer-dist --no-progress \
+    --classmap-authoritative
+composer check-platform-reqs --working-dir="$runtime" --no-dev
+php -d phar.readonly=0 tools/box/vendor/bin/box compile --config=box.json --working-dir="$runtime" --no-parallel
 
-# Main execution
-main() {
-    print_status "Starting clean PHAR build process..."
-    
-    check_requirements
-    install_dependencies
-    build_phar_clean
-    test_phar
-    set_permissions
-    
-    print_success "PHAR build completed successfully!"
-    print_status "You can now use: ./sentinel.phar [command]"
-}
+version="$(php -r 'require "src/Version.php"; echo Sentinel\Version::VERSION;')"
+cp "$runtime/sentinel.phar" "$assets/sentinel.phar"
+cp LICENSE "$assets/LICENSE"
+cp "docs/releases/release-notes-v$version.md" "$assets/RELEASE-NOTES.md"
+php scripts/release-manifest.php generate "$assets"
+scripts/verify-release.sh --candidate "$assets"
+php scripts/verify-nested-dependencies.php "$assets/sentinel.phar" "$record/nested-audit.json"
+php scripts/verify-runtime-inventory.php "$assets/sentinel.phar" composer.lock
+packaged_version="$(php "$assets/sentinel.phar" --version)"
+[[ "$packaged_version" == *"$version"* ]] || fail 'Package version smoke test failed.'
+php "$assets/sentinel.phar" --help >/dev/null
 
-# Run main function
-main "$@"
+if [[ "$mode" == --release ]]; then
+    [[ "$(git -C "$root" rev-parse --verify HEAD)" == "$revision" ]] || fail 'Source HEAD changed during build.'
+    final_status="$(git -C "$root" status --porcelain=v1 --untracked-files=all)"
+    [[ -z "$final_status" ]] || fail 'Source tree changed during build.'
+    [[ -s "$record/tests.log" ]] || fail 'Missing successful test evidence.'
+    publishable=true
+fi
+
+source_dirty=false
+if [[ -n "$status" ]]; then
+    source_dirty=true
+fi
+
+php scripts/write-build-record.php \
+    "$assets" "$record" "$revision" "$publishable" "$version" "$source_dirty" "$record/nested-audit.json"
+if [[ "$publishable" == true ]]; then
+    php scripts/write-build-record.php \
+        "$assets" "$record" "$revision" verify "$version" "$source_dirty" "$record/nested-audit.json"
+    mv "$assets" "$build/publishable"
+    printf 'Verified assets: %s/publishable\n' "$build"
+else
+    mv "$assets" "$build/non-publishable"
+    printf 'Non-publishable candidate: %s/non-publishable\n' "$build"
+fi

@@ -1,5 +1,7 @@
 # Sentinel AI v1.0.4 Release Notes
 
+> **Obsolete installation instructions.** This historical record is retained for traceability. Do not pipe installers or download binaries from `main`/`latest`. Use the approval-gated [v1.0.7 installation guide](../user-guides/GLOBAL_INSTALLATION.md) after publication.
+
 **Release Date**: August 16, 2025  
 **Version**: 1.0.4  
 **Codename**: Cross-Platform PHAR Build Excellence

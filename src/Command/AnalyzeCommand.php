@@ -6,6 +6,8 @@ use Sentinel\Utils\HtmlReportGenerator;
 use Sentinel\Utils\TempFileCleanupTrait;
 use Sentinel\Utils\FileCacheManager;
 use Sentinel\Utils\AnalysisService;
+use Sentinel\Utils\AnalysisStatus;
+use Sentinel\Utils\SafeReportWriter;
 use Sentinel\Support\FrameworkDetector;
 use Sentinel\Support\PhpStanConfigGenerator;
 use Sentinel\Support\FileFinder;
@@ -16,8 +18,6 @@ use Symfony\Component\Console\Input\InputInterface;
 use Symfony\Component\Console\Input\InputOption;
 use Symfony\Component\Console\Output\OutputInterface;
 use Symfony\Component\Console\Style\SymfonyStyle;
-use Symfony\Component\Process\Process;
-use Exception;
 
 #[AsCommand(
     name: 'analyze',
@@ -38,29 +38,22 @@ class AnalyzeCommand extends BaseCommand
             5
         );
         $this->addOption(
-            'html-report',
-            null,
-            InputOption::VALUE_REQUIRED,
-            'Generate additional HTML report at custom location ' .
-                '(reports are automatically generated in sentinel-ai-reports/YYYY-MM-DD/).'
-        );
-        $this->addOption(
             'security',
             null,
             InputOption::VALUE_NONE,
-            'Enable security vulnerability analysis (CVE database integration, dependency scanning)'
+            'Request security analysis (unavailable in v1.0.7; reports an explicit unavailable status)'
         );
         $this->addOption(
             'custom-rules',
             null,
             InputOption::VALUE_NONE,
-            'Enable custom rules analysis (user-defined analysis rules)'
+            'Enable custom rules analysis (user-defined regex and pattern rules)'
         );
         $this->addOption(
             'architecture',
             null,
             InputOption::VALUE_NONE,
-            'Enable architecture analysis (circular dependencies, god classes, etc.)'
+            'Enable experimental heuristic architecture analysis (not verified static analysis)'
         );
         $this->addOption(
             'framework',
@@ -83,8 +76,18 @@ class AnalyzeCommand extends BaseCommand
             return Command::FAILURE;
         }
 
+        try {
+            $this->getCommonOptions($input);
+        } catch (\RuntimeException $error) {
+            $io->error($error->getMessage());
+            return Command::INVALID;
+        }
+
         $io->title('Sentinel AI');
         $io->section('Analyzing: ' . $realpath);
+        if (!$input->getOption('cache-only')) {
+            $io->note('Analyze trusted projects only. Analyzer configurations and autoloaders can execute PHP.');
+        }
 
         // Initialize FileFinder for intelligent file selection
         $io->comment('Searching for relevant PHP files to analyze...');
@@ -92,7 +95,8 @@ class AnalyzeCommand extends BaseCommand
         // Handle single file vs directory
         $analysisPath = is_file($realpath) ? dirname($realpath) : $realpath;
         $fileFinder = new FileFinder($analysisPath);
-        $fileCount = $fileFinder->getPhpFileCount();
+        $fileCount = is_file($realpath) ? (int) (strtolower(pathinfo($realpath, PATHINFO_EXTENSION)) === 'php')
+            : $fileFinder->getPhpFileCount();
 
         if ($fileCount === 0) {
             $io->error('No PHP files found to analyze in the specified path.');
@@ -102,13 +106,31 @@ class AnalyzeCommand extends BaseCommand
         $io->text(sprintf('Found %d PHP files to analyze.', $fileCount));
 
         // Initialize cache manager
-        $cacheManager = new FileCacheManager($this->projectRoot);
-        $useCache = !$input->getOption('no-cache') && $cacheManager->isCacheEnabled();
+        $cacheManager = $input->getOption('no-cache') ? null : new FileCacheManager($this->projectRoot);
+        $useCache = $cacheManager !== null && $cacheManager->isCacheEnabled();
         /** @var bool $cacheOnly */
         $cacheOnly = $input->getOption('cache-only');
+        $analysisService = new AnalysisService($this->projectRoot);
+        $analysisService->setCacheWritesEnabled($useCache);
 
-        if ($useCache) {
-            $io->comment('Incremental analysis cache enabled');
+        if ($cacheOnly && !$useCache) {
+            $io->error('The --cache-only option requires an enabled cache and cannot be combined with --no-cache.');
+            return Command::FAILURE;
+        }
+
+        if (
+            $cacheOnly
+            && ($input->getOption('custom-rules') || $input->getOption('architecture') || $input->getOption('security'))
+        ) {
+            $io->error('--cache-only supports the default analyzers only.');
+            return Command::INVALID;
+        }
+
+        $analysisFailed = false;
+        $analysisIncomplete = false;
+
+        if ($useCache && $cacheManager !== null) {
+            $io->comment('Whole-target analysis cache enabled');
             $changedFiles = $cacheManager->getChangedFiles($analysisPath);
             if (!empty($changedFiles)) {
                 $io->text('Changed files detected: ' . count($changedFiles));
@@ -132,11 +154,13 @@ class AnalyzeCommand extends BaseCommand
         // --- Run PHPCS ---
         $io->comment('Running PHP_CodeSniffer...');
 
-        $analysisService = new AnalysisService($this->projectRoot);
-
         // Check cache first
-        if ($useCache) {
-            $cachedResults = $cacheManager->getCachedResults('phpcs', $analysisPath);
+        if ($useCache && $cacheManager !== null) {
+            $cachedResults = $cacheManager->getCachedResults(
+                'phpcs',
+                $realpath,
+                $analysisService->getCacheContext('phpcs', $input)
+            );
             if ($cachedResults !== null) {
                 $io->text('Using cached PHP_CodeSniffer results');
                 /** @var array{errors: int, warnings: int, issues: array<mixed>} $phpcsResults */
@@ -148,13 +172,24 @@ class AnalyzeCommand extends BaseCommand
                 $io->writeln(sprintf('PHP_CodeSniffer Results: Found %d errors and %d warnings.', $errors, $warnings));
             } elseif ($cacheOnly) {
                 $io->warning('No valid cache found for PHP_CodeSniffer, skipping analysis');
-                $phpcsResults = ['errors' => 0, 'warnings' => 0, 'issues' => []];
+                $phpcsResults = [
+                    'status' => AnalysisStatus::INCOMPLETE,
+                    'errors' => 0,
+                    'warnings' => 0,
+                    'issues' => [],
+                    'error' => 'PHPCS analysis was skipped because no valid cache entry exists.',
+                ];
+                $analysisIncomplete = true;
             } else {
                 $io->text('Cache invalid, running PHP_CodeSniffer analysis');
                 $phpcsResults = $analysisService->runPhpcsAnalysis($io, $realpath, $input, $cacheManager);
             }
         } else {
             $phpcsResults = $analysisService->runPhpcsAnalysis($io, $realpath, $input, $cacheManager);
+        }
+
+        if (($phpcsResults['status'] ?? AnalysisStatus::SUCCESS) === AnalysisStatus::FAILURE) {
+            $analysisFailed = true;
         }
 
         $io->newLine();
@@ -181,8 +216,12 @@ class AnalyzeCommand extends BaseCommand
         $io->comment('Running PHPStan for static analysis...');
 
         // Check cache first
-        if ($useCache) {
-            $cachedResults = $cacheManager->getCachedResults('phpstan', $analysisPath);
+        if ($useCache && $cacheManager !== null) {
+            $cachedResults = $cacheManager->getCachedResults(
+                'phpstan',
+                $realpath,
+                $analysisService->getCacheContext('phpstan', $input, $frameworkToUse)
+            );
             if ($cachedResults !== null) {
                 $io->text('Using cached PHPStan results');
                 /** @var array{issues: int, issueDetails: array<mixed>} $phpStanResults */
@@ -193,7 +232,13 @@ class AnalyzeCommand extends BaseCommand
                 $io->writeln(sprintf('PHPStan Results: Found %d issues.', $issues));
             } elseif ($cacheOnly) {
                 $io->warning('No valid cache found for PHPStan, skipping analysis');
-                $phpStanResults = ['issues' => 0, 'issueDetails' => []];
+                $phpStanResults = [
+                    'status' => AnalysisStatus::INCOMPLETE,
+                    'issues' => 0,
+                    'issueDetails' => [],
+                    'error' => 'PHPStan analysis was skipped because no valid cache entry exists.',
+                ];
+                $analysisIncomplete = true;
             } else {
                 $io->text('Cache invalid, running PHPStan analysis');
                 $phpStanResults = $analysisService->runPhpStanAnalysis(
@@ -213,14 +258,22 @@ class AnalyzeCommand extends BaseCommand
                 $frameworkToUse
             );
         }
+
+        if (($phpStanResults['status'] ?? AnalysisStatus::SUCCESS) === AnalysisStatus::FAILURE) {
+            $analysisFailed = true;
+        }
         // --- End of PHPStan Logic ---
 
         // --- 3. Run PhpMetrics ---
         $io->comment('Running PhpMetrics for complexity analysis...');
 
         // Check cache first
-        if ($useCache) {
-            $cachedResults = $cacheManager->getCachedResults('phpmetrics', $analysisPath);
+        if ($useCache && $cacheManager !== null) {
+            $cachedResults = $cacheManager->getCachedResults(
+                'phpmetrics',
+                $realpath,
+                $analysisService->getCacheContext('phpmetrics', $input)
+            );
             if ($cachedResults !== null) {
                 $io->text('Using cached PhpMetrics results');
                 /** @var array{complexity: float, functions: int} $phpMetricsResults */
@@ -234,7 +287,13 @@ class AnalyzeCommand extends BaseCommand
                 );
             } elseif ($cacheOnly) {
                 $io->warning('No valid cache found for PhpMetrics, skipping analysis');
-                $phpMetricsResults = ['complexity' => 0.0, 'functions' => 0];
+                $phpMetricsResults = [
+                    'status' => AnalysisStatus::INCOMPLETE,
+                    'complexity' => 0.0,
+                    'functions' => 0,
+                    'error' => 'PhpMetrics analysis was skipped because no valid cache entry exists.',
+                ];
+                $analysisIncomplete = true;
             } else {
                 $io->text('Cache invalid, running PhpMetrics analysis');
                 $phpMetricsResults = $analysisService->runPhpMetricsAnalysis($io, $realpath, $input, $cacheManager);
@@ -242,14 +301,22 @@ class AnalyzeCommand extends BaseCommand
         } else {
             $phpMetricsResults = $analysisService->runPhpMetricsAnalysis($io, $realpath, $input, $cacheManager);
         }
+
+        if (($phpMetricsResults['status'] ?? AnalysisStatus::SUCCESS) === AnalysisStatus::FAILURE) {
+            $analysisFailed = true;
+        }
         // --- End of PhpMetrics Logic ---
 
         // --- 4. Run PHPCpd ---
         $io->comment('Running PHPCpd for duplicated code detection...');
 
         // Check cache first
-        if ($useCache) {
-            $cachedResults = $cacheManager->getCachedResults('phpcpd', $analysisPath);
+        if ($useCache && $cacheManager !== null) {
+            $cachedResults = $cacheManager->getCachedResults(
+                'phpcpd',
+                $realpath,
+                $analysisService->getCacheContext('phpcpd', $input)
+            );
             if ($cachedResults !== null) {
                 $io->text('Using cached PHPCpd results');
                 /** @var array{duplicates: array<mixed>} $phpcpdResults */
@@ -261,7 +328,12 @@ class AnalyzeCommand extends BaseCommand
                 $io->writeln(sprintf('PHPCpd Results: Found %d duplicated code blocks.', $duplicateCount));
             } elseif ($cacheOnly) {
                 $io->warning('No valid cache found for PHPCpd, skipping analysis');
-                $phpcpdResults = ['duplicates' => []];
+                $phpcpdResults = [
+                    'status' => AnalysisStatus::INCOMPLETE,
+                    'duplicates' => [],
+                    'error' => 'PHPCpd analysis was skipped because no valid cache entry exists.',
+                ];
+                $analysisIncomplete = true;
             } else {
                 $io->text('Cache invalid, running PHPCpd analysis');
                 $phpcpdResults = $analysisService->runPhpcpdAnalysis(
@@ -269,7 +341,7 @@ class AnalyzeCommand extends BaseCommand
                     $realpath,
                     $input,
                     $cacheManager,
-                    $fileFinder
+                    is_dir($realpath) ? $fileFinder : null
                 );
             }
         } else {
@@ -278,10 +350,12 @@ class AnalyzeCommand extends BaseCommand
                 $realpath,
                 $input,
                 $cacheManager,
-                $fileFinder
+                is_dir($realpath) ? $fileFinder : null
             );
         }
         // --- End of PHPCpd Logic ---
+
+        $optionalResults = [];
 
         // --- 5. Run Security Analysis (if enabled) ---
         /** @var array{vulnerabilities: array<mixed>, outdated_packages: array<mixed>, security_issues: array<mixed>, total_issues: int} $securityResults */
@@ -293,50 +367,17 @@ class AnalyzeCommand extends BaseCommand
         ];
 
         if ($input->getOption('security')) {
-            $io->comment('Running Security Vulnerability Analysis...');
+            $io->comment('Checking Security Vulnerability Analysis availability...');
+            $securityResults = $analysisService->runSecurityAnalysis($io, $realpath, $input, $cacheManager);
+            $optionalResults['security'] = $securityResults;
 
-            // Check cache first
-            if ($useCache) {
-                $cachedResults = $cacheManager->getCachedResults('security', $analysisPath);
-                if ($cachedResults !== null) {
-                    $io->text('Using cached Security analysis results');
-                    /** @var array{total_issues: int, vulnerabilities: array<mixed>, security_issues: array<mixed>, outdated_packages: array<mixed>} $securityResults */
-                    $securityResults = $cachedResults['results'];
-                } elseif ($cacheOnly) {
-                    $io->warning('No valid cache found for Security analysis, skipping analysis');
-                } else {
-                    $io->text('Cache invalid, running Security analysis');
-                    $securityResults = $analysisService->runSecurityAnalysis($io, $realpath, $input, $cacheManager);
-                }
+            if (($securityResults['status'] ?? AnalysisStatus::FAILURE) === AnalysisStatus::UNAVAILABLE) {
+                $analysisIncomplete = true;
+                $io->warning((string) ($securityResults['error'] ?? 'Security analysis is unavailable.'));
+                $io->text('Security analysis is experimental and is not included in a clean-result claim.');
             } else {
-                $securityResults = $analysisService->runSecurityAnalysis($io, $realpath, $input, $cacheManager);
-            }
-
-            // Display security results
-            if ($securityResults['total_issues'] > 0) {
-                $io->newLine();
-                $io->comment('Security Analysis Results:');
-                /** @var int $totalIssues */
-                $totalIssues = $securityResults['total_issues'];
-                $io->writeln(sprintf('Found %d security issues:', $totalIssues));
-
-                if (!empty($securityResults['vulnerabilities'])) {
-                    /** @var array<array-key, mixed> $vulnerabilities */
-                    $vulnerabilities = $securityResults['vulnerabilities'];
-                    $io->writeln(sprintf('  - %d dependency vulnerabilities', count($vulnerabilities)));
-                }
-                if (!empty($securityResults['security_issues'])) {
-                    /** @var array<array-key, mixed> $securityIssues */
-                    $securityIssues = $securityResults['security_issues'];
-                    $io->writeln(sprintf('  - %d code security issues', count($securityIssues)));
-                }
-                if (!empty($securityResults['outdated_packages'])) {
-                    /** @var array<array-key, mixed> $outdatedPackages */
-                    $outdatedPackages = $securityResults['outdated_packages'];
-                    $io->writeln(sprintf('  - %d outdated packages', count($outdatedPackages)));
-                }
-            } else {
-                $io->success('Security Analysis: No security issues found.');
+                $analysisFailed = true;
+                $io->error((string) ($securityResults['error'] ?? 'Security analysis failed.'));
             }
         }
 
@@ -346,10 +387,20 @@ class AnalyzeCommand extends BaseCommand
 
         if ($input->getOption('custom-rules')) {
             $io->comment('Running Custom Rules Analysis...');
-            $customRulesResults = $analysisService->runCustomRulesAnalysis($io, $realpath, $input);
+            try {
+                $customRulesResults = $analysisService->runCustomRulesAnalysis($io, $realpath, $input);
+            } catch (\RuntimeException $error) {
+                $io->error('Custom rules failed: ' . $error->getMessage());
+                $analysisFailed = true;
+                $customRulesResults['status'] = AnalysisStatus::FAILURE;
+                $customRulesResults['error'] = $error->getMessage();
+            }
 
+            $optionalResults['custom-rules'] = $customRulesResults + ['status' => AnalysisStatus::SUCCESS];
             // Display custom rules results
-            if ($customRulesResults['total_issues'] > 0) {
+            if (($customRulesResults['status'] ?? null) === AnalysisStatus::FAILURE) {
+                $io->text('Custom-rule analysis is incomplete.');
+            } elseif ($customRulesResults['total_issues'] > 0) {
                 $io->newLine();
                 $io->comment('Custom Rules Analysis Results:');
                 /** @var int $totalIssues */
@@ -391,37 +442,26 @@ class AnalyzeCommand extends BaseCommand
         ];
 
         if ($input->getOption('architecture')) {
-            $io->comment('Running Architecture Analysis...');
+            $io->comment('Running Architecture Analysis (experimental heuristic)...');
+            $architectureResults = $analysisService->runArchitectureAnalysis(
+                $io,
+                $realpath,
+                $input,
+                $cacheManager
+            );
 
-            // Check cache first
-            if ($useCache) {
-                $cachedResults = $cacheManager->getCachedResults('architecture', $realpath);
-                if ($cachedResults !== null) {
-                    $io->text('Using cached Architecture analysis results');
-                    /** @var array{circular_dependencies: array<mixed>, architecture_issues: array<mixed>, dependency_graph: array<mixed>, total_issues: int} $architectureResults */
-                    $architectureResults = $cachedResults['results'];
-                } elseif ($cacheOnly) {
-                    $io->warning('No valid cache found for Architecture analysis, skipping analysis');
-                } else {
-                    $io->text('Cache invalid, running Architecture analysis');
-                    $architectureResults = $analysisService->runArchitectureAnalysis(
-                        $io,
-                        $realpath,
-                        $input,
-                        $cacheManager
-                    );
-                }
+            $optionalResults['architecture'] = $architectureResults;
+            if (($architectureResults['status'] ?? AnalysisStatus::FAILURE) === AnalysisStatus::FAILURE) {
+                $analysisFailed = true;
+                $io->error((string) ($architectureResults['error'] ?? 'Architecture analysis failed.'));
             } else {
-                $architectureResults = $analysisService->runArchitectureAnalysis(
-                    $io,
-                    $realpath,
-                    $input,
-                    $cacheManager
-                );
+                $io->warning('Architecture analysis is experimental heuristic analysis, not verified static analysis.');
             }
 
             // Display architecture results
-            if ($architectureResults['total_issues'] > 0) {
+            if (($architectureResults['status'] ?? AnalysisStatus::FAILURE) === AnalysisStatus::FAILURE) {
+                $io->text('Architecture analysis is incomplete.');
+            } elseif ($architectureResults['total_issues'] > 0) {
                 $io->newLine();
                 $io->comment('Architecture Analysis Results:');
                 /** @var int $totalIssues */
@@ -439,13 +479,16 @@ class AnalyzeCommand extends BaseCommand
                     $io->writeln(sprintf('  - %d other architecture issues', count($archIssues)));
                 }
             } else {
-                $io->success('Architecture Analysis: No architecture issues found.');
+                $io->note(
+                    'Architecture Analysis (experimental heuristic): no issues reported. '
+                    . 'This is not a verified clean result.'
+                );
             }
         }
 
         // Always generate HTML report automatically
         $htmlReportPath = $this->generateUniqueReportPath($realpath);
-        $this->generateHtmlReport(
+        $reportWritten = $this->generateHtmlReport(
             $io,
             $realpath,
             /** @var array{errors: int, warnings: int, issues: array} */
@@ -456,27 +499,38 @@ class AnalyzeCommand extends BaseCommand
             $phpMetricsResults,
             /** @var array{duplicates: array} */
             $phpcpdResults,
-            $htmlReportPath
+            $htmlReportPath,
+            $optionalResults,
+            $this->projectRoot
         );
-
-        // Open the HTML report in default browser (unless --no-open is specified)
-        if (!$input->getOption('no-open')) {
-            $this->openHtmlReport($io, $htmlReportPath);
-        }
 
         // Also generate custom HTML report if requested
         /** @var string|null $customHtmlReportPath */
         $customHtmlReportPath = $input->getOption('html-report');
         if ($customHtmlReportPath !== null) {
-            $this->generateHtmlReport(
+            $reportWritten = $this->generateHtmlReport(
                 $io,
                 $realpath,
                 $phpcsResults,
                 $phpStanResults,
                 $phpMetricsResults,
                 $phpcpdResults,
-                $customHtmlReportPath
+                $customHtmlReportPath,
+                $optionalResults,
+                null
+            ) && $reportWritten;
+        }
+
+        if (!$reportWritten) {
+            return Command::FAILURE;
+        }
+
+        if ($analysisFailed || $analysisIncomplete) {
+            $io->error(
+                'Analysis finished with failed or unavailable analyzers. '
+                . 'This run must not be treated as a clean analysis.'
             );
+            return Command::FAILURE;
         }
 
         $io->success('Analysis complete!');
@@ -501,16 +555,10 @@ class AnalyzeCommand extends BaseCommand
     {
         // Create reports directory at project root
         $reportsDir = $this->projectRoot . '/sentinel-ai-reports';
-        if (!is_dir($reportsDir)) {
-            mkdir($reportsDir, 0755, true);
-        }
 
         // Create date-based subdirectory
         $dateFolder = date('Y-m-d');
         $dateDir = $reportsDir . '/' . $dateFolder;
-        if (!is_dir($dateDir)) {
-            mkdir($dateDir, 0755, true);
-        }
 
         // Generate unique filename based on analysis path and timestamp
         $timestamp = date('H-i-s');
@@ -527,43 +575,6 @@ class AnalyzeCommand extends BaseCommand
         return $dateDir . '/' . $filename;
     }
 
-    private function openHtmlReport(SymfonyStyle $io, string $htmlReportPath): void
-    {
-        try {
-            $absolutePath = realpath($htmlReportPath);
-            if ($absolutePath === false) {
-                $io->warning('Could not resolve absolute path for HTML report');
-                return;
-            }
-
-            // Convert to file:// URL
-            $fileUrl = 'file://' . $absolutePath;
-
-            // Detect OS and open with appropriate command
-            if (PHP_OS_FAMILY === 'Darwin') {
-                // macOS
-                $process = new Process(['open', $fileUrl]);
-            } elseif (PHP_OS_FAMILY === 'Windows') {
-                // Windows
-                $process = new Process(['cmd', '/c', 'start', '', $fileUrl]);
-            } else {
-                // Linux and other Unix-like systems
-                $process = new Process(['xdg-open', $fileUrl]);
-            }
-
-            $process->run();
-
-            if ($process->isSuccessful()) {
-                $io->success('HTML report opened in default browser');
-            } else {
-                $io->warning('Could not open HTML report automatically. Please open manually: ' . $absolutePath);
-            }
-        } catch (Exception $e) {
-            $io->warning('Could not open HTML report automatically: ' . $e->getMessage());
-            $io->note('Please open manually: ' . $htmlReportPath);
-        }
-    }
-
     /**
      * Generate HTML report for analysis results
      *
@@ -574,8 +585,10 @@ class AnalyzeCommand extends BaseCommand
      * @param array<mixed> $phpMetricsResults PhpMetrics analysis results
      * @param array<mixed> $phpcpdResults     PHPCpd analysis results
      * @param string       $htmlReportPath    The path for the HTML report
+     * @param array<mixed> $optionalResults   Optional analyzer results
+     * @param string|null  $boundary          Required containment boundary, if any
      *
-     * @return void
+     * @return bool
      */
     private function generateHtmlReport(
         SymfonyStyle $io,
@@ -584,8 +597,10 @@ class AnalyzeCommand extends BaseCommand
         array $phpStanResults,
         array $phpMetricsResults,
         array $phpcpdResults,
-        string $htmlReportPath
-    ): void {
+        string $htmlReportPath,
+        array $optionalResults,
+        ?string $boundary
+    ): bool {
         try {
             $projectName = basename($this->projectRoot);
 
@@ -594,25 +609,21 @@ class AnalyzeCommand extends BaseCommand
             $generator->setPhpStanResults($phpStanResults);
             $generator->setPhpMetricsResults($phpMetricsResults);
             $generator->setPhpcpdResults($phpcpdResults);
+            $generator->setOptionalResults($optionalResults);
 
             $html = $generator->generateHtml();
 
-            // Ensure directory exists
-            $directory = dirname($htmlReportPath);
-            if (!is_dir($directory)) {
-                mkdir($directory, 0755, true);
-            }
+            // Write the companion stylesheet first and the HTML second. Both
+            // writes reject symlinked/hard-linked destinations.
+            $generator->copyCssFile($htmlReportPath, $boundary);
+            SafeReportWriter::write($htmlReportPath, $html, $boundary);
 
-            // Write HTML file
-            if (file_put_contents($htmlReportPath, $html) !== false) {
-                // Copy CSS file to the same directory as the HTML report
-                $generator->copyCssFile($htmlReportPath);
-                $io->success("HTML report generated successfully: {$htmlReportPath}");
-            } else {
-                $io->error("Failed to write HTML report to: {$htmlReportPath}");
-            }
+            $io->success("HTML report generated successfully: {$htmlReportPath}");
+            return true;
         } catch (\Exception $e) {
             $io->error("Failed to generate HTML report: " . $e->getMessage());
         }
+
+        return false;
     }
 }

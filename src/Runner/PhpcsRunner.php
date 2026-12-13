@@ -5,6 +5,9 @@ declare(strict_types=1);
 namespace Sentinel\Runner;
 
 use Sentinel\Support\ToolExecutor;
+use Sentinel\Utils\IgnorePatternNormalizer;
+use Sentinel\Utils\ProcessBuilder;
+use Sentinel\Utils\ProjectRootResolver;
 use Symfony\Component\Process\Process;
 
 class PhpcsRunner extends BaseRunner
@@ -26,19 +29,16 @@ class PhpcsRunner extends BaseRunner
         }
 
         // Determine the target project root (where the code being analyzed is located)
-        $targetProjectRoot = $this->findTargetProjectRoot($absolutePath);
+        $targetProjectRoot = ProjectRootResolver::resolve($absolutePath);
 
-        // Get executable path using ToolExecutor
         $phpcsPath = $this->toolExecutor->getExecutablePath('phpcs');
-
-        // Ensure we have an absolute path for PHPCS
-        if (!is_file($phpcsPath)) {
-            $phpcsPath = realpath($this->projectRoot . '/' . $phpcsPath);
-        } else {
-            $phpcsPath = realpath($phpcsPath);
-        }
-
         $phpcsCommand = [PHP_BINARY, $phpcsPath];
+
+        // Pass the target relative to the working directory. PHPCS applies
+        // --ignore patterns to the path it receives, so passing an absolute
+        // path under /var or /tmp can make broad defaults such as "var/*" or
+        // "tmp/*" suppress the entire analysis.
+        $analysisTarget = $this->makeRelativeToRoot($absolutePath, $targetProjectRoot);
 
         // Build robust command following ChatGPT's approach
         $baseArgs = array_merge($phpcsCommand, [
@@ -46,7 +46,7 @@ class PhpcsRunner extends BaseRunner
             '--report=json',
             '--no-colors',
             '--no-cache',                      // Disable PHPCS cache to avoid issues
-            $absolutePath                      // Always pass absolute target path
+            $analysisTarget                    // Relative target path
         ]);
 
         // Enhanced ignore pattern handling
@@ -58,9 +58,29 @@ class PhpcsRunner extends BaseRunner
         // Critical: Pass target project root as working directory to Process
         // This ensures PHPCS can find coding standards and configs relative to the project
         $process = $this->createProcess($baseArgs, $timeout, $targetProjectRoot);
-        $process->run();
+        ProcessBuilder::run($process);
 
         return $process;
+    }
+
+    /**
+     * Make a path relative to the target project root when possible.
+     */
+    private function makeRelativeToRoot(string $path, string $projectRoot): string
+    {
+        $normalizedRoot = rtrim(str_replace('\\', '/', $projectRoot), '/');
+        $normalizedPath = str_replace('\\', '/', $path);
+
+        if ($normalizedPath === $normalizedRoot) {
+            return '.';
+        }
+
+        if (str_starts_with($normalizedPath, $normalizedRoot . '/')) {
+            $relative = substr($normalizedPath, strlen($normalizedRoot) + 1);
+            return $relative !== '' ? $relative : '.';
+        }
+
+        return $path;
     }
 
     /**
@@ -68,56 +88,46 @@ class PhpcsRunner extends BaseRunner
      */
     private function buildIgnorePatterns(?string $userIgnore, string $projectRoot): string
     {
-        $defaultPatterns = [
-            'vendor/*',
-            'var/*',
-            'node_modules/*',
-            '.git/*',
-            'storage/*',
-            'cache/*',
-            'tmp/*',
-            'temp/*',
-            'build/*',
-            'dist/*',
-            'coverage/*',
-            '.phpunit.cache/*'
-        ];
+        $root = rtrim(str_replace('\\', '/', $projectRoot), '/');
+
+        // Anchor every pattern to the analyzed project. PHPCS applies ignore
+        // patterns to absolute paths, so an unanchored "var/*" or "tmp/*"
+        // would suppress projects living under /var or /tmp.
+        $defaultPatterns = array_map(
+            static fn (string $pattern): string => $root . '/' . $pattern,
+            [
+                'vendor/*',
+                'var/*',
+                'node_modules/*',
+                '.git/*',
+                'storage/*',
+                'cache/*',
+                'tmp/*',
+                'temp/*',
+                'build/*',
+                'dist/*',
+                'coverage/*',
+                '.phpunit.cache/*',
+            ]
+        );
 
         $patterns = $defaultPatterns;
 
-        // Add user-specified ignore patterns
+        // Add user-specified ignore patterns, also anchored to the project
+        // root unless the user supplied an absolute pattern.
         if ($userIgnore !== null && $userIgnore !== '') {
-            $userPatterns = array_map('trim', explode(',', $userIgnore));
-            $patterns = array_merge($patterns, $userPatterns);
+            foreach (array_map('trim', explode(',', $userIgnore)) as $pattern) {
+                if ($pattern === '') {
+                    continue;
+                }
+
+                $patterns[] = IgnorePatternNormalizer::absoluteForRoot($pattern, $root);
+            }
         }
 
         // Remove duplicates and empty patterns
         $patterns = array_filter(array_unique($patterns));
 
         return implode(',', $patterns);
-    }
-
-    /**
-     * Find the project root of the target being analyzed
-     */
-    private function findTargetProjectRoot(string $path): string
-    {
-        // If it's a file, use its directory
-        if (is_file($path)) {
-            $dir = dirname($path);
-        } else {
-            $dir = $path;
-        }
-
-        // Look for composer.json to find the actual project root
-        while ($dir !== dirname($dir)) {
-            if (is_file($dir . '/composer.json')) {
-                return $dir;
-            }
-            $dir = dirname($dir);
-        }
-
-        // Fallback to the directory containing the path
-        return is_file($path) ? dirname($path) : $path;
     }
 }

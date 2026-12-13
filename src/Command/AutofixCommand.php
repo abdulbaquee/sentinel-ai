@@ -3,17 +3,20 @@
 namespace Sentinel\Command;
 
 use RuntimeException;
-use Sentinel\Utils\AnalysisService;
-use Sentinel\Utils\FileCacheManager;
+use Sentinel\Support\ToolExecutor;
+use Sentinel\Utils\AnalysisStatus;
+use Sentinel\Utils\AutofixScope;
+use Sentinel\Utils\ToolResultParser;
 use Sentinel\Utils\IssueCategorizerService;
 use Sentinel\Utils\InteractiveAutofixHandler;
-use Sentinel\Utils\PharAwareTrait;
+use Sentinel\Utils\ProjectRootResolver;
 use Symfony\Component\Console\Attribute\AsCommand;
 use Symfony\Component\Console\Command\Command;
 use Symfony\Component\Console\Input\InputInterface;
 use Symfony\Component\Console\Input\InputOption;
 use Symfony\Component\Console\Output\OutputInterface;
 use Symfony\Component\Console\Style\SymfonyStyle;
+use Sentinel\Utils\ProcessBuilder;
 use Symfony\Component\Process\Process;
 
 #[AsCommand(
@@ -22,14 +25,12 @@ use Symfony\Component\Process\Process;
 )]
 class AutofixCommand extends BaseCommand
 {
-    use PharAwareTrait;
+    private AutofixScope $scope;
+    private ToolExecutor $tools;
+    private string $targetRoot;
 
-    /** @var int */
-    private const PHPCBF_VIOLATIONS_FIXED_EXIT_CODE = 1;
-    /** @var int */
-    private const PHPCBF_NO_VIOLATIONS_EXIT_CODE = 0;
-    /** @var int */
-    private const PHPCBF_VIOLATIONS_FOUND_EXIT_CODE = 2;
+    /** @var array<string, string> */
+    private array $eligibleFiles;
 
     protected function configure(): void
     {
@@ -75,7 +76,12 @@ class AutofixCommand extends BaseCommand
         $io->section('Auto-fixing: ' . $realpath);
 
         // Get options
-        $options = $this->getCommonOptions($input);
+        try {
+            $options = $this->getCommonOptions($input);
+        } catch (RuntimeException $error) {
+            $io->error($error->getMessage());
+            return Command::INVALID;
+        }
         /** @var bool $force */
         $force = $input->getOption('force');
         /** @var bool $dryRun */
@@ -88,6 +94,42 @@ class AutofixCommand extends BaseCommand
         $interactive = $input->getOption('interactive');
         /** @var bool $showCategories */
         $showCategories = $input->getOption('show-categories');
+
+        $categoryNames = array_keys((new IssueCategorizerService())->getCategorizerConfig());
+        if ($categories !== null && array_diff(array_map('trim', explode(',', $categories)), $categoryNames)) {
+            $io->error('Unknown auto-fix category.');
+            return Command::INVALID;
+        }
+        if ($riskLevel !== null && !in_array($riskLevel, ['low', 'medium', 'high'], true)) {
+            $io->error('Invalid risk level. Use low, medium or high.');
+            return Command::INVALID;
+        }
+        if (count(array_filter([$categories !== null, $riskLevel !== null, $showCategories, $interactive])) > 1) {
+            $io->error('Choose one auto-fix selector.');
+            return Command::INVALID;
+        }
+        if (!in_array($options['standard'], ['MySource', 'PEAR', 'PSR1', 'PSR2', 'PSR12', 'Squiz', 'Zend'], true)) {
+            $io->error('Auto-fix requires a bundled PHP_CodeSniffer standard such as PSR12.');
+            return Command::INVALID;
+        }
+
+        try {
+            $requestedPath = $input->getArgument('path');
+            AutofixScope::rejectLinkedTarget($requestedPath);
+            $this->targetRoot = ProjectRootResolver::resolve($realpath);
+            $this->scope = new AutofixScope($this->targetRoot, $realpath, $options['ignore']);
+            $this->eligibleFiles = $this->scope->snapshot();
+            $this->tools = new ToolExecutor();
+            $io->text('Exclusion root: ' . $this->targetRoot);
+        } catch (RuntimeException $error) {
+            $io->error($error->getMessage());
+            return Command::FAILURE;
+        }
+
+        if ($this->eligibleFiles === []) {
+            $io->text('No eligible files in the requested scope.');
+            return Command::SUCCESS;
+        }
 
         // Handle show-categories option (non-interactive quick info)
         if ($showCategories) {
@@ -108,131 +150,31 @@ class AutofixCommand extends BaseCommand
         return $this->handleDefaultInteractiveMode($input, $output, $realpath, $options, $dryRun, $force);
     }
 
-    private function displayAutofixResults(SymfonyStyle $io, Process $process, bool $dryRun): void
+    private function discover(SymfonyStyle $io, array $options): ?array
     {
-        $exitCode = $process->getExitCode();
-        $output = $process->getOutput();
-        $errorOutput = $process->getErrorOutput();
-
-        // Check for process errors
-        if (
-            !$process->isSuccessful() && !in_array($exitCode, [
-                self::PHPCBF_VIOLATIONS_FIXED_EXIT_CODE,
-                self::PHPCBF_NO_VIOLATIONS_EXIT_CODE,
-                self::PHPCBF_VIOLATIONS_FOUND_EXIT_CODE
-            ])
-        ) {
-            $io->error('PHPCBF process failed with exit code: ' . (string) $exitCode);
-            if (!empty($errorOutput)) {
-                $io->text('Error output:');
-                $io->text($errorOutput);
+        try {
+            $process = $this->createScopedProcess('phpcs', $options);
+            ProcessBuilder::run($process);
+            $result = (new ToolResultParser($this->targetRoot))->parsePhpcs($process);
+            if ($result['status'] === AnalysisStatus::SUCCESS) {
+                return $result;
             }
-            return;
+            $io->error($result['error'] ?? 'PHPCS discovery failed.');
+        } catch (RuntimeException $error) {
+            $io->error('PHPCS discovery failed: ' . $error->getMessage());
         }
+        return null;
+    }
 
-        // Parse JSON output
-        $cleanJsonOutput = $this->extractFirstJsonObject($output);
-        if ($cleanJsonOutput === '' || empty(trim($cleanJsonOutput))) {
-            if ($dryRun) {
-                $io->success('No code style issues found that need fixing.');
-            } else {
-                $io->success('No code style issues were fixed.');
-            }
-            return;
-        }
-
-        /** @var array<string, mixed>|null $data */
-        $data = json_decode($cleanJsonOutput, true);
-        if (json_last_error() !== JSON_ERROR_NONE) {
-            $io->error('Failed to parse PHPCBF output: ' . json_last_error_msg());
-            return;
-        }
-
-        if ($data === null || !$this->isValidPhpcbfOutput($data)) {
-            $io->error('PHPCBF output was not in the expected format.');
-            return;
-        }
-
-        // Display summary
-        $totals = $data['totals'];
-
-        // Safely extract integer values from mixed totals array
-        $fixedCount = 0;
-        $errorCount = 0;
-        $warningCount = 0;
-
-        if (is_array($totals)) {
-            $fixedCount = isset($totals['fixed']) && is_int($totals['fixed']) ? $totals['fixed'] : 0;
-            $errorCount = isset($totals['errors']) && is_int($totals['errors']) ? $totals['errors'] : 0;
-            $warningCount = isset($totals['warnings']) && is_int($totals['warnings']) ? $totals['warnings'] : 0;
-        }
-
-        if ($dryRun) {
-            $io->writeln(
-                sprintf(
-                    'PHPCBF Results: Found %d errors and %d warnings that can be auto-fixed.',
-                    $errorCount,
-                    $warningCount
-                )
-            );
-        } else {
-            $io->writeln(
-                sprintf(
-                    'PHPCBF Results: Fixed %d issues (%d errors, %d warnings).',
-                    $fixedCount,
-                    $errorCount,
-                    $warningCount
-                )
-            );
-        }
-
-        // Display detailed results if there are issues
-        if ($errorCount > 0 || $warningCount > 0) {
-            $io->newLine();
-            $io->comment('Detailed Results:');
-
-            $rows = [];
-            /** @var array<string, array<string, mixed>> $files */
-            $files = $data['files'];
-            foreach ($files as $filename => $fileData) {
-                /** @var array<string, mixed> $fileData */
-                /** @var array<int, array<string, mixed>> $messages */
-                $messages = $fileData['messages'];
-                foreach ($messages as $message) {
-                    $relativePath = str_replace($this->projectRoot . '/', '', $filename);
-                    /** @var string $messageType */
-                    $messageType = $message['type'];
-                    $type = $messageType === 'ERROR'
-                        ? "<error>{$messageType}</error>"
-                        : "<fg=yellow>{$messageType}</fg=yellow>";
-                    /** @var int $line */
-                    $line = $message['line'];
-                    /** @var string $messageText */
-                    $messageText = $message['message'];
-                    $rows[] = [$relativePath, $line, $type, $messageText];
-                }
-            }
-
-            if (!empty($rows)) {
-                $io->table(['File', 'Line', 'Type', 'Message'], $rows);
-            }
-        }
-
-        // Show summary message
-        if ($dryRun) {
-            if ($errorCount > 0 || $warningCount > 0) {
-                $io->note('Run without --dry-run to apply these fixes.');
-            } else {
-                $io->success('Your code is already compliant with the selected standard.');
-            }
-        } else {
-            if ($fixedCount > 0) {
-                $io->success('Auto-fix completed successfully!');
-                $io->text('Review the changes and test your code to ensure everything works correctly.');
-            } else {
-                $io->success('No issues were fixed. Your code may already be compliant.');
-            }
-        }
+    protected function createScopedProcess(string $tool, array $options, array $args = []): Process
+    {
+        return new Process(array_merge(
+            [PHP_BINARY, $this->tools->getExecutablePath($tool)],
+            ['--standard=' . $options['standard'], '--no-colors', '--no-cache'],
+            $tool === 'phpcs' ? ['--report=json'] : [],
+            $args,
+            array_keys($this->eligibleFiles)
+        ), $this->targetRoot, null, null, $options['timeout']);
     }
 
     /**
@@ -268,10 +210,10 @@ class AutofixCommand extends BaseCommand
 
         // Analyze the code to get PHPCS results with categorization data
         $io->comment('Analyzing code to categorize issues...');
-        $analysisService = new AnalysisService($this->projectRoot);
-        $cacheManager = new FileCacheManager($this->projectRoot);
-
-        $results = $analysisService->runPhpcsAnalysis($io, $realpath, $input, $cacheManager);
+        $results = $this->discover($io, $options);
+        if ($results === null) {
+            return Command::FAILURE;
+        }
 
         if ($results['errors'] === 0 && $results['warnings'] === 0) {
             $io->success('No code style issues found. Your code is already compliant!');
@@ -541,10 +483,10 @@ class AutofixCommand extends BaseCommand
 
         // First, analyze the code to get PHPCS results with categorization data
         $io->comment('Analyzing code to categorize issues...');
-        $analysisService = new AnalysisService($this->projectRoot);
-        $cacheManager = new FileCacheManager($this->projectRoot);
-
-        $phpcsResults = $analysisService->runPhpcsAnalysis($io, $realpath, $input, $cacheManager);
+        $phpcsResults = $this->discover($io, $options);
+        if ($phpcsResults === null) {
+            return Command::FAILURE;
+        }
 
         if (empty($phpcsResults['issues'])) {
             $io->success('No issues found. Your code is already compliant!');
@@ -588,14 +530,21 @@ class AutofixCommand extends BaseCommand
             }
 
             // Confirm selection
-            if (!$interactiveHandler->confirmSelection($io, $selectedCategories, $categorizedIssues)) {
+            if (!$force && !$interactiveHandler->confirmSelection($io, $selectedCategories, $categorizedIssues)) {
                 $io->info('Auto-fix cancelled by user.');
                 return Command::SUCCESS;
             }
         } elseif ($categories !== null && $categories !== '') {
             $selectedCategories = array_map('trim', explode(',', $categories));
         } elseif ($riskLevel !== null && $riskLevel !== '') {
-            $selectedCategories = $this->getCategoriesByRiskLevel($categorizedIssues, $riskLevel);
+            if (!in_array($riskLevel, ['low', 'medium', 'high'], true)) {
+                $io->error('Invalid risk level. Use low, medium or high.');
+                return Command::FAILURE;
+            }
+
+            // Use the categorizer's category-name list, not the category
+            // data map: filterIssuesByCategories() expects category names.
+            $selectedCategories = $categorizer->getCategoriesByRiskLevel($riskLevel);
         }
 
         if (empty($selectedCategories)) {
@@ -622,34 +571,6 @@ class AutofixCommand extends BaseCommand
     }
 
     /**
-     * Get categories by risk level
-     *
-     * @param array<string, array<string, mixed>> $categorizedIssues Categorized issues data
-     * @param string $maxRiskLevel Maximum risk level to include
-     * @return array<string, mixed> Selected categories
-     */
-    private function getCategoriesByRiskLevel(array $categorizedIssues, string $maxRiskLevel): array
-    {
-        $riskLevels = ['low' => 1, 'medium' => 2, 'high' => 3];
-        $maxRisk = $riskLevels[$maxRiskLevel] ?? 1;
-
-        $selectedCategories = [];
-        foreach ($categorizedIssues as $categoryKey => $categoryData) {
-            /** @var array<string, mixed> $categoryData */
-            $riskValue = $categoryData['risk'] ?? 'high';
-            $riskString = is_string($riskValue) ? $riskValue : 'high';
-            $categoryRisk = $riskLevels[$riskString] ?? 3;
-            $fixableCount = $categoryData['fixable_count'] ?? 0;
-            $fixableCountInt = is_int($fixableCount) ? $fixableCount : 0;
-            if ($categoryRisk <= $maxRisk && $fixableCountInt > 0) {
-                $selectedCategories[$categoryKey] = $categoryData;
-            }
-        }
-
-        return $selectedCategories;
-    }
-
-    /**
      * Run PHPCBF with specific source filters
      */
     private function runCategorizedPhpcbf(
@@ -660,137 +581,151 @@ class AutofixCommand extends BaseCommand
         bool $dryRun,
         bool $force
     ): int {
-        // Get PHPCBF command using PharAwareTrait
-        $targetProjectRoot = $this->findTargetProjectRoot($realpath);
-        $phpcbfCommand = $this->getBinaryCommandArray('phpcbf', $targetProjectRoot);
+        $sniffs = [];
+        foreach ($sources as $source) {
+            $sniff = implode('.', array_slice(explode('.', $source), 0, 3));
+            if (preg_match('/^[a-zA-Z0-9_]+\\.[a-zA-Z0-9_]+\\.[a-zA-Z0-9_]+$/D', $sniff) !== 1) {
+                $io->error('PHPCS returned an invalid sniff identifier.');
+                return Command::FAILURE;
+            }
+            $sniffs[$sniff] = true;
+        }
 
-        // Check if PHPCBF is available by attempting to get the command
-        // The getBinaryCommandArray method already handles PHAR vs regular execution
-        $testProcess = new Process(array_merge($phpcbfCommand, ['--version']));
-        $testProcess->setTimeout(30);
-        $testProcess->run();
-
-        if (!$testProcess->isSuccessful()) {
-            $io->error('PHPCBF is not available. Please ensure squizlabs/php_codesniffer is installed.');
-            $io->text('Install with: composer require --dev squizlabs/php_codesniffer');
+        if ($sniffs === []) {
+            $io->error('No valid sniffs were selected.');
             return Command::FAILURE;
         }
 
-        // Build PHPCBF command with source filtering
-        /** @var string $standard */
-        $standard = $options['standard'];
-        $commandArgs = array_merge($phpcbfCommand, [
-            '--standard=' . $standard,
-            '--report=json',
-        ]);
+        $tool = $dryRun ? 'phpcs' : 'phpcbf';
+        $io->note('A selected sniff can apply multiple corrections in eligible files.');
 
-        // Extract sniff codes from sources (remove message codes)
-        // Convert "PSR2.Classes.ClassDeclaration.SpaceAfterKeyword" to "PSR2.Classes.ClassDeclaration"
-        if (!empty($sources)) {
-            $sniffCodes = array_unique(array_map(function (string $source) {
-                $parts = explode('.', $source);
-                if (count($parts) >= 3) {
-                    return implode('.', array_slice($parts, 0, 3));
-                }
-                return $source;
-            }, $sources));
-
-            /** @var array<string> $sniffCodes */
-            $sniffsFilter = implode(',', $sniffCodes);
-            $commandArgs[] = '--sniffs=' . $sniffsFilter;
+        if (!$dryRun && !$force && !$io->confirm('Apply fixes to the eligible files?', false)) {
+            $io->text('Auto-fix cancelled by user.');
+            return Command::SUCCESS;
         }
-
-        // Add ignore patterns if specified
-        if ($options['ignore'] !== null) {
-            /** @var string $ignoreString */
-            $ignoreString = $options['ignore'];
-            $ignorePatterns = explode(',', $ignoreString);
-            foreach ($ignorePatterns as $pattern) {
-                $commandArgs[] = '--ignore=' . trim($pattern);
-            }
-        }
-
-        // For dry-run, use phpcs instead of phpcbf
-        if ($dryRun) {
-            $commandArgs[0] = str_replace('phpcbf', 'phpcs', $commandArgs[0]);
-        }
-
-        // Add the path to analyze
-        $commandArgs[] = $realpath;
-
-        // Show command that will be executed
-        $io->comment('Command to be executed:');
-        $io->text('  ' . implode(' ', $commandArgs));
-
-        // Confirm with user unless --force is used
-        if (!$force && !$dryRun) {
-            $io->newLine();
-            $io->warning('This will modify your source code files in the selected categories.');
-
-            if (!$io->confirm('Do you want to proceed with categorized auto-fixing?', false)) {
-                $io->text('Auto-fix cancelled by user.');
-                return Command::SUCCESS;
-            }
-        }
-
-        // Execute PHPCBF/PHPCS
-        $io->newLine();
-        $io->comment('Running categorized PHP_CodeSniffer Beautifier...');
-
-        $process = new Process($commandArgs);
-        /** @var int $timeout */
-        $timeout = $options['timeout'];
-        $process->setTimeout($timeout);
 
         try {
-            $process->run();
-        } catch (RuntimeException $e) {
-            $io->error('PHPCBF process failed: ' . $e->getMessage());
+            $process = $this->createScopedProcess($tool, $options, ['--sniffs=' . implode(',', array_keys($sniffs))]);
+            if ($this->scope->snapshot() !== $this->eligibleFiles) {
+                throw new RuntimeException('Eligible files changed since discovery. Run auto-fix again.');
+            }
+            $io->comment($dryRun ? 'Read-only PHPCS preview command:' : 'PHPCBF command:');
+            $io->text(sprintf(
+                '%s (%d eligible files)',
+                $this->tools->getExecutablePath($tool),
+                count($this->eligibleFiles)
+            ));
+            ProcessBuilder::run($process);
+
+            if ($dryRun) {
+                $preview = (new ToolResultParser($this->targetRoot))->parsePhpcs($process);
+                if ($preview['status'] !== AnalysisStatus::SUCCESS) {
+                    $io->error($preview['error'] ?? 'PHPCS preview failed.');
+                    return Command::FAILURE;
+                }
+                $io->text(sprintf(
+                    'Found %d errors and %d warnings in selected sniffs.',
+                    $preview['errors'],
+                    $preview['warnings']
+                ));
+                return Command::SUCCESS;
+            }
+
+            $changed = $this->reportChangedFiles($io, 'PHPCBF completion');
+            if ($changed === null) {
+                return Command::FAILURE;
+            }
+            $changedCount = count($changed);
+            $io->text(sprintf('PHPCBF changed %d eligible files.', $changedCount));
+            $exitCode = $process->getExitCode();
+            if ($exitCode === 2) {
+                $io->error(
+                    'PHPCBF left fixable violations. Review the Git diff and run project tests before retrying.'
+                );
+                return Command::FAILURE;
+            }
+            if (!in_array($exitCode, [0, 1], true) || ($exitCode === 1) !== ($changedCount > 0)) {
+                $io->error(
+                    'PHPCBF failed or reported an unexpected result. '
+                    . 'Review the Git diff and run project tests before retrying.'
+                );
+                return Command::FAILURE;
+            }
+
+            $verification = $this->discover($io, $options);
+            if ($verification === null) {
+                return Command::FAILURE;
+            }
+            foreach ($verification['issues'] as $issue) {
+                $sniff = implode('.', array_slice(explode('.', $issue['source']), 0, 3));
+                if ($issue['fixable'] && isset($sniffs[$sniff])) {
+                    $io->error(
+                        'Fixable violations from selected sniffs remain. '
+                        . 'Review the Git diff and run project tests before retrying.'
+                    );
+                    return Command::FAILURE;
+                }
+            }
+            $io->text(sprintf(
+                'PHPCS verification found %d remaining errors and %d warnings.',
+                $verification['errors'],
+                $verification['warnings']
+            ));
+            $io->success(
+                $changedCount > 0 ? 'PHPCBF completed its selected fixes.' : 'PHPCBF found no changes to apply.'
+            );
+            return Command::SUCCESS;
+        } catch (\Throwable $error) {
+            $io->error($tool . ' failed: ' . $error->getMessage());
+            $this->reportChangedFiles($io, 'failed ' . $tool . ' execution');
+            $io->warning(
+                'The final file state may be incomplete or uncertain. '
+                . 'Review the Git diff and run project tests before retrying.'
+            );
             return Command::FAILURE;
         }
-
-        // Display results
-        $this->displayAutofixResults($io, $process, $dryRun);
-
-        return Command::SUCCESS;
-    }
-
-    private function isValidPhpcbfOutput(array $data): bool
-    {
-        return isset($data['totals']) && is_array($data['totals']) && isset($data['files']);
     }
 
     /**
-     * Resolve binary path for PHAR-aware execution
+     * Compare the eligible-file inventory after a write-capable operation.
      *
-     * @param string $projectRoot The project root directory
-     * @param string $binaryPath The relative binary path
-     * @return string The resolved binary path
+     * @return array<string, string>|null Changed paths and status, or null when
+     *                                  the final state cannot be established.
      */
-    /**
-     * Find the project root of the target being analyzed
-     *
-     * @param string $path The path being analyzed
-     * @return string The project root directory
-     */
-    private function findTargetProjectRoot(string $path): string
+    private function reportChangedFiles(SymfonyStyle $io, string $phase): ?array
     {
-        // If it's a file, use its directory
-        if (is_file($path)) {
-            $dir = dirname($path);
-        } else {
-            $dir = $path;
+        try {
+            $after = $this->scope->snapshot();
+        } catch (\Throwable $error) {
+            $io->error(
+                'Unable to establish the final file state after ' . $phase . ': ' . $error->getMessage()
+            );
+            return null;
         }
 
-        // Look for composer.json to find the actual project root
-        while ($dir !== dirname($dir)) {
-            if (is_file($dir . '/composer.json')) {
-                return $dir;
+        $changed = [];
+        foreach ($this->eligibleFiles as $path => $hash) {
+            if (!array_key_exists($path, $after)) {
+                $changed[$path] = 'removed';
+            } elseif ($after[$path] !== $hash) {
+                $changed[$path] = 'modified';
             }
-            $dir = dirname($dir);
+        }
+        foreach (array_diff_key($after, $this->eligibleFiles) as $path => $_hash) {
+            $changed[$path] = 'created';
+        }
+        ksort($changed);
+
+        if ($changed === []) {
+            $io->text('No eligible files were changed.');
+            return [];
         }
 
-        // Fallback to the directory containing the path
-        return is_file($path) ? dirname($path) : $path;
+        $io->text('Changed eligible files:');
+        foreach ($changed as $path => $status) {
+            $io->text(sprintf('  %s (%s)', $path, $status));
+        }
+
+        return $changed;
     }
 }

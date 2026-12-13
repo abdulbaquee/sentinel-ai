@@ -1,0 +1,25 @@
+{
+  "advisories": {
+    "laravel/framework": [
+      {
+        "advisoryId": "PKSA-p3rx-dfwp-73ny",
+        "packageName": "laravel/framework",
+        "remoteId": "laravel/framework/CVE-2021-43617.yaml",
+        "title": "Image upload bypass",
+        "link": "https://github.com/laravel/framework/pull/39666",
+        "cve": "CVE-2021-43617",
+        "affectedVersions": ">=8.0.0,<8.71.0",
+        "source": "FriendsOfPHP/security-advisories",
+        "reportedAt": "2021-11-18 02:10:57",
+        "composerRepository": "https://packagist.org",
+        "severity": null,
+        "sources": [
+          {
+            "name": "FriendsOfPHP/security-advisories",
+            "remoteId": "laravel/framework/CVE-2021-43617.yaml"
+          }
+        ]
+      }
+    ]
+  }
+}

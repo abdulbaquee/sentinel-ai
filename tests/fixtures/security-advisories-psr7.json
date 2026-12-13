@@ -1,0 +1,25 @@
+{
+  "advisories": {
+    "guzzlehttp/psr7": [
+      {
+        "advisoryId": "PKSA-hrz5-55gq-w5ft",
+        "packageName": "guzzlehttp/psr7",
+        "remoteId": "GHSA-jwvc-hj95-82hh",
+        "title": "Host Confusion via Incomplete Bracketed Host Validation in guzzlehttp/psr7",
+        "link": "https://github.com/guzzle/psr7/security/advisories/GHSA-jwvc-hj95-82hh",
+        "cve": null,
+        "affectedVersions": "<2.13.4",
+        "source": "GitHubRepository",
+        "reportedAt": "2026-11-17 16:27:04",
+        "composerRepository": "https://packagist.org",
+        "severity": "medium",
+        "sources": [
+          {
+            "name": "GitHubRepository",
+            "remoteId": "GHSA-jwvc-hj95-82hh"
+          }
+        ]
+      }
+    ]
+  }
+}

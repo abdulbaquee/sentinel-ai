@@ -1,11 +1,24 @@
 #!/usr/bin/env php
 <?php
 
-// Suppress specific deprecation warnings from vendor dependencies
-// These warnings come from thecodingmachine/safe package with PHP 8.2
-// Only suppress during autoload to avoid interfering with subprocesses
-$originalLevel = error_reporting();
-error_reporting($originalLevel & ~E_DEPRECATED);
+if (PHP_VERSION_ID < 80200 || PHP_VERSION_ID >= 80400) {
+    fwrite(STDERR, 'Sentinel requires PHP CLI 8.2.x or 8.3.x. Detected ' . PHP_VERSION . ".\n");
+    exit(1);
+}
+
+$requiredExtensions = [
+    'dom', 'filter', 'iconv', 'intl', 'json', 'pdo',
+    'phar', 'session', 'simplexml', 'tokenizer', 'xmlwriter',
+];
+$missingExtensions = array_filter($requiredExtensions, static fn ($extension) => !extension_loaded($extension));
+if ($missingExtensions !== []) {
+    fwrite(STDERR, 'Sentinel requires these missing PHP extensions: ' . implode(', ', $missingExtensions) . ".\n");
+    exit(1);
+}
+if (!function_exists('proc_open')) {
+    fwrite(STDERR, "Sentinel requires PHP's proc_open function for local analyzers.\n");
+    exit(1);
+}
 
 // PHAR-aware autoloader path
 if (str_starts_with(__FILE__, 'phar://')) {
@@ -15,9 +28,6 @@ if (str_starts_with(__FILE__, 'phar://')) {
     // When running from source, use relative path
     require __DIR__.'/../vendor/autoload.php';
 }
-
-// Restore original error reporting after autoload
-error_reporting($originalLevel);
 
 use Sentinel\Command\AnalyzeCommand;
 use Sentinel\Command\AutofixCommand;

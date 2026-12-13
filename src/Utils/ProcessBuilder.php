@@ -26,6 +26,55 @@ class ProcessBuilder
         return $process;
     }
 
+    public static function run(Process $process): void
+    {
+        $bytes = 0;
+        $limitExceeded = false;
+
+        try {
+            $process->run(static function (
+                string $type,
+                string $buffer
+            ) use (
+                &$bytes,
+                &$limitExceeded
+            ): void {
+                if ($limitExceeded) {
+                    return;
+                }
+
+                $bytes += strlen($buffer);
+                if ($bytes > 16 * 1024 * 1024) {
+                    $limitExceeded = true;
+                    throw new RuntimeException('Analyzer output exceeded 16 MiB.');
+                }
+            });
+        } catch (\Throwable $error) {
+            self::terminate($process);
+            throw $error;
+        }
+    }
+
+    /**
+     * Terminate a process without allowing shutdown/pipe failures to escape.
+     */
+    private static function terminate(Process $process): void
+    {
+        try {
+            if ($process->isRunning()) {
+                $process->stop(0.5);
+            }
+        } catch (\Throwable $error) {
+            try {
+                if ($process->isRunning()) {
+                    $process->signal(9);
+                }
+            } catch (\Throwable $signalError) {
+                // Cleanup is best-effort. The original controlled error is rethrown.
+            }
+        }
+    }
+
     /**
      * Validate binary exists and is executable
      */

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Sentinel\Utils;
 
+use RuntimeException;
 use Symfony\Component\Finder\Finder;
 
 class CustomRuleManager
@@ -23,8 +24,6 @@ class CustomRuleManager
         $this->projectRoot = $projectRoot;
         $this->rulesFile = $projectRoot . '/' . self::CUSTOM_RULES_FILE;
         $this->rulesDir = $projectRoot . '/' . self::CUSTOM_RULES_DIR;
-
-        $this->ensureDirectoryExists();
     }
 
     /**
@@ -34,71 +33,95 @@ class CustomRuleManager
      */
     public function loadCustomRules(): array
     {
-        $rules = [];
+        $rules = $this->readRules($this->rulesFile);
 
-        // Load from main rules file
-        if (file_exists($this->rulesFile)) {
-            $content = file_get_contents($this->rulesFile);
-            if ($content !== false) {
-                /** @var array<string, mixed>|null $data */
-                $data = json_decode($content, true);
-                if (json_last_error() === JSON_ERROR_NONE && is_array($data)) {
-                    $rules = array_merge($rules, $data);
-                }
-            }
-        }
-
-        // Load from rules directory
         if (is_dir($this->rulesDir)) {
             $finder = new Finder();
-            $finder->files()->in($this->rulesDir)->name('*.json');
-
+            $finder->files()->in($this->rulesDir)->name('*.json')->sortByName();
             foreach ($finder as $file) {
-                $content = file_get_contents($file->getRealPath());
-                if ($content !== false) {
-                    /** @var array<string, mixed>|null $data */
-                    $data = json_decode($content, true);
-                    if (json_last_error() === JSON_ERROR_NONE && is_array($data)) {
-                        $rules = array_merge($rules, $data);
-                    }
+                $additional = $this->readRules($file->getPathname());
+                if (array_intersect_key($rules, $additional) !== []) {
+                    throw new RuntimeException('Duplicate rule name in ' . $file->getPathname());
                 }
+                $rules += $additional;
             }
         }
 
+        if (count($rules) > 100) {
+            throw new RuntimeException('A project may use up to 100 custom rules.');
+        }
         return $rules;
+    }
+
+    private function readRules(string $path): array
+    {
+        if (!file_exists($path)) {
+            return [];
+        }
+
+        $content = file_get_contents($path, false, null, 0, 262145);
+        if ($content === false || strlen($content) > 262144) {
+            throw new RuntimeException('Cannot read custom rules file or file exceeds 256 KiB: ' . $path);
+        }
+
+        try {
+            $data = json_decode($content, false, 32, JSON_THROW_ON_ERROR);
+        } catch (\JsonException $error) {
+            throw new RuntimeException('Invalid custom rules JSON in ' . $path . ': ' . $error->getMessage());
+        }
+
+        if (!$data instanceof \stdClass) {
+            throw new RuntimeException('Expected an object keyed by rule name in ' . $path);
+        }
+        $rules = [];
+        foreach (get_object_vars($data) as $name => $rule) {
+            if (!is_string($name) || !$rule instanceof \stdClass || !$this->isValidRule($name, (array) $rule)) {
+                throw new RuntimeException('Invalid custom rule ' . $name . ' in ' . $path);
+            }
+            $rules[$name] = (array) $rule;
+        }
+        return $rules;
+    }
+
+    public function isValidRule(string $name, array $rule): bool
+    {
+        $type = $rule['type'] ?? null;
+        $pattern = $rule['pattern'] ?? null;
+        return trim($name) !== ''
+            && !is_numeric($name)
+            && in_array($type, ['regex', 'function', 'class', 'method', 'variable', 'constant'], true)
+            && is_string($pattern) && trim($pattern) !== '' && strlen($pattern) <= 1024
+            && is_string($rule['message'] ?? null) && trim($rule['message']) !== ''
+            && in_array($rule['severity'] ?? null, ['error', 'warning', 'info'], true)
+            && (!array_key_exists('file_types', $rule) || $rule['file_types'] === ['php'])
+            && ($type !== 'regex' || $this->validatePattern($pattern));
     }
 
     /**
      * Apply custom rules to a file
      */
-    public function applyCustomRulesToFile(string $filePath): array
+    public function applyCustomRulesToFile(string $filePath, ?array $rules = null): array
     {
-        if (!file_exists($filePath)) {
-            return [];
-        }
-
-        $content = file_get_contents($filePath);
+        $content = file_get_contents($filePath, false, null, 0, 262145);
         if ($content === false) {
-            return [];
+            throw new RuntimeException('Cannot read file for custom rules: ' . $filePath);
         }
-
-        return $this->applyCustomRules($content, $filePath);
+        return $this->applyCustomRules($content, $filePath, $rules);
     }
 
     /**
-     * Apply custom rules to content
+     * Apply validated textual rules to file contents.
      */
-    public function applyCustomRules(string $content, string $filePath): array
+    public function applyCustomRules(string $content, string $filePath, ?array $rules = null): array
     {
+        if (strlen($content) > 262144) {
+            throw new RuntimeException('Custom rules file-size limit exceeded: ' . $filePath);
+        }
         $issues = [];
-        $rules = $this->loadCustomRules();
+        $rules ??= $this->loadCustomRules();
 
         foreach ($rules as $ruleName => $rule) {
-            if (!is_array($rule)) {
-                continue;
-            }
-
-            $ruleType = (string) ($rule['type'] ?? 'pattern');
+            $ruleType = $rule['type'];
             $ruleIssues = match ($ruleType) {
                 'regex' => $this->applyRegexRule($rule, $content, $filePath, (string) $ruleName),
                 'function' => $this->applyFunctionRule($rule, $content, $filePath, (string) $ruleName),
@@ -106,10 +129,13 @@ class CustomRuleManager
                 'method' => $this->applyMethodRule($rule, $content, $filePath, (string) $ruleName),
                 'variable' => $this->applyVariableRule($rule, $content, $filePath, (string) $ruleName),
                 'constant' => $this->applyConstantRule($rule, $content, $filePath, (string) $ruleName),
-                default => [],
+                default => throw new RuntimeException('Unsupported custom rule type: ' . $ruleType),
             };
 
             $issues = array_merge($issues, $ruleIssues);
+            if (count($issues) > 1000) {
+                throw new RuntimeException('Custom rules finding limit exceeded: ' . $filePath);
+            }
         }
 
         return $issues;
@@ -132,7 +158,7 @@ class CustomRuleManager
         if ($patternString === '') {
             return [];
         }
-        $result = preg_match_all($patternString, $content, $matches, PREG_OFFSET_CAPTURE);
+        $result = $this->matchAll($patternString, $content, $matches, $filePath);
         if ($result !== false && $result > 0) {
             foreach ($matches[0] as $match) {
                 $lineNumber = $this->findLineNumberFromOffset($content, (int) $match[1]);
@@ -167,7 +193,7 @@ class CustomRuleManager
 
         // Look for function calls
         $pattern = '/\b' . preg_quote($functionName, '/') . '\s*\(/';
-        $result = preg_match_all($pattern, $content, $matches, PREG_OFFSET_CAPTURE);
+        $result = $this->matchAll($pattern, $content, $matches, $filePath);
         if ($result !== false && $result > 0) {
             foreach ($matches[0] as $match) {
                 $lineNumber = $this->findLineNumberFromOffset($content, (int) $match[1]);
@@ -202,7 +228,7 @@ class CustomRuleManager
 
         // Look for class usage (new, extends, implements, instanceof)
         $pattern = '/(new\s+|extends\s+|implements\s+|instanceof\s+)' . preg_quote($className, '/') . '\b/';
-        $result = preg_match_all($pattern, $content, $matches, PREG_OFFSET_CAPTURE);
+        $result = $this->matchAll($pattern, $content, $matches, $filePath);
         if ($result !== false && $result > 0) {
             foreach ($matches[0] as $match) {
                 $lineNumber = $this->findLineNumberFromOffset($content, (int) $match[1]);
@@ -237,7 +263,7 @@ class CustomRuleManager
 
         // Look for method calls
         $pattern = '/->' . preg_quote($methodName, '/') . '\s*\(/';
-        $result = preg_match_all($pattern, $content, $matches, PREG_OFFSET_CAPTURE);
+        $result = $this->matchAll($pattern, $content, $matches, $filePath);
         if ($result !== false && $result > 0) {
             foreach ($matches[0] as $match) {
                 $lineNumber = $this->findLineNumberFromOffset($content, (int) $match[1]);
@@ -272,7 +298,7 @@ class CustomRuleManager
 
         // Look for variable usage
         $pattern = '/\$' . preg_quote($variableName, '/') . '\b/';
-        $result = preg_match_all($pattern, $content, $matches, PREG_OFFSET_CAPTURE);
+        $result = $this->matchAll($pattern, $content, $matches, $filePath);
         if ($result !== false && $result > 0) {
             foreach ($matches[0] as $match) {
                 $lineNumber = $this->findLineNumberFromOffset($content, (int) $match[1]);
@@ -307,7 +333,7 @@ class CustomRuleManager
 
         // Look for constant usage
         $pattern = '/\b' . preg_quote($constantName, '/') . '\b/';
-        $result = preg_match_all($pattern, $content, $matches, PREG_OFFSET_CAPTURE);
+        $result = $this->matchAll($pattern, $content, $matches, $filePath);
         if ($result !== false && $result > 0) {
             foreach ($matches[0] as $match) {
                 $lineNumber = $this->findLineNumberFromOffset($content, (int) $match[1]);
@@ -330,6 +356,31 @@ class CustomRuleManager
     /**
      * Find line number from character offset
      */
+    private function matchAll(string $pattern, string $content, ?array &$matches, string $filePath): int
+    {
+        $backtrack = ini_set('pcre.backtrack_limit', '100000');
+        $recursion = ini_set('pcre.recursion_limit', '1000');
+        try {
+            $count = @preg_match_all($pattern, $content, $matches, PREG_OFFSET_CAPTURE);
+            if ($count === false) {
+                throw new RuntimeException(
+                    'Custom rule matching failed in ' . $filePath . ': ' . preg_last_error_msg()
+                );
+            }
+            if ($count > 1000) {
+                throw new RuntimeException('Custom rule match limit exceeded: ' . $filePath);
+            }
+            return $count;
+        } finally {
+            if ($backtrack !== false) {
+                ini_set('pcre.backtrack_limit', $backtrack);
+            }
+            if ($recursion !== false) {
+                ini_set('pcre.recursion_limit', $recursion);
+            }
+        }
+    }
+
     private function findLineNumberFromOffset(string $content, int $offset): int
     {
         $lineNumber = 1;
@@ -366,10 +417,17 @@ class CustomRuleManager
      */
     public function saveRule(string $name, array $rule): bool
     {
-        $rules = $this->loadCustomRules();
+        if (!$this->isValidRule($name, $rule)) {
+            return false;
+        }
+        $rules = $this->readRules($this->rulesFile);
+        if (!isset($rules[$name]) && $this->ruleExists($name)) {
+            return false;
+        }
         $rules[$name] = $rule;
+        $this->ensureDirectoryExists();
 
-        $jsonContent = json_encode($rules, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES);
+        $jsonContent = json_encode((object) $rules, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES);
         if ($jsonContent === false) {
             return false;
         }
@@ -391,7 +449,7 @@ class CustomRuleManager
      */
     public function deleteRule(string $name): bool
     {
-        $rules = $this->loadCustomRules();
+        $rules = $this->readRules($this->rulesFile);
 
         if (!isset($rules[$name])) {
             return false;
@@ -399,7 +457,7 @@ class CustomRuleManager
 
         unset($rules[$name]);
 
-        $jsonContent = json_encode($rules, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES);
+        $jsonContent = json_encode((object) $rules, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES);
         if ($jsonContent === false) {
             return false;
         }

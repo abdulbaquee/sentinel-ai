@@ -1,5 +1,7 @@
 # Production Readiness Checklist
 
+> Historical material. For v1.0.7, follow the [current maintainer procedure](RELEASE_GUIDE.md) and the [verified PHAR installation guide](../user-guides/GLOBAL_INSTALLATION.md). Commands below are archived and should not be used for the current release.
+
 This checklist ensures that Sentinel AI is properly configured and ready for production deployment.
 
 ## ✅ Pre-Deployment Checklist

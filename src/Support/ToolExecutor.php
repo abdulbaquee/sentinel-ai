@@ -4,396 +4,349 @@ declare(strict_types=1);
 
 namespace Sentinel\Support;
 
-use Phar;
 use InvalidArgumentException;
+use Phar;
 use RuntimeException;
+use Sentinel\Utils\TempFileCleanupTrait;
 
 class ToolExecutor
 {
+    use TempFileCleanupTrait;
+
+    private const ENTRY_POINTS = [
+        'phpcs' => 'vendor/squizlabs/php_codesniffer/bin/phpcs',
+        'phpcbf' => 'vendor/squizlabs/php_codesniffer/bin/phpcbf',
+        'phpstan' => 'vendor/phpstan/phpstan/phpstan.phar',
+        'phpmetrics' => 'vendor/phpmetrics/phpmetrics/bin/phpmetrics',
+    ];
+
     private ?string $tempDir = null;
-    private bool $isPhar = false;
-
-    public function __construct()
-    {
-        $this->isPhar = Phar::running(false) !== '';
-
-        if ($this->isPhar) {
-            register_shutdown_function([$this, 'cleanup']);
-        }
-    }
 
     public function getExecutablePath(string $toolName): string
     {
-        $toolMapping = $this->getToolMapping();
-
-        if (!isset($toolMapping[$toolName])) {
-            throw new InvalidArgumentException("Unknown tool: {$toolName}");
+        $entry = self::ENTRY_POINTS[$toolName] ?? throw new InvalidArgumentException("Unknown tool: {$toolName}");
+        $archive = Phar::running(false);
+        if ($archive === '') {
+            $path = dirname(__DIR__, 2) . '/' . $entry;
+            if (!is_file($path)) {
+                throw new RuntimeException("Sentinel's installed {$toolName} executable is missing.");
+            }
+            return $path;
         }
 
-        if (!$this->isPhar) {
-            // Development mode - return relative path to vendor/bin
-            return "vendor/bin/{$toolName}";
+        $root = 'phar://' . $archive;
+        $archivedEntry = $root . '/' . $entry;
+        if (!is_file($archivedEntry)) {
+            throw new RuntimeException("Sentinel's package is missing {$toolName}.");
         }
 
-        // Production mode - extract and execute
-        $this->createTempDir();
-
-                $vendorPath = $toolMapping[$toolName];
-        $pharPath = Phar::running(false);
-
-        // Create a wrapper script for the tool
-        $wrapperPath = $this->createToolWrapper($toolName, $pharPath);
-
-        // For PHPStan, also extract the config file and framework extensions
         if ($toolName === 'phpstan') {
-            $this->extractPhpStanConfig($pharPath);
-            $this->extractFrameworkExtensions($pharPath);
+            return $this->extract($archivedEntry, 'phpstan.phar');
         }
 
-        return $wrapperPath;
-    }
-
-    private function createTempDir(): void
-    {
-        if ($this->tempDir !== null) {
-            return;
-        }
-
-        $baseTempDir = sys_get_temp_dir() . '/sentinel';
-
-        // Create base sentinel temp directory if it doesn't exist
-        if (!is_dir($baseTempDir)) {
-            if (!mkdir($baseTempDir, 0755, true)) {
-                throw new RuntimeException("Failed to create base temp directory: {$baseTempDir}");
+        $wrapper = $this->getTempDir() . '/' . $toolName . '.php';
+        if (!is_file($wrapper)) {
+            $contents = "<?php\nrequire " . var_export($root . '/vendor/autoload.php', true)
+                . ";\nrequire " . var_export($archivedEntry, true) . ";\n";
+            if (file_put_contents($wrapper, $contents) !== strlen($contents)) {
+                throw new RuntimeException("Could not write {$toolName} launcher.");
             }
         }
+        return $wrapper;
+    }
 
-        // Create unique run directory
-        $runId = uniqid('run-', true);
-        $this->tempDir = $baseTempDir . '/' . $runId;
+    public function getPhpStanConfig(): string
+    {
+        $archive = Phar::running(false);
+        return $archive === ''
+            ? dirname(__DIR__, 2) . '/config/phpstan.neon'
+            : $this->extract('phar://' . $archive . '/config/phpstan.neon', 'phpstan.neon');
+    }
 
-        if (!mkdir($this->tempDir, 0755, true)) {
-            throw new RuntimeException("Failed to create temp directory: {$this->tempDir}");
+    public function getPhpStanExtension(string $entry): string
+    {
+        if (preg_match('~^[a-z0-9_-]+/[a-z0-9_-]+/extension\.neon$~D', $entry) !== 1) {
+            throw new InvalidArgumentException('Invalid bundled PHPStan extension path.');
         }
+        if (Phar::running(false) === '') {
+            $path = dirname(__DIR__, 2) . '/vendor/' . $entry;
+            if (!is_file($path)) {
+                throw new RuntimeException('Bundled PHPStan extension is missing.');
+            }
+            return $path;
+        }
+
+        $package = dirname($entry);
+        $source = 'phar://' . Phar::running(false) . '/vendor/' . $package;
+        $target = $this->getTempDir() . '/vendor/' . $package;
+        if (!is_dir($target) && !mkdir($target, 0700, true)) {
+            throw new RuntimeException('Could not create a private framework directory.');
+        }
+        $targetReal = realpath($target);
+        if ($targetReal === false) {
+            throw new RuntimeException('Could not resolve the private framework directory.');
+        }
+
+        $files = new \RecursiveIteratorIterator(
+            new \RecursiveDirectoryIterator($source, \FilesystemIterator::SKIP_DOTS)
+        );
+        foreach ($files as $file) {
+            $relative = substr($file->getPathname(), strlen($source) + 1);
+            if (
+                $relative === ''
+                || preg_match('#(^|/)\.\.(/|$)#', $relative) === 1
+                || str_starts_with($relative, '/')
+            ) {
+                throw new RuntimeException('Bundled framework entry has an unsafe path.');
+            }
+            $destination = $targetReal . '/' . $relative;
+            $directory = dirname($destination);
+            if (!is_dir($directory) && !mkdir($directory, 0700, true)) {
+                throw new RuntimeException('Could not create a private framework directory.');
+            }
+            $directoryReal = realpath($directory);
+            if ($directoryReal === false || !self::pathWithin($directoryReal, $targetReal)) {
+                throw new RuntimeException('Bundled framework entry escapes its package directory.');
+            }
+            if ($file->isLink() || !copy($file->getPathname(), $destination)) {
+                throw new RuntimeException('Could not extract a bundled framework file.');
+            }
+            $destinationReal = realpath($destination);
+            if ($destinationReal === false || !self::pathWithin($destinationReal, $targetReal)) {
+                throw new RuntimeException('Bundled framework file resolves outside its package directory.');
+            }
+        }
+        return $targetReal . '/extension.neon';
+    }
+
+    public function getPhpStanExtensionAutoloader(?string $targetProjectRoot = null): string
+    {
+        $archive = Phar::running(false);
+        $targetAutoload = $targetProjectRoot !== null
+            && is_file($targetProjectRoot . '/vendor/autoload.php')
+            && !is_link($targetProjectRoot . '/vendor/autoload.php')
+                ? $targetProjectRoot . '/vendor/autoload.php'
+                : null;
+
+        if ($archive === '' && $targetAutoload === null) {
+            return dirname(__DIR__, 2) . '/vendor/autoload.php';
+        }
+
+        $path = $this->getTempDir() . '/framework-autoload.php';
+        $content = "<?php\n";
+        if ($archive !== '') {
+            $content .= "require_once " . var_export('phar://' . $archive . '/vendor/autoload.php', true) . ";\n";
+        } else {
+            $content .= "require_once " . var_export(dirname(__DIR__, 2) . '/vendor/autoload.php', true) . ";\n";
+        }
+        if ($targetAutoload !== null) {
+            $content .= "require_once " . var_export($targetAutoload, true) . ";\n";
+        }
+        $map = $this->getExtractedExtensionAutoloadMap();
+        if ($map !== []) {
+            $content .= '$map = ' . var_export($map, true) . ";\n"
+                . <<<'PHP'
+spl_autoload_register(static function (string $class) use ($map): void {
+    foreach ($map as $prefix => $entries) {
+        if (!str_starts_with($class, $prefix)) {
+            continue;
+        }
+        $classPath = str_replace('\\', '/', substr($class, strlen($prefix))) . '.php';
+        if ($classPath === '.php' || preg_match('#(^|/)\.\.(/|$)#', $classPath) === 1) {
+            throw new RuntimeException('Unsafe framework class path: ' . $classPath);
+        }
+        foreach ($entries as $entry) {
+            if (
+                !is_array($entry)
+                || !is_string($entry['root'] ?? null)
+                || !is_string($entry['directory'] ?? null)
+            ) {
+                throw new RuntimeException('Framework autoload map has an invalid entry.');
+            }
+            $packageRoot = $entry['root'];
+            $directory = $entry['directory'];
+
+            // The canonical package root and mapped directory captured during
+            // extraction are the immutable trust boundary. Resolving them again
+            // must not redefine that boundary.
+            if (is_link($packageRoot) || is_link($directory)) {
+                throw new RuntimeException('Framework autoload path must not be a symbolic link.');
+            }
+            $rootReal = realpath($packageRoot);
+            $directoryReal = realpath($directory);
+            if (
+                $rootReal === false
+                || $directoryReal === false
+                || $rootReal !== $packageRoot
+                || $directoryReal !== $directory
+            ) {
+                throw new RuntimeException('Framework autoload path changed after validation.');
+            }
+            if (
+                $directory !== $packageRoot
+                && !str_starts_with($directory, $packageRoot . DIRECTORY_SEPARATOR)
+            ) {
+                throw new RuntimeException('Framework mapped directory escapes its approved package root.');
+            }
+
+            $current = $directory;
+            foreach (explode('/', dirname($classPath)) as $part) {
+                if ($part === '' || $part === '.') {
+                    continue;
+                }
+                $current .= '/' . $part;
+                if (is_link($current)) {
+                    throw new RuntimeException('Framework class path traverses a symbolic link.');
+                }
+            }
+            $file = $directory . '/' . $classPath;
+            if (is_link($file)) {
+                throw new RuntimeException('Framework class file must not be a symbolic link.');
+            }
+            if (!is_file($file)) {
+                continue;
+            }
+            $fileReal = realpath($file);
+            if ($fileReal === false || !str_starts_with($fileReal, $directory . DIRECTORY_SEPARATOR)) {
+                throw new RuntimeException('Framework class file escapes its approved package directory.');
+            }
+            require $fileReal;
+            return;
+        }
+    }
+}, true, true);
+PHP;
+        }
+        if (file_put_contents($path, $content) !== strlen($content)) {
+            throw new RuntimeException('Could not write the framework autoload entry point.');
+        }
+        return $path;
+    }
+
+    /**
+     * Map extracted framework extension namespaces onto real files outside the PHAR.
+     *
+     * Framework extensions resolve stubs and resources from __DIR__. Classes
+     * loaded from phar:// would make realpath() fail, so the extracted copies
+     * must take precedence over the archive autoloader.
+     *
+     * @return array<string, list<array{root: string, directory: string}>>
+     */
+    private function getExtractedExtensionAutoloadMap(): array
+    {
+        $map = [];
+        $vendorRoot = realpath($this->getTempDir() . '/vendor');
+        if ($vendorRoot === false) {
+            return [];
+        }
+
+        $files = glob($vendorRoot . '/*/*/composer.json') ?: [];
+        foreach ($files as $composerFile) {
+            $packageDir = realpath(dirname($composerFile));
+            $composerReal = realpath($composerFile);
+            if (
+                $packageDir === false
+                || $composerReal === false
+                || !self::pathWithin($packageDir, $vendorRoot)
+                || !self::pathWithin($composerReal, $packageDir)
+            ) {
+                throw new RuntimeException('Extracted framework metadata escapes the private vendor directory.');
+            }
+
+            $contents = @file_get_contents($composerReal);
+            if ($contents === false) {
+                continue;
+            }
+            $config = json_decode($contents, true);
+            $psr4 = is_array($config) ? ($config['autoload']['psr-4'] ?? []) : [];
+            if (!is_array($psr4)) {
+                continue;
+            }
+            foreach ($psr4 as $prefix => $paths) {
+                if (!is_string($prefix) || !self::isSafeNamespacePrefix($prefix)) {
+                    throw new RuntimeException('Extracted framework has an unsafe namespace prefix.');
+                }
+                foreach ((array) $paths as $relative) {
+                    if (!is_string($relative) || !self::isSafeRelativePath($relative)) {
+                        throw new RuntimeException('Extracted framework has an unsafe autoload path.');
+                    }
+                    $directory = realpath($packageDir . '/' . ltrim($relative, '/'));
+                    if (
+                        $directory === false
+                        || !is_dir($directory)
+                        || !self::pathWithin($directory, $packageDir)
+                    ) {
+                        throw new RuntimeException('Extracted framework autoload path escapes its package.');
+                    }
+                    $map[$prefix][] = [
+                        'root' => $packageDir,
+                        'directory' => $directory,
+                    ];
+                }
+            }
+        }
+        uksort($map, static fn (string $a, string $b): int => strlen($b) <=> strlen($a));
+
+        return $map;
+    }
+
+    private static function isSafeNamespacePrefix(string $prefix): bool
+    {
+        if (
+            preg_match('/^[A-Za-z_][A-Za-z0-9_]*(?:\\\\[A-Za-z_][A-Za-z0-9_]*)*\\\\$/D', $prefix) !== 1
+            || strlen($prefix) < 4
+        ) {
+            return false;
+        }
+
+        return !in_array($prefix, [
+            'Illuminate\\',
+            'Symfony\\',
+            'Psr\\',
+            'React\\',
+            'Composer\\',
+            'Doctrine\\',
+            'Monolog\\',
+            'Sentinel\\',
+        ], true);
+    }
+
+    private static function isSafeRelativePath(string $path): bool
+    {
+        return $path !== ''
+            && str_starts_with($path, '/') === false
+            && preg_match('#(^|/)\.\.(/|$)#', $path) !== 1;
+    }
+
+    private static function pathWithin(string $path, string $root): bool
+    {
+        $root = rtrim($root, DIRECTORY_SEPARATOR);
+        return $path === $root || str_starts_with($path, $root . DIRECTORY_SEPARATOR);
+    }
+
+    public function getTempDir(): string
+    {
+        if ($this->tempDir === null) {
+            $this->tempDir = $this->createSecureTempDirectory('sentinel-tool');
+            register_shutdown_function([$this, 'cleanup']);
+        }
+        return $this->tempDir;
     }
 
     public function cleanup(): void
     {
-        if ($this->tempDir === null || !is_dir($this->tempDir)) {
-            return;
+        if ($this->tempDir !== null) {
+            $this->cleanupTempDirectory($this->tempDir);
+            $this->tempDir = null;
         }
-
-        $this->removeDirectory($this->tempDir);
-        $this->tempDir = null;
     }
 
-    public function getTempDir(): ?string
+    private function extract(string $source, string $name): string
     {
-        return $this->tempDir;
-    }
-
-    private function removeDirectory(string $dir): void
-    {
-        if (!is_dir($dir)) {
-            return;
+        $path = $this->getTempDir() . '/' . $name;
+        if (!is_file($path) && !copy($source, $path)) {
+            throw new RuntimeException("Could not extract {$name} from Sentinel's package.");
         }
-
-        $files = array_diff(scandir($dir), ['.', '..']);
-
-        foreach ($files as $file) {
-            $path = $dir . '/' . $file;
-
-            if (is_dir($path)) {
-                $this->removeDirectory($path);
-            } else {
-                unlink($path);
-            }
-        }
-
-        rmdir($dir);
-    }
-
-    private function getToolMapping(): array
-    {
-        return [
-            'phpcs' => 'vendor/squizlabs/php_codesniffer/bin/phpcs',
-            'phpstan' => 'vendor/phpstan/phpstan/phpstan.phar',
-            'phpmetrics' => 'vendor/phpmetrics/phpmetrics/bin/phpmetrics',
-        ];
-    }
-
-    private function createToolWrapper(string $toolName, string $pharPath): string
-    {
-        $this->createTempDir();
-
-        // Create a unique wrapper file
-        $wrapperPath = $this->tempDir . '/' . $toolName . '_wrapper.php';
-
-        // Generate wrapper content based on tool
-        $wrapperContent = $this->generateWrapperContent($toolName, $pharPath);
-
-        file_put_contents($wrapperPath, $wrapperContent);
-        chmod($wrapperPath, 0755);
-
-        return $wrapperPath;
-    }
-
-    private function extractPhpStanConfig(string $pharPath): void
-    {
-        static $configExtracted = false;
-
-        if ($configExtracted) {
-            return;
-        }
-
-        $configPharPath = "phar://{$pharPath}/config/phpstan.neon";
-        if (!file_exists($configPharPath)) {
-            throw new RuntimeException("PHPStan config not found in PHAR at {$configPharPath}");
-        }
-
-        $tempConfigDir = sys_get_temp_dir() . '/sentinel_config';
-        if (!is_dir($tempConfigDir)) {
-            mkdir($tempConfigDir, 0755, true);
-        }
-
-        $tempConfigFile = $tempConfigDir . '/phpstan.neon';
-        $configContent = file_get_contents($configPharPath);
-
-        // Adjust the config content to work with extracted tools
-        file_put_contents($tempConfigFile, $configContent);
-
-        // Store the path in a global for the PhpStanRunner to access
-        $GLOBALS['sentinel_phpstan_config'] = $tempConfigFile;
-
-        // Clean up on shutdown
-        register_shutdown_function(function () use ($tempConfigFile, $tempConfigDir) {
-            if (file_exists($tempConfigFile)) {
-                unlink($tempConfigFile);
-            }
-            if (is_dir($tempConfigDir) && count(scandir($tempConfigDir)) == 2) { // only . and ..
-                rmdir($tempConfigDir);
-            }
-        });
-
-        $configExtracted = true;
-    }
-
-    private function extractFrameworkExtensions(string $pharPath): void
-    {
-        static $extensionsExtracted = false;
-
-        if ($extensionsExtracted) {
-            return;
-        }
-
-        $this->createTempDir();
-        $vendorDir = $this->tempDir . '/vendor';
-
-        if (!is_dir($vendorDir)) {
-            mkdir($vendorDir, 0755, true);
-        }
-
-        // Extract Larastan extension
-        $larastanSource = "phar://{$pharPath}/vendor/larastan";
-        $larastanTarget = $vendorDir . '/larastan';
-
-        if (is_dir($larastanSource)) {
-            $this->copyDirectory($larastanSource, $larastanTarget);
-        }
-
-        // Extract other framework extensions as needed
-        $extensions = [
-            'phpstan-symfony' => 'phpstan/phpstan-symfony',
-            'phpstan-codeigniter' => 'codeigniter/phpstan-codeigniter',
-            'phpstan-cakephp' => 'phungduckien/phpstan-cakephp',
-            'phpstan-laminas-framework' => 'slam/phpstan-laminas-framework',
-            'phpstan-yii2' => 'proget-hq/phpstan-yii2',
-        ];
-
-        foreach ($extensions as $extensionName => $extensionPath) {
-            $source = "phar://{$pharPath}/vendor/{$extensionPath}";
-            $target = $vendorDir . '/' . $extensionPath;
-
-            if (is_dir($source)) {
-                $this->copyDirectory($source, $target);
-            }
-        }
-
-        $extensionsExtracted = true;
-    }
-
-    private function copyDirectory(string $source, string $target): void
-    {
-        if (!is_dir($source)) {
-            return;
-        }
-
-        if (!is_dir($target)) {
-            mkdir($target, 0755, true);
-        }
-
-        $files = scandir($source);
-        foreach ($files as $file) {
-            if ($file === '.' || $file === '..') {
-                continue;
-            }
-
-            $sourcePath = $source . '/' . $file;
-            $targetPath = $target . '/' . $file;
-
-            if (is_dir($sourcePath)) {
-                $this->copyDirectory($sourcePath, $targetPath);
-            } else {
-                copy($sourcePath, $targetPath);
-            }
-        }
-    }
-
-    private function generateWrapperContent(string $toolName, string $pharPath): string
-    {
-        switch ($toolName) {
-            case 'phpcs':
-                return $this->createPhpcsWrapper($pharPath);
-            case 'phpstan':
-                return $this->createPhpstanWrapper($pharPath);
-            case 'phpmetrics':
-                return $this->createPhpmetricsWrapper($pharPath);
-            default:
-                throw new InvalidArgumentException("Unsupported tool: {$toolName}");
-        }
-    }
-
-    private function createPhpcsWrapper(string $pharPath): string
-    {
-        return "#!/usr/bin/env php\n<?php\n" .
-               "// PHPCS wrapper for PHAR execution\n\n" .
-               "// Suppress ALL deprecation warnings aggressively\n" .
-               "error_reporting(E_ALL & ~E_DEPRECATED & ~E_STRICT & ~E_USER_DEPRECATED);\n" .
-               "ini_set('display_errors', '0');\n" .
-               "ini_set('log_errors', '0');\n\n" .
-               "// Load the main autoloader\n" .
-               "require_once 'phar://{$pharPath}/vendor/autoload.php';\n\n" .
-               "// Set up error handling to completely suppress deprecations\n" .
-               "set_error_handler(function(\$severity, \$message, \$file, \$line) {\n" .
-               "    // Only handle critical errors, suppress everything else\n" .
-               "    if ((\$severity & E_ERROR) || (\$severity & E_PARSE) || (\$severity & E_CORE_ERROR)) {\n" .
-               "        throw new ErrorException(\$message, 0, \$severity, \$file, \$line);\n" .
-               "    }\n" .
-               "    // Completely ignore deprecations, warnings, and notices\n" .
-               "    return true;\n" .
-               "}, E_ALL);\n\n" .
-               "try {\n" .
-               "    // Capture output to prevent deprecation warnings from interfering\n" .
-               "    ob_start();\n" .
-               "    \n" .
-               "    // Include PHPCS entry point\n" .
-               "    include_once 'phar://{$pharPath}/vendor/squizlabs/php_codesniffer/bin/phpcs';\n" .
-               "    \n" .
-               "    // Get the output and clean the buffer\n" .
-               "    \$output = ob_get_clean();\n" .
-               "    \n" .
-               "    // Output the result\n" .
-               "    echo \$output;\n" .
-               "} catch (Throwable \$e) {\n" .
-               "    fwrite(STDERR, \"PHPCS execution failed: \" . \$e->getMessage() . \"\\n\");\n" .
-               "    fwrite(STDERR, \"File: \" . \$e->getFile() . \":\" . \$e->getLine() . \"\\n\");\n" .
-               "    fwrite(STDERR, \"Trace: \" . \$e->getTraceAsString() . \"\\n\");\n" .
-               "    exit(255);\n" .
-               "}\n";
-    }
-
-    private function createPhpstanWrapper(string $pharPath): string
-    {
-        return <<<PHP
-#!/usr/bin/env php
-<?php
-// PHPStan wrapper for PHAR execution
-// Extracts and runs PHPStan PHAR directly with framework extensions
-
-try {
-    // Extract PHPStan PHAR from our PHAR to temp location
-    \$sentinelPhar = new Phar('{$pharPath}');
-    \$phpstanPharData = \$sentinelPhar['vendor/phpstan/phpstan/phpstan.phar']->getContent();
-    
-    \$tempPharPath = tempnam(sys_get_temp_dir(), 'phpstan_') . '.phar';
-    file_put_contents(\$tempPharPath, \$phpstanPharData);
-    
-    // Register cleanup
-    register_shutdown_function(function () use (\$tempPharPath) {
-        if (file_exists(\$tempPharPath)) {
-            unlink(\$tempPharPath);
-        }
-    });
-    
-    // Build command to run extracted PHPStan PHAR directly
-    \$phpBinary = PHP_BINARY;
-    \$args = array_slice(\$argv, 1); // Remove script name
-    \$command = escapeshellcmd(\$phpBinary) . ' ' . escapeshellarg(\$tempPharPath);
-    
-    foreach (\$args as \$arg) {
-        \$command .= ' ' . escapeshellarg(\$arg);
-    }
-    
-    // Execute PHPStan and pass through output
-    \$descriptorspec = [
-        0 => ['pipe', 'r'],  // stdin
-        1 => ['pipe', 'w'],  // stdout
-        2 => ['pipe', 'w']   // stderr
-    ];
-    
-    \$process = proc_open(\$command, \$descriptorspec, \$pipes);
-    
-    if (is_resource(\$process)) {
-        fclose(\$pipes[0]); // Close stdin
-        
-        \$output = stream_get_contents(\$pipes[1]);
-        \$error = stream_get_contents(\$pipes[2]);
-        
-        fclose(\$pipes[1]);
-        fclose(\$pipes[2]);
-        
-        \$exitCode = proc_close(\$process);
-        
-        // Output results
-        echo \$output;
-        if (!empty(\$error)) {
-            fwrite(STDERR, \$error);
-        }
-        
-        exit(\$exitCode);
-    } else {
-        throw new Exception('Failed to start PHPStan process');
-    }
-    
-} catch (Throwable \$e) {
-    fwrite(STDERR, "PHPStan execution failed: " . \$e->getMessage() . "\n");
-    exit(1);
-}
-PHP;
-    }
-
-    private function createPhpmetricsWrapper(string $pharPath): string
-    {
-        return "#!/usr/bin/env php\n<?php\n" .
-               "// PhpMetrics wrapper for PHAR execution\n\n" .
-               "// Suppress deprecation warnings from PhpMetrics itself\n" .
-               "error_reporting(E_ALL & ~E_DEPRECATED & ~E_STRICT);\n\n" .
-               "// Load the main autoloader\n" .
-               "require_once 'phar://{$pharPath}/vendor/autoload.php';\n\n" .
-               "// Set up error handling for critical errors only\n" .
-               "set_error_handler(function(\$severity, \$message, \$file, \$line) {\n" .
-               "    if ((\$severity & E_ERROR) || (\$severity & E_PARSE) || (\$severity & E_CORE_ERROR)) {\n" .
-               "        throw new ErrorException(\$message, 0, \$severity, \$file, \$line);\n" .
-               "    }\n" .
-               "    // Silently ignore deprecations and warnings\n" .
-               "    return true;\n" .
-               "});\n\n" .
-               "try {\n" .
-               "    // Include PhpMetrics entry point\n" .
-               "    include_once 'phar://{$pharPath}/vendor/phpmetrics/phpmetrics/bin/phpmetrics';\n" .
-               "} catch (Throwable \$e) {\n" .
-               "    fwrite(STDERR, \"PhpMetrics execution failed: \" . \$e->getMessage() . \"\\n\");\n" .
-               "    exit(255);\n" .
-               "}\n";
+        return $path;
     }
 }

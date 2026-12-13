@@ -16,13 +16,19 @@ trait CommonCommandOptionsTrait
     protected function addCommonAnalysisOptions(): void
     {
         $this
-            ->addOption('timeout', 't', InputOption::VALUE_REQUIRED, 'The timeout for the process in seconds.', 300)
+            ->addOption(
+                'timeout',
+                't',
+                InputOption::VALUE_REQUIRED,
+                'The timeout for each process in whole seconds (1-3600).',
+                300
+            )
             ->addOption('standard', 's', InputOption::VALUE_REQUIRED, 'The PHPCS coding standard to use.', 'PSR12')
             ->addOption(
                 'ignore',
                 'i',
                 InputOption::VALUE_REQUIRED,
-                'Comma-separated list of patterns to ignore.',
+                'Comma-separated ignore patterns, relative to the Composer root or documented fallback root.',
                 null
             );
     }
@@ -59,7 +65,7 @@ trait CommonCommandOptionsTrait
                 'no-open',
                 null,
                 InputOption::VALUE_NONE,
-                'Do not automatically open the HTML report in browser.'
+                'Compatibility option. Open generated reports manually.'
             );
     }
 }
