@@ -1,4 +1,4 @@
-# 🛡️ Sentinel AI - Laravel Analysis Strategy & Implementation Guide
+# 🛡️ WebGrapple Sentinel - Laravel Analysis Strategy & Implementation Guide
 
 > **Correction (v1.0.7):** The bundled Larastan 2.11.2 requires Illuminate `9.52.20+`, `10.48.28+` or `11.41.3+` below Laravel 12. Sentinel now reads the installed/locked Laravel version, not the declared Composer constraint, and falls back explicitly when the version is unknown, unsupported, or `laravel/framework` is absent from the target vendor directory. The obsolete `11.16` cutoff and dual-PHAR proposal below are historical strategy notes, not current release behavior.
 
@@ -280,7 +280,7 @@ class DependencyAnalyzer {
 ```markdown
 # Release Notes Template
 
-## 🚀 Sentinel AI v2.0.0
+## 🚀 WebGrapple Sentinel v2.0.0
 
 ### ✨ New Features
 - Full Laravel 12+ support
@@ -480,4 +480,4 @@ PHAR Size: ~50MB (vs current ~75MB)
 
 *Last Updated: December 2024*
 *Version: 1.0*
-*Maintainer: Sentinel AI Team*
+*Maintainer: WebGrapple Sentinel Team*

@@ -21,7 +21,7 @@ class InteractiveAutofixHandler
      */
     public function showCategorySelection(SymfonyStyle $io, array $categorizedIssues): array
     {
-        $io->title('🛡️  Sentinel AI Auto-Fix - Category Selection');
+        $io->title('🛡️  WebGrapple Sentinel Auto-Fix - Category Selection');
 
         $stats = $this->categorizer->getSummaryStats($categorizedIssues);
         $totalFixable = $stats['total_fixable'];

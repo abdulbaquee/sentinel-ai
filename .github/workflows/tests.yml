@@ -69,7 +69,7 @@ jobs:
       - name: Run static analysis
         run: php vendor/bin/phpstan analyse --configuration=config/phpstan.neon --no-progress --memory-limit=256M src
 
-      - name: Test Sentinel AI functionality
+      - name: Test WebGrapple Sentinel functionality
         run: |
           chmod +x bin/sentinel
           php bin/sentinel --version

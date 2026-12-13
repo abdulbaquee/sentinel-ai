@@ -1,8 +1,10 @@
-# 🛡️ Sentinel AI - Competitive Feature Matrix
+# 🛡️ WebGrapple Sentinel - Competitive Feature Matrix
+
+> Historical strategy material. Product branding has been updated to WebGrapple Sentinel, but competitor details and comparison ratings below are not current release documentation. See the [v1.0.7 capability inventory](../releases/v1.0.7-capability-inventory.md) for evidenced capabilities.
 
 ## 📊 Feature Comparison Overview
 
-This document provides a detailed feature-by-feature comparison between Sentinel AI and major competitors in the code review tool market.
+This document provides a detailed feature-by-feature comparison between WebGrapple Sentinel and major competitors in the code review tool market.
 
 ---
 
@@ -30,7 +32,7 @@ This document provides a detailed feature-by-feature comparison between Sentinel
 
 ## 🔍 Detailed Feature Matrix
 
-| Feature Category | Feature | Sentinel AI | CodeRabbit AI | SonarQube | CodeClimate |
+| Feature Category | Feature | WebGrapple Sentinel | CodeRabbit AI | SonarQube | CodeClimate |
 |------------------|---------|-------------|---------------|-----------|-------------|
 | **Core Analysis** | | | | | |
 | | Static Analysis | ✅ PHPStan | ✅ Multi-language | ✅ Multi-language | ✅ Multi-language |
@@ -96,7 +98,7 @@ This document provides a detailed feature-by-feature comparison between Sentinel
 
 ## 🎯 Feature Gap Analysis
 
-### **✅ Sentinel AI Strengths**
+### **✅ WebGrapple Sentinel Strengths**
 
 #### **1. PHP Framework Expertise**
 - **Deep Framework Support**: Laravel, Symfony, CodeIgniter, CakePHP, Laminas, Yii
@@ -122,13 +124,13 @@ This document provides a detailed feature-by-feature comparison between Sentinel
 - **PHP Version Support**: Optimized for PHP 8.2+
 - **PHP Community**: Built for PHP developers
 
-### **❌ Sentinel AI Weaknesses**
+### **❌ WebGrapple Sentinel Weaknesses**
 
-#### **1. AI-Powered Features**
-- **No AI Analysis**: No intelligent suggestions or explanations
-- **No Natural Language**: No human-like review comments
-- **No Learning**: No improvement from feedback
-- **No Context Awareness**: No understanding of code intent
+#### **1. Deterministic Analysis Only**
+- **No AI Analysis**: AI and machine-learning features are intentionally out of scope
+- **No Natural Language Generation**: Findings use analyzer output rather than generated prose
+- **No Learning**: Results do not change based on feedback
+- **No Learned Context**: Analysis relies on configured tools and rules, not inferred intent
 
 #### **2. Web Interface**
 - **CLI-Only**: No visual dashboard
@@ -215,7 +217,7 @@ This document provides a detailed feature-by-feature comparison between Sentinel
 ### **Current Position**
 - **Niche**: PHP framework specialist
 - **Strengths**: Framework expertise, CLI-first, advanced auto-fix
-- **Weaknesses**: No AI features, no web interface, limited integrations
+- **Weaknesses**: No AI features by design, no web interface, limited integrations
 
 ### **Recommended Position**
 - **Niche**: PHP Framework Expert with CLI-First Design
@@ -267,7 +269,7 @@ This document provides a detailed feature-by-feature comparison between Sentinel
 - **Integration Usage**: % of users using CI/CD integration
 
 ### **Competitive Metrics**
-- **Market Share**: % of PHP framework development teams using Sentinel AI
+- **Market Share**: % of PHP framework development teams using WebGrapple Sentinel
 - **User Satisfaction**: NPS scores vs. competitors
 - **Feature Completeness**: % of features vs. competitors
 - **Performance Comparison**: Speed and efficiency vs. competitors

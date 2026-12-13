@@ -1,82 +1,41 @@
-# Sentinel AI Features
+# WebGrapple Sentinel features
 
-## ✅ Implemented Features
+**See your code. More clearly.**
 
-### 🎯 **Categorized Auto-Fix System** *(v1.0.2 - MAJOR FEATURE)*
-**The most awaited feature providing granular control over auto-fixing:**
-- **Risk-Based Categorization**: 5 categories with LOW/MEDIUM/HIGH risk levels
-  - 🎨 Code Formatting & Spacing (LOW)
-  - 🔗 Brackets & Braces Placement (LOW) 
-  - 📝 Naming Conventions (MEDIUM)
-  - 🏗️ Code Structure & Organization (MEDIUM)
-  - ⚡ Logic & Flow Changes (HIGH)
-- **Interactive Default Workflow**: Simplified user experience with initial confirmation
-- **5-Option Menu System**: 
-  - Fix only LOW risk issues (RECOMMENDED)
-  - Fix LOW + MEDIUM risk issues
-  - Custom category selection with issue counts
-  - Detailed breakdown by category
-  - Cancel functionality
-- **Advanced Interactive Mode**: Preserved original detailed experience with `--interactive`
-- **Force Mode**: Skip confirmations with `--force` flag
-- **Dry-Run Integration**: Preview changes with `--dry-run`
-- **Consistent UI**: Issue counts displayed across all options
+WebGrapple Sentinel is a PHP static analysis and code-quality toolkit. It uses local, deterministic analyzers. It does not include artificial-intelligence, machine-learning or AI-powered analysis.
 
-### 🔍 **Analysis Engine**
-- Multi-tool integration (PHPCS, PHPStan, PHPMD)
-- Comprehensive code quality analysis
-- Custom rule configuration
-- Caching mechanism for performance
+This document describes only capabilities evidenced in the current source and release documentation. Publication status is governed by the [v1.0.7 release notes](../releases/release-notes-v1.0.7.md).
 
-### 📊 **Reporting System**
-- Detailed HTML reports with categorization
-- JSON/XML output formats
-- File-by-file analysis breakdown
-- Summary statistics and trends
+## Implemented analysis
 
-### ⚙️ **Configuration & Customization**
-- Flexible ignore patterns
-- Multiple coding standards support (PSR-12, custom)
-- Timeout configuration
-- Path validation and security
+| Capability | Status | Notes |
+| --- | --- | --- |
+| PHPStan static analysis | Implemented | Uses the bundled PHPStan executable and project or generated configuration. |
+| PHP_CodeSniffer checks | Implemented | Reports coding-standard diagnostics, including PSR-12. |
+| PHPCBF style corrections | Implemented | Scoped writes after a PHPCS preview; a selected sniff may apply multiple changes. |
+| PhpMetrics complexity metrics | Implemented | Reports complexity and method counts when the tool completes. |
+| Duplicate-code detection | Implemented | Heuristic local matching; not a clone-detection guarantee. |
+| Custom textual rules | Implemented | Matches text in PHP source with workload limits. A match can occur in comments or strings. |
+| Console reports | Implemented | Summaries and findings are printed during analysis. |
+| HTML reports | Implemented | Written locally and opened manually; linked report destinations are rejected. |
+| Whole-path analysis caching | Implemented | Cache entries are snapshots of the whole analyzed target. |
 
-## 🚧 Planned Features and Improvements
+## Framework-specific analysis
 
-## Analysis Capabilities
-- Security Vulnerability Database Integration: Could integrate with CVE databases or PHP security advisories
-- Custom Rule Creation: Allow users to define their own analysis rules
-- Architecture Analysis: Detect architectural issues like circular dependencies
+Framework extension files are bundled for Laravel, Symfony, CodeIgniter, CakePHP, Laminas, and Yii 2. Framework analysis requires the analyzed project's own installed dependencies and any required bootstrap files. Coverage depends on project prerequisites and is pending independent verification.
 
-## User Experience
-- Interactive Mode: Provide an interactive shell for exploring issues
-- HTML Report Generation: Create visual reports for non-CLI users
-- IDE Integration: Plugins for VS Code, PHPStorm, etc.
-- Baseline Support: Allow ignoring known issues that can't be immediately fixed
-- Auto-Suggest Fixes: Beyond just autofix, suggest possible solutions
+Laravel-specific analysis requires `laravel/framework` in the target vendor directory and uses installed or locked version metadata. Bundled Larastan 2.11 covers Laravel 9.52.20+, 10.48.28+, and 11.41.3+ below 12. Other cases report an explicit standard-PHPStan fallback. Laravel 11 reached upstream security end of life on 12 March 2026, so treat it as a documented limitation.
 
-## Performance
-- Incremental Analysis: Only analyze changed files
-- Caching Mechanism: Cache results for unchanged files
-- Parallel Processing: Run different analyzers in parallel
-- Memory Optimization: Reduce memory usage for large projects
+## Experimental and unavailable capabilities
 
-## Security
-- Security Vulnerability Database Integration: Could integrate with CVE databases or PHP security advisories
-- Custom Rule Creation: Allow users to define their own analysis rules
-- Historical Trend Analysis: Track code quality metrics over time
-- Architecture Analysis: Detect architectural issues like circular dependencies
+- Architecture analysis is experimental directory-level heuristic analysis.
+- Security scanning is unavailable in this release.
+- There is no AI, machine-learning, or generative analysis.
 
-## Advanced Features
-- AI-Powered Analysis: Use ML models to detect code smells
-- Code Smell Catalog: Document and explain detected issues
-- Custom Metric Definitions: Allow teams to define their own quality metrics
-- Dependency Analysis: Check for outdated or vulnerable dependencies
-- Performance Bottleneck Detection: Identify potential performance issues
+## Reports and output
 
-## Implementation Suggestions
-For the most impactful improvements, I would recommend prioritizing:
-- Incremental Analysis and Caching: Would significantly improve performance for large projects
-- HTML Report Generation: Makes the tool more accessible to non-technical stakeholders
-- Security Vulnerability Integration: Adds significant value for security-conscious teams
-- Git Hook Support: Helps catch issues early in the development process
-Custom Rule Creation: Allows teams to enforce their specific standards
+Console output identifies the analyzer and available findings. HTML reports are generated locally under the report directory, and an additional copy can be requested with `--html-report`. Open the generated file manually. A completed scan can exit 0 even when it contains findings. Tool or report failures and incomplete scans exit 1. Invalid selectors or timeout values exit 2.
+
+## Safety and trust boundary
+
+PHPStan configuration, framework bootstrap files, Composer autoloaders, and PHP_CodeSniffer standards and plugins can execute project-controlled PHP during analysis or preview. Sentinel is not a sandbox. Analyze trusted projects only, and use appropriate isolation for untrusted code. Report writes reject symbolic links, linked intermediate directories, and hard-linked destinations, but these filesystem checks are best-effort and not race-free against an active attacker.

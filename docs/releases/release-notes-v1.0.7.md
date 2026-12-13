@@ -1,16 +1,29 @@
-# Sentinel AI v1.0.7
+# WebGrapple Sentinel v1.0.7
 
-**Approved future public product name:** WebGrapple Sentinel. The CLI command remains `sentinel`, the package remains `sentinel.phar`, and the approved tagline is “See your code. More clearly.” Existing repository names are unchanged.
+- **Product:** WebGrapple Sentinel (short name: Sentinel)
+- **Tagline:** See your code. More clearly.
+- **Website:** [https://webgrapple.com](https://webgrapple.com)
+- **Version:** 1.0.7, unreleased
 
-**Status:** Non-publishable development candidate pending independent acceptance. Publication is blocked by unresolved advisories in the bundled PHPStan executable dependency graph.
+The CLI command remains `sentinel`, the distribution filename remains `sentinel.phar`, and the existing GitHub repository names are unchanged.
 
-Sentinel offers PHPStan static analysis, PHP_CodeSniffer diagnostics, PHPCBF style fixes, PhpMetrics, heuristic duplicate detection, and textual custom rules. Architecture analysis is experimental. Security scanning is unavailable.
+**Status:** v1.0.7 is not publicly available and must not be offered for download. Publication is blocked until all of the following are resolved:
+
+- Four unresolved nested PHPStan dependency advisories.
+- Weak SHA-1 integrity in the nested PHPStan archive.
+- Nested third-party attribution review.
+- Security-patched PHP runtime acceptance.
+- New packaged framework and platform verification.
+- A clean committed release build.
+- Explicit owner publication approval.
+
+Sentinel offers PHPStan static analysis, PHP_CodeSniffer diagnostics, PHPCBF style fixes, PhpMetrics, heuristic duplicate detection, and textual custom rules. Architecture analysis is experimental. Security scanning is unavailable. Sentinel does not include artificial-intelligence, machine-learning or AI-powered analysis.
 
 The bundled PHPStan 1.12.34 executable contains `react/http` 1.10.0 and `symfony/process` 5.4.40 with unresolved security advisories. The release gate fails closed until an upstream PHPStan artifact with a clean nested dependency inventory is available. PHPStan 2.4.0 currently remains affected through bundled Guzzle packages and also requires a separate framework-extension migration decision. The nested inventory currently identifies 61 shipped packages; 38 contain embedded notice files and 23 permissive-licensed packages have no package-local notice in the upstream archive, so nested notice compliance remains an owner/licensing review gate.
 
 This release targets PHP CLI 8.2.x and 8.3.x. See the [installation guide](../user-guides/GLOBAL_INSTALLATION.md) for extensions, versioned assets, and verification. Open generated reports manually. Auto-fix previews use PHPCS and a selected sniff can apply multiple changes when writing fixes.
 
-The approved release will use a PHAR, release notes, the MIT license, and a SHA-256 manifest. The PHAR includes readable PHP source. Framework support depends on project prerequisites and independent acceptance.
+An approved release will use a PHAR, release notes, the MIT license, and a SHA-256 manifest. The PHAR includes readable PHP source. Framework support depends on project prerequisites and independent acceptance.
 
 The application package uses the locked production Composer dependencies. Box and PHPUnit are used during builds and tests.
 

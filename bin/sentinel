@@ -36,7 +36,7 @@ use Sentinel\Command\CustomRulesCommand;
 use Sentinel\Version;
 use Symfony\Component\Console\Application;
 
-$application = new Application('Sentinel AI', Version::VERSION);
+$application = new Application('WebGrapple Sentinel', Version::VERSION);
 
 $application->add(new AnalyzeCommand());
 $application->add(new AutofixCommand());

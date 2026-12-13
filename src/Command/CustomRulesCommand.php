@@ -12,7 +12,7 @@ use Symfony\Component\Console\Style\SymfonyStyle;
 
 #[AsCommand(
     name: 'custom-rules',
-    description: 'Manage custom analysis rules for Sentinel AI.',
+    description: 'Manage custom analysis rules for WebGrapple Sentinel.',
 )]
 class CustomRulesCommand extends BaseCommand
 {
@@ -69,7 +69,7 @@ class CustomRulesCommand extends BaseCommand
     {
         $io = new SymfonyStyle($input, $output);
 
-        $io->title('Sentinel AI Custom Rules Manager');
+        $io->title('WebGrapple Sentinel Custom Rules Manager');
 
         // Determine which action to take
         if ($input->getOption('list')) {

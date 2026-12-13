@@ -4,7 +4,7 @@
 
 ## 🔍 **Problem Overview**
 
-When building the Sentinel AI PHAR file with PHP 8.4, you may encounter numerous deprecation warnings from the `thecodingmachine/safe` package. These warnings are caused by PHP 8.4's stricter type system requirements for nullable parameters.
+When building the WebGrapple Sentinel PHAR file with PHP 8.4, you may encounter numerous deprecation warnings from the `thecodingmachine/safe` package. These warnings are caused by PHP 8.4's stricter type system requirements for nullable parameters.
 
 ### **Example Warnings:**
 ```

@@ -91,7 +91,7 @@ class HtmlReportGeneratorTest extends TestCase
         $generator->setPhpcpdResults(['status' => 'success', 'duplicates' => []]);
 
         $html = $generator->generateHtml();
-        $this->assertStringContainsString('Sentinel AI', $html);
+        $this->assertStringContainsString('WebGrapple Sentinel', $html);
         $this->assertStringContainsString('Example finding', $html);
         $this->assertStringContainsString('PHPStan finding', $html);
 

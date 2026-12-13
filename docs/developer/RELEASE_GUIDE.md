@@ -1,6 +1,8 @@
 # Maintainer release procedure
 
-Approved future public product name: **WebGrapple Sentinel**. Keep the CLI command `sentinel`, distribution filename `sentinel.phar`, existing repository names and tagline “See your code. More clearly.” This checkpoint does not rename the repository or package.
+The official product name is **WebGrapple Sentinel** (short name: Sentinel), with the tagline “See your code. More clearly.” and website [https://webgrapple.com](https://webgrapple.com). Keep the CLI command `sentinel`, distribution filename `sentinel.phar`, existing repository names and package identifiers. This procedure does not rename the repository or package.
+
+**v1.0.7 is not publicly available.** Do not publish or advertise a download until the four unresolved nested PHPStan advisories, weak SHA-1 integrity in the nested PHPStan archive, nested third-party attribution review, security-patched PHP runtime acceptance, framework and platform verification, clean committed release build, and explicit owner publication approval are all resolved.
 
 Run packaging with actual PHP CLI 8.2.x or 8.3.x, Composer, Git, Bash, and rsync. Keep end-user installation instructions in the [installation guide](../user-guides/GLOBAL_INSTALLATION.md).
 

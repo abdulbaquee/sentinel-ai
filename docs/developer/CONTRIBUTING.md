@@ -1,12 +1,12 @@
-# Contributing to Sentinel AI
+# Contributing to WebGrapple Sentinel
 
 > Historical material. For v1.0.7, follow the [current maintainer procedure](RELEASE_GUIDE.md) and the [verified PHAR installation guide](../user-guides/GLOBAL_INSTALLATION.md). Commands below are archived and should not be used for the current release.
 
-Thank you for your interest in contributing to Sentinel AI! We're excited to have you join our community of developers working to create the best AI-powered code review tool for PHP.
+Thank you for your interest in contributing to WebGrapple Sentinel! We're excited to have you join our community of developers working to create a reliable PHP static analysis and code-quality tool.
 
 ## Ways to Contribute
 
-There are many ways you can contribute to Sentinel AI:
+There are many ways you can contribute to WebGrapple Sentinel:
 
 - **Report Bugs** - Help us identify and fix issues
 - **Suggest Features** - Propose new functionality or improvements
@@ -137,7 +137,7 @@ We are committed to providing a welcoming and inclusive environment for all cont
 
 ## Thank You!
 
-Your contributions help make Sentinel AI better for everyone. Thank you for taking the time to contribute!
+Your contributions help make WebGrapple Sentinel better for everyone. Thank you for taking the time to contribute!
 
 ---
 

@@ -1,11 +1,11 @@
 #!/bin/bash
 
-# 🛡️ Sentinel AI - Local Installation Script
-# Installs Sentinel AI locally for the current user
+# 🛡️ WebGrapple Sentinel - Local Installation Script
+# Installs WebGrapple Sentinel locally for the current user
 
 set -e
 
-echo "🚀 Sentinel AI Local Installer"
+echo "🚀 WebGrapple Sentinel Local Installer"
 echo "==============================="
 echo ""
 
@@ -60,7 +60,7 @@ print_status "INFO" "Project root: $PROJECT_ROOT"
 
 # Check if we're in the right directory
 if ! file_exists "$PROJECT_ROOT/composer.json"; then
-    print_status "ERROR" "composer.json not found. Please run this script from the Sentinel AI project directory."
+    print_status "ERROR" "composer.json not found. Please run this script from the WebGrapple Sentinel project directory."
     exit 1
 fi
 
@@ -104,7 +104,7 @@ if ! dir_exists "$INSTALL_DIR"; then
 fi
 
 # Build the project if needed
-print_status "INFO" "Building Sentinel AI..."
+print_status "INFO" "Building WebGrapple Sentinel..."
 
 # Check if dist/sentinel exists
 if ! file_exists "$PROJECT_ROOT/dist/sentinel"; then
@@ -114,7 +114,7 @@ if ! file_exists "$PROJECT_ROOT/dist/sentinel"; then
 fi
 
 # Copy the binary and PHAR to installation directory
-print_status "INFO" "Installing Sentinel AI to: $INSTALL_DIR"
+print_status "INFO" "Installing WebGrapple Sentinel to: $INSTALL_DIR"
 cp "$PROJECT_ROOT/dist/sentinel" "$INSTALL_DIR/sentinel"
 cp "$PROJECT_ROOT/sentinel.phar" "$INSTALL_DIR/sentinel.phar"
 chmod +x "$INSTALL_DIR/sentinel"
@@ -153,9 +153,9 @@ fi
 print_status "INFO" "Testing installation..."
 if command_exists sentinel; then
     SENTINEL_VERSION=$(sentinel --version 2>/dev/null || echo "Unknown")
-    print_status "SUCCESS" "Sentinel AI installed successfully: $SENTINEL_VERSION"
+    print_status "SUCCESS" "WebGrapple Sentinel installed successfully: $SENTINEL_VERSION"
 else
-    print_status "WARN" "Sentinel AI installed but not in PATH. Please restart your terminal or add $INSTALL_DIR to PATH"
+    print_status "WARN" "WebGrapple Sentinel installed but not in PATH. Please restart your terminal or add $INSTALL_DIR to PATH"
 fi
 
 echo ""

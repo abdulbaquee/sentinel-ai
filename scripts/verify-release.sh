@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 
-# Verify a Sentinel AI artifact set.
+# Verify a WebGrapple Sentinel artifact set.
 #
 # Candidate integrity:
 #   ./scripts/verify-release.sh --candidate <asset-directory>

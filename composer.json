@@ -1,6 +1,6 @@
 {
   "name": "abdulbaquee/sentinel-ai",
-  "description": "PHP command-line static analysis, coding-standard checks, metrics, duplicate detection, and textual custom rules.",
+  "description": "WebGrapple Sentinel: PHP static analysis and code-quality toolkit for PHPStan, coding standards, style fixes, metrics, duplicate detection, custom rules, and reports.",
   "type": "project",
   "require": {
     "php": ">=8.2 <8.4",

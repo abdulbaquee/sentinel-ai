@@ -1,8 +1,10 @@
-# 🛡️ Sentinel AI - Niche Strategy Roadmap
+# 🛡️ WebGrapple Sentinel - Niche Strategy Roadmap
+
+> Historical strategy material. Product branding has been updated to WebGrapple Sentinel, but market targets and roadmap items below are not current release documentation. AI and machine-learning capabilities are explicitly out of scope. See the [v1.0.7 capability inventory](../releases/v1.0.7-capability-inventory.md) for evidenced capabilities.
 
 ## 📋 Executive Summary
 
-This document outlines the strategic roadmap for positioning Sentinel AI as the leading PHP framework specialist in the code review tool market, focusing on deep framework expertise and CLI-first design.
+This document outlines the strategic roadmap for positioning WebGrapple Sentinel as the leading PHP framework specialist in the code review tool market, focusing on deep framework expertise and CLI-first design.
 
 **Strategic Focus**: PHP Framework Expert with CLI-First Design  
 **Target Market**: Laravel/Symfony development teams and PHP agencies  
@@ -17,7 +19,7 @@ This document outlines the strategic roadmap for positioning Sentinel AI as the 
 "To be the definitive PHP framework code review tool, providing deep framework expertise with advanced automation capabilities for PHP development teams."
 
 ### **Vision Statement**
-"Every PHP framework development team will choose Sentinel AI for their code review needs, recognizing our unmatched framework expertise and developer-friendly CLI experience."
+"Every PHP framework development team will choose WebGrapple Sentinel for their code review needs, recognizing our unmatched framework expertise and developer-friendly CLI experience."
 
 ### **Core Values**
 1. **Framework Expertise**: Deep understanding of PHP frameworks and best practices
@@ -143,7 +145,7 @@ This document outlines the strategic roadmap for positioning Sentinel AI as the 
 - **Technical**: 10+ framework-specific rules implemented
 - **Community**: 50+ Laravel community engagements
 - **Documentation**: 5+ framework-specific guides created
-- **Users**: 100+ Laravel projects using Sentinel AI
+- **Users**: 100+ Laravel projects using WebGrapple Sentinel
 
 ---
 
@@ -253,23 +255,10 @@ This document outlines the strategic roadmap for positioning Sentinel AI as the 
 
 ### **Product Enhancement**
 
-#### **3.1 AI-Powered Features**
-**Timeline**: Month 7-9
-**Priority**: High
+#### **3.1 AI and Machine-Learning Capabilities: Out of Scope**
+**Status**: Not planned
 
-**AI Analysis**:
-- [ ] Intelligent code suggestions
-- [ ] Natural language explanations
-- [ ] Context-aware recommendations
-- [ ] Learning from user feedback
-- [ ] Framework-specific AI insights
-
-**AI Integration**:
-- [ ] OpenAI GPT integration
-- [ ] Custom AI model training
-- [ ] Framework-specific AI models
-- [ ] AI-powered auto-fix suggestions
-- [ ] AI-generated documentation
+WebGrapple Sentinel does not include artificial-intelligence, machine-learning or AI-powered analysis. Earlier roadmap items for generative suggestions, model training, OpenAI integration and AI-generated documentation are withdrawn and are not part of the product direction.
 
 #### **3.2 Advanced CI/CD Integration**
 **Timeline**: Month 8-10
@@ -339,7 +328,7 @@ This document outlines the strategic roadmap for positioning Sentinel AI as the 
 - [ ] Regional partnership development
 
 ### **Success Metrics - Phase 3**
-- **Features**: AI-powered features and enterprise capabilities
+- **Features**: Documented code-quality and enterprise capabilities
 - **Business**: 10+ enterprise customers
 - **Users**: 2K+ active users with premium features
 - **Revenue**: $15K+ monthly recurring revenue
@@ -542,7 +531,7 @@ This document outlines the strategic roadmap for positioning Sentinel AI as the 
 ### **Phase 3 Checklist (Months 7-12)**
 
 #### **Product Enhancement**
-- [ ] AI-powered features
+- [ ] Documented non-AI capability enhancements
 - [ ] Advanced CI/CD integration
 - [ ] Enterprise features
 - [ ] International expansion

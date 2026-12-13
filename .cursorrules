@@ -1,4 +1,4 @@
-# 🛡️ Sentinel AI - Cursor Rules
+# 🛡️ WebGrapple Sentinel - Cursor Rules
 
 ## 📁 **Project Structure & Organization**
 
@@ -282,7 +282,7 @@ class ExampleCommand extends Command
 
 ## 🎯 **Project-Specific Guidelines**
 
-### **Sentinel AI Specific**
+### **WebGrapple Sentinel Specific**
 
 - **ALWAYS** maintain backward compatibility for CLI interface
 - **ALWAYS** provide helpful error messages for users
@@ -382,4 +382,4 @@ composer build:phar
 
 ---
 
-**Remember**: These rules are designed to maintain the high quality and professional standards of the Sentinel AI project. Follow them consistently to ensure the project remains maintainable, reliable, and user-friendly.
+**Remember**: These rules are designed to maintain the high quality and professional standards of the WebGrapple Sentinel project. Follow them consistently to ensure the project remains maintainable, reliable, and user-friendly.

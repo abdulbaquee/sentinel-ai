@@ -1,11 +1,11 @@
 #!/bin/bash
 
-# 🛡️ Sentinel AI - Portability Test Script
+# 🛡️ WebGrapple Sentinel - Portability Test Script
 # Tests that the project works correctly in different environments
 
 set -e
 
-echo "🌍 Sentinel AI Portability Test"
+echo "🌍 WebGrapple Sentinel Portability Test"
 echo "================================"
 echo ""
 

@@ -2,7 +2,7 @@
 
 > Historical material. For v1.0.7, follow the [current maintainer procedure](RELEASE_GUIDE.md) and the [verified PHAR installation guide](../user-guides/GLOBAL_INSTALLATION.md). Commands below are archived and should not be used for the current release.
 
-This guide provides comprehensive instructions for deploying Sentinel AI in a production environment.
+This guide provides comprehensive instructions for deploying WebGrapple Sentinel in a production environment.
 
 ## Prerequisites
 
@@ -81,7 +81,7 @@ FROM php:8.4-cli
 # Install required extensions
 RUN docker-php-ext-install phar
 
-# Download Sentinel AI
+# Download WebGrapple Sentinel
 RUN curl -L https://github.com/abdulbaquee/sentinel-ai/releases/latest/download/sentinel.phar -o /usr/local/bin/sentinel \
     && chmod +x /usr/local/bin/sentinel
 
@@ -197,7 +197,7 @@ jobs:
         php-version: '8.4'
         extensions: phar
         
-    - name: Install Sentinel AI
+    - name: Install WebGrapple Sentinel
       run: |
         curl -sSL https://raw.githubusercontent.com/abdulbaquee/sentinel-ai/main/install.sh | bash
         
@@ -261,7 +261,7 @@ pipeline {
                         sudo apt-get install -y php${PHP_VERSION}-cli php${PHP_VERSION}-phar
                     fi
                     
-                    # Install Sentinel AI
+                    # Install WebGrapple Sentinel
                     curl -sSL https://raw.githubusercontent.com/abdulbaquee/sentinel-ai/main/install.sh | bash
                 '''
             }
@@ -349,7 +349,7 @@ sentinel analyze . > analysis.log 2>&1
 ### Health Checks
 
 ```bash
-# Check if Sentinel AI is working
+# Check if WebGrapple Sentinel is working
 sentinel --version
 
 # Test analysis on a small directory
@@ -377,7 +377,7 @@ chmod 755 /var/cache/sentinel
 ### Access Control
 
 ```bash
-# Restrict access to Sentinel AI if needed
+# Restrict access to WebGrapple Sentinel if needed
 chmod 750 /usr/local/bin/sentinel
 chown root:developers /usr/local/bin/sentinel
 ```
@@ -450,7 +450,7 @@ cp phpcs.xml /backup/
 # Restore cache from backup
 tar -xzf sentinel-cache-backup-20250101.tar.gz -C /
 
-# Reinstall Sentinel AI if needed
+# Reinstall WebGrapple Sentinel if needed
 curl -sSL https://raw.githubusercontent.com/abdulbaquee/sentinel-ai/main/install.sh | bash
 ```
 
@@ -495,7 +495,7 @@ After creating a release, these URLs will be available:
 ### Regular Maintenance
 
 ```bash
-# Update Sentinel AI
+# Update WebGrapple Sentinel
 curl -sSL https://raw.githubusercontent.com/abdulbaquee/sentinel-ai/main/install.sh | bash
 
 # Clean old cache files
@@ -518,7 +518,7 @@ find /var/cache/sentinel -name "*.json" -mtime +30 -delete
 
 ## Conclusion
 
-This production deployment guide covers all aspects of deploying Sentinel AI in a production environment. Follow these guidelines to ensure a stable, secure, and performant deployment.
+This production deployment guide covers all aspects of deploying WebGrapple Sentinel in a production environment. Follow these guidelines to ensure a stable, secure, and performant deployment.
 
 For additional support, refer to:
 - [Main Documentation](README.md)

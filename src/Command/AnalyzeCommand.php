@@ -83,7 +83,7 @@ class AnalyzeCommand extends BaseCommand
             return Command::INVALID;
         }
 
-        $io->title('Sentinel AI');
+        $io->title('WebGrapple Sentinel');
         $io->section('Analyzing: ' . $realpath);
         if (!$input->getOption('cache-only')) {
             $io->note('Analyze trusted projects only. Analyzer configurations and autoloaders can execute PHP.');

@@ -2,7 +2,7 @@
 
 > Historical material. For v1.0.7, follow the [current maintainer procedure](RELEASE_GUIDE.md) and the [verified PHAR installation guide](../user-guides/GLOBAL_INSTALLATION.md). Commands below are archived and should not be used for the current release.
 
-This checklist ensures that Sentinel AI is properly configured and ready for production deployment.
+This checklist ensures that WebGrapple Sentinel is properly configured and ready for production deployment.
 
 ## ✅ Pre-Deployment Checklist
 
@@ -14,7 +14,7 @@ This checklist ensures that Sentinel AI is properly configured and ready for pro
 - [ ] Network access for tool downloads (if needed)
 
 ### Installation Verification
-- [ ] Sentinel AI PHAR file downloaded and executable
+- [ ] WebGrapple Sentinel PHAR file downloaded and executable
 - [ ] Global installation working (`sentinel --version`)
 - [ ] All commands accessible (`sentinel list`)
 - [ ] Basic analysis test successful
@@ -62,7 +62,7 @@ This checklist ensures that Sentinel AI is properly configured and ready for pro
 ### GitHub Actions
 - [ ] Workflow file created and tested
 - [ ] PHP setup action configured
-- [ ] Sentinel AI installation step working
+- [ ] WebGrapple Sentinel installation step working
 - [ ] Analysis step configured with appropriate options
 - [ ] Auto-fix and commit steps working
 - [ ] Error handling and notifications configured

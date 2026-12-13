@@ -72,7 +72,7 @@ class AutofixCommand extends BaseCommand
             return Command::FAILURE;
         }
 
-        $io->title('Sentinel AI Auto-Fix');
+        $io->title('WebGrapple Sentinel Auto-Fix');
         $io->section('Auto-fixing: ' . $realpath);
 
         // Get options

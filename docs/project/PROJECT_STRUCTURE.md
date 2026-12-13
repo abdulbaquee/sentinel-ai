@@ -1,8 +1,8 @@
-# 🏗️ Sentinel AI Project Structure
+# 🏗️ WebGrapple Sentinel Project Structure
 
 > Historical material. For v1.0.7, follow the [current maintainer procedure](../developer/RELEASE_GUIDE.md) and the [verified PHAR installation guide](../user-guides/GLOBAL_INSTALLATION.md). Commands below are archived and should not be used for the current release.
 
-This document describes the professional structure of the Sentinel AI code review system.
+This document describes the professional structure of the WebGrapple Sentinel code review system.
 
 ## 📁 **Directory Structure**
 
@@ -168,4 +168,4 @@ This professional structure provides:
 - ✅ **Professional Appearance**: Industry-standard structure
 - ✅ **Developer Experience**: Intuitive for new contributors
 
-The structure follows PHP and open-source best practices, making Sentinel AI a professional-grade software tool.
+The structure follows PHP and open-source best practices, making WebGrapple Sentinel a professional-grade software tool.

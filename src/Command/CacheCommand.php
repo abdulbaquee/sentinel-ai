@@ -11,7 +11,7 @@ use Symfony\Component\Console\Style\SymfonyStyle;
 
 #[AsCommand(
     name: 'cache',
-    description: 'Manage Sentinel AI cache for incremental analysis.',
+    description: 'Manage WebGrapple Sentinel cache for incremental analysis.',
 )]
 class CacheCommand extends BaseCommand
 {
@@ -35,7 +35,7 @@ class CacheCommand extends BaseCommand
         $io = new SymfonyStyle($input, $output);
         $cacheManager = new FileCacheManager($this->projectRoot);
 
-        $io->title('Sentinel AI Cache Management');
+        $io->title('WebGrapple Sentinel Cache Management');
 
         // Check if cache is enabled
         if (!$cacheManager->isCacheEnabled()) {

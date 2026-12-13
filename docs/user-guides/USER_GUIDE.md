@@ -1,4 +1,8 @@
-# Use Sentinel in an existing PHP project
+# Use WebGrapple Sentinel in an existing PHP project
+
+**See your code. More clearly.**
+
+WebGrapple Sentinel (short name: Sentinel) is a PHP static analysis and code-quality toolkit. It uses local analyzers and does not include artificial-intelligence, machine-learning or AI-powered analysis. Website: [https://webgrapple.com](https://webgrapple.com)
 
 After [verifying the release PHAR](GLOBAL_INSTALLATION.md), open a shell at the root of a trusted project. Replace `/path/to/tools/sentinel.phar` with the path to your verified PHAR. Choose a PHP file and source directory that exist in your application. Running the PHAR does not require Composer, Box, private repository access or administrator privileges. The analyzed project may or may not use Composer; framework-specific analysis may require that project's own installed dependencies.
 

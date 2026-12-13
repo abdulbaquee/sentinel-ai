@@ -1,8 +1,10 @@
-# 🛡️ Sentinel AI - Market Research & Competitive Analysis
+# 🛡️ WebGrapple Sentinel - Market Research & Competitive Analysis
+
+> Historical strategy material. Product branding has been updated to WebGrapple Sentinel, but market figures and positioning statements below are not current release documentation. See the [v1.0.7 capability inventory](../releases/v1.0.7-capability-inventory.md) for evidenced capabilities.
 
 ## 📋 Executive Summary
 
-This document provides a comprehensive analysis of the code review tool market, competitive landscape, and strategic recommendations for Sentinel AI positioning and growth.
+This document provides a comprehensive analysis of the code review tool market, competitive landscape, and strategic recommendations for WebGrapple Sentinel positioning and growth.
 
 **Key Findings:**
 - **Market Opportunity**: PHP framework specialization is an underserved niche
@@ -103,7 +105,7 @@ This document provides a comprehensive analysis of the code review tool market, 
 
 ---
 
-## 🎯 Sentinel AI Competitive Position
+## 🎯 WebGrapple Sentinel Competitive Position
 
 ### **Current Strengths**
 
@@ -129,7 +131,7 @@ This document provides a comprehensive analysis of the code review tool market, 
 ### **Current Weaknesses**
 
 #### **❌ Missing Features**
-- **AI-Powered Analysis**: No intelligent suggestions or explanations
+- **AI Features**: Intentionally not offered; Sentinel uses deterministic local analyzers
 - **Web Interface**: CLI-only, no visual dashboard
 - **Team Collaboration**: No multi-user features
 - **Pull Request Integration**: No direct GitHub/GitLab integration
@@ -285,7 +287,7 @@ This document provides a comprehensive analysis of the code review tool market, 
 | CodeRabbit | $0 | $12/month | $25/month | Custom |
 | SonarQube | Free | $10/dev/month | $20/dev/month | Custom |
 | CodeClimate | Free | $15/dev/month | Custom | Custom |
-| **Sentinel AI** | **$0** | **$15/month** | **$35/month** | **$99/month** |
+| **WebGrapple Sentinel** | **$0** | **$15/month** | **$35/month** | **$99/month** |
 
 ### **Recommended Pricing Structure**
 
@@ -335,7 +337,7 @@ This document provides a comprehensive analysis of the code review tool market, 
 ## 📈 Success Metrics & KPIs
 
 ### **Short Term (3 months)**
-- **100+ Laravel projects** using Sentinel AI
+- **100+ Laravel projects** using WebGrapple Sentinel
 - **50+ GitHub stars** and community engagement
 - **10+ framework-specific rules** implemented
 - **$1K+ monthly recurring revenue**

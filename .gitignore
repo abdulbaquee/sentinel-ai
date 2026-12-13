@@ -51,7 +51,7 @@ reports/
 analysis-*.html
 *.report.html
 
-# Sentinel AI cache
+# WebGrapple Sentinel cache
 .sentinel/
 
 # Test coverage reports

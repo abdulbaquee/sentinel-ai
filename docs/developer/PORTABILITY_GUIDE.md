@@ -1,8 +1,10 @@
-# 🌍 Sentinel AI - Portability Guide
+# 🌍 WebGrapple Sentinel - Portability Guide
 
 > Historical material. For v1.0.7, follow the [current maintainer procedure](RELEASE_GUIDE.md) and the [verified PHAR installation guide](../user-guides/GLOBAL_INSTALLATION.md). Commands below are archived and should not be used for the current release.
+>
+> The portability claims below describe historical development goals, not verified platform support. Current release targets are PHP CLI 8.2.x and 8.3.x, subject to pending platform acceptance.
 
-**Ensuring your Sentinel AI project works on any system, any path, any OS!**
+**Historical portability goals for the WebGrapple Sentinel project.**
 
 ## 🎯 **What Makes a Project Portable?**
 
@@ -304,7 +306,7 @@ php -r "echo __DIR__ . PHP_EOL;"
 
 ## 🎉 **Portability Achievement**
 
-Your Sentinel AI project is now **100% portable** and will work correctly on:
+Your WebGrapple Sentinel project was designed to be portable across the following environments. These remain historical development goals rather than verified support claims:
 
 - ✅ **Any Linux distribution** (Ubuntu, CentOS, Alpine, etc.)
 - ✅ **Any macOS version** (10.15+, 11+, 12+, 13+)
@@ -313,4 +315,4 @@ Your Sentinel AI project is now **100% portable** and will work correctly on:
 - ✅ **Any user** (with proper permissions)
 - ✅ **Any environment** (development, staging, production)
 
-**Perfect!** 🌍 Your project is now truly portable and ready for any deployment scenario!
+**Historical note:** portability was a development objective. Verify each target platform against the current release acceptance evidence before making support claims.
